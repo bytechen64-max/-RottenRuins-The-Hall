@@ -71,7 +71,7 @@ public class ItemGenData extends ItemModelProvider {
             if (loc != null && loc.getNamespace().equals(HallMod.MODID)) {
                 if(item instanceof BaseGlowingGeoItem)return;
                 String path = loc.getPath();
-                if (path.equals("rampart_spawn_egg")) {
+                if (path.endsWith("_spawn_egg")) {
                     withExistingParent(path, mcLoc("item/template_spawn_egg"));
                     return;
                 }

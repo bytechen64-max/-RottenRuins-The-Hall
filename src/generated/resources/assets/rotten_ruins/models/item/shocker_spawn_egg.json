@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "rotten_ruins:item/shocker_spawn_egg"
-  }
+  "parent": "minecraft:item/template_spawn_egg"
 }

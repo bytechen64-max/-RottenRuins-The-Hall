@@ -262,6 +262,23 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "name": "rotten_ruins:chip_null"
+        }
+      ],
+      "rolls": 1.0
+    },
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "chance": 0.25,
+          "condition": "minecraft:random_chance_with_looting",
+          "looting_multiplier": 0.05
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
           "name": "rotten_ruins:long_arm_beast_head"
         }
       ],
