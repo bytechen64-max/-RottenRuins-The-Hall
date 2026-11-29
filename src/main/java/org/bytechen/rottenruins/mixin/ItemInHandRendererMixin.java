@@ -42,7 +42,9 @@ public abstract class ItemInHandRendererMixin {
             boolean rendered = false;
             poseStack.pushPose();
             try {
-                if (ItemSlashAnimation.apply(poseStack, player, stack, context, left, slash, equipProgress, null)) {
+                var frame = ItemSlashAnimation.solve(poseStack.last().pose(), player, stack, context, left, slash,
+                        equipProgress, null, partialTick);
+                if (ItemSlashAnimation.apply(poseStack, player, stack, context, frame)) {
                     renderItem(player, stack, context, left, poseStack, bufferSource, packedLight);
                     rendered = true;
                 }

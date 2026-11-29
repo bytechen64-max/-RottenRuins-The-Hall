@@ -31,6 +31,12 @@ HallMod 构造时安装 ForgeSlashServices；服务不保存玩家或服务器�
 保留原事件保护、命中上限、伤害回调、附魔、击退、耐久、音效、广播和结束顺序。
 SlashNetwork 的通道、消息布局与客户端表现不因本轮结构调整改变。
 
+第三人称握持由 `client/rend/slash/ThirdPersonSlashAnimation` 处理。仅在客户端 Mixin 配置中注册的
+`PlayerSlashRenderMixin` 在原版 `setupAnim` 后，以原版手臂矩阵为输入算出原有剑身姿态，再让主臂追踪该帧的剑柄点。
+袖层和原版护甲读取同一个玩家模型姿态。`ItemSlashThirdPersonMixin` 将同一帧的绝对矩阵交给物品渲染和刀光采样。
+主臂按原有长度朝向剑柄，并移动肩点补足距离。袖层使用同一位移。模型绘制后恢复臂和袖层的枢轴及旋转。
+这两个 Mixin 的清单条目对应客户端渲染入口。
+
 ## 自动约束与验证
 
 新增 `checkExtensionApiDependencies`，检查 boomerang／combat API；magic API 继续由原检查覆盖。
