@@ -1,0 +1,40 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"idle": {
+			"animation_length": 1,
+			"bones": {
+				"group2": {
+					"rotation": {
+						"vector": [7.5, 0, 0]
+					}
+				},
+				"group3": {
+					"rotation": {
+						"vector": [-20, 0, 0]
+					}
+				},
+				"group4": {
+					"rotation": {
+						"vector": [17.5, 0, 0]
+					}
+				},
+				"Right Leg": {
+					"rotation": {
+						"vector": [-5, 0, -5]
+					}
+				},
+				"group10": {
+					"rotation": {
+						"vector": [27.5, 0, 0]
+					}
+				},
+				"Left Leg": {
+					"rotation": {
+						"vector": [-5, 0, 5]
+					}
+				}
+			}
+		}
+	}
+}

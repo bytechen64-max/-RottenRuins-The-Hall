@@ -154,8 +154,7 @@ public final class BlockMaskOverlayRenderer {
             pass.apply(layer, mask, null, time);
 
             // 一次性诊断：能区分「没被调用 / 层被过滤」和「层在画但看着不对」这两类故障。
-            logFirstLayer(owner, layer, quads.size());
-
+    
             VertexConsumer consumer = buffer.getBuffer(type);
             for (BakedQuad quad : quads) {
                 // 7 参数版 putBulkData：rgb 固定白，alpha 恒 1；UV/位置/法线/光贴图取 quad 自身。
@@ -213,13 +212,6 @@ public final class BlockMaskOverlayRenderer {
         return key == null ? String.valueOf(stack.getItem()) : key.toString();
     }
 
-    private static void logFirstLayer(String owner, MaskLayerSpec layer, int quadCount) {
-        String key = owner + "|" + layer.effectId() + "|" + layer.mask();
-        if (!LOGGED.add(key)) return;
-        HallMod.LOGGER.info("[MaskLayer] 表面层生效：宿主={} effect={} mask={} quads={} order={}"
-                        + "（同一组合只记一次）",
-                owner, layer.effectId(), layer.mask(), quadCount, layer.order());
-    }
 
     private static void warnOnce(String key, String message) {
         if (WARNED.add(key)) {

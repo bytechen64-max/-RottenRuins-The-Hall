@@ -88,6 +88,73 @@ public class KnowledgeTome extends Item {
         return player.getPersistentData().getInt(dataKey(branch));
     }
 
+    /**
+     * 按持久化数据里记的使用次数，把法强 / 法术槽补回来。
+     *
+     * <p>玩家死亡重生、换维度（含进末地门）时会换一个新的 {@code ServerPlayer}，
+     * 属性修饰器不一定跟着过去，所以在这几个时机重新结算一次；{@link #addPermanent}
+     * 自己会按 UUID 去重，重复调用不会叠加。</p>
+     */
+    public static void reapply(ServerPlayer player) {
+        reapply(player, null);
+    }
+
+    /**
+     * ? {@code dataSource}??????/?????????????????? {@code player} ???
+     *
+     * <p>????????????????????????????????????? 0?
+     * ??"??????????"??????????????????????
+     * ???? tick / ???????</p>
+     */
+    public static void reapply(ServerPlayer player, @Nullable Player dataSource) {
+        for (Branch branch : Branch.values()) {
+            int used = Math.min(MAX_USES, usedCount(player, branch));
+            if (dataSource instanceof ServerPlayer source) {
+                used = Math.max(used, Math.min(MAX_USES, usedCount(source, branch)));
+                if (used > usedCount(player, branch)) {
+                    setUsedCount(player, branch, used);
+                }
+            }
+            for (int index = 0; index < used; index++) {
+                grant(player, branch, index);
+            }
+        }
+    }
+
+    /** ??????????????????????? tick ????? */
+    public static boolean bonusMissing(ServerPlayer player) {
+        for (Branch branch : Branch.values()) {
+            int used = Math.min(MAX_USES, usedCount(player, branch));
+            if (used <= 0) {
+                continue;
+            }
+            if (missing(player, RegisterAttributes.SPELL_POWER.get(), branch, used)
+                    || missing(player, RegisterAttributes.MAGIC_SLOTS.get(), branch, used)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean missing(ServerPlayer player, @Nullable Attribute attribute, Branch branch, int used) {
+        if (attribute == null) {
+            return false;
+        }
+        AttributeInstance instance = player.getAttribute(attribute);
+        if (instance == null) {
+            return false;
+        }
+        for (int index = 0; index < used; index++) {
+            String base = "rotten_ruins.knowledge." + branch.name().toLowerCase(Locale.ROOT) + "." + (index + 1);
+            String suffix = attribute == RegisterAttributes.SPELL_POWER.get() ? ".power" : ".slot";
+            UUID id = UUID.nameUUIDFromBytes((base + suffix).getBytes(StandardCharsets.UTF_8));
+            if (instance.getModifier(id) == null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void setUsedCount(ServerPlayer player, Branch branch, int used) {
         player.getPersistentData().putInt(dataKey(branch), used);
     }

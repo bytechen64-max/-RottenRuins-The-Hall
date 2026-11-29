@@ -88,6 +88,17 @@ public class RegisterItem {
                 () -> new ForgeSpawnEggItem(entityTypeSupplier, -1, -1, new Item.Properties().stacksTo(64)));
     }
 
+    /**
+     * 带自定义两色染色的刷怪蛋。颜色给 {@code -1} 时走原版默认（也就是"没有专门贴图"的朴素蛋）。
+     */
+    public static RegistryObject<Item> registerSpawnEgg(String name,
+                                                        Supplier<? extends EntityType<? extends Mob>> entityTypeSupplier,
+                                                        int primaryColor, int secondaryColor) {
+        return ITEMS.register(name + "_spawn_egg",
+                () -> new ForgeSpawnEggItem(entityTypeSupplier, primaryColor, secondaryColor,
+                        new Item.Properties().stacksTo(64)));
+    }
+
 
 
     public static final RegistryObject<Item> EXAMPLE_ITEM = registerSimpleItem("example_item");
@@ -319,6 +330,10 @@ public class RegisterItem {
     public static final RegistryObject<Item> BLACK_HOLE =
             ITEMS.register("black_hole", BlackHoleSpell::new);
 
+    /** 风暴潮：扔出一只魔鬼鱼，飞 10 格后炸成 3×3 的水漩涡。 */
+    public static final RegistryObject<Item> STORM_SURGE =
+            ITEMS.register("storm_surge", org.bytechen.rottenruins.content.magic.spell.StormSurgeSpell::new);
+
     /** 虚空精粹：末地 y&lt;0 用玻璃瓶采集，可食用。 */
     public static final RegistryObject<Item> VOID_ESSENCE =
             ITEMS.register("void_essence", org.bytechen.rottenruins.content.magic.item.VoidEssence::new);
@@ -408,6 +423,9 @@ public class RegisterItem {
     public static final RegistryObject<Item> MONOLITH_SPAWN_EGG = registerSpawnEgg("monolith",EntityTypeRegistry.MONOLITH);
     public static final RegistryObject<Item> BONECRUSHER_SPAWN_EGG = registerSpawnEgg("bonecrusher",EntityTypeRegistry.BONECRUSHER);
     public static final RegistryObject<Item> HEAVY_BOMB_SPAWN_EGG = registerSpawnEgg("heavy_bomb",EntityTypeRegistry.HEAVY_BOMB);
+    public static final RegistryObject<Item> GRAVE_WARBLER_SPAWN_EGG = registerSpawnEgg("grave_warbler",EntityTypeRegistry.GRAVE_WARBLER);
+    /** 炉石的刷怪蛋：不额外做贴图，直接用原版蛋形 + 两色染色。 */
+    public static final RegistryObject<Item> HEARTHSTONE_SPAWN_EGG = registerSpawnEgg("hearthstone", EntityTypeRegistry.HEARTHSTONE, 0x2A1B2E, 0x9A7BB0);
     public static final RegistryObject<Item> RAMPART_SPAWN_EGG = registerSpawnEgg("rampart",EntityTypeRegistry.RAMPART);
     public static final RegistryObject<Item> COLLAPSAR_SPAWN_EGG = registerSpawnEgg("collapsar",EntityTypeRegistry.COLLAPSAR);
     public static final RegistryObject<Item> WINDING_COLUMN_SPAWN_EGG = registerSpawnEgg("winding_column",EntityTypeRegistry.WINDING_COLUMN);

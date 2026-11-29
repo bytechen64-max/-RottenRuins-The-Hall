@@ -33,7 +33,6 @@ public final class HealthEngine {
         installed = true;
         try {
             HealthController.INSTANCE.bootstrap();
-            LOGGER.info("[改血引擎] 就绪，当前强度 = {}", HealthController.INSTANCE.strength());
         } catch (Throwable failure) {
             LOGGER.error("[改血引擎] 初始化失败，改血会退化到原版 setHealth", failure);
         }

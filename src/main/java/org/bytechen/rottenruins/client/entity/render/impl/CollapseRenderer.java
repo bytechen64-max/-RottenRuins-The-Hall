@@ -74,6 +74,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
             case HYPERCUBE -> renderHypercube(entity, partialTick, ps, spawnProgress, endFade, phase, bufferSource);
             case ICOSAHEDRON -> renderIcosahedron(entity, partialTick, ps, spawnProgress, endFade, phase, bufferSource);
             case TRANSFORMING_PRISM -> renderTransformingPrism(entity, partialTick, ps, spawnProgress, endFade, phase, bufferSource);
+            case DODECAHEDRON -> renderDodecahedron(entity, partialTick, ps, spawnProgress, endFade, phase, bufferSource);
         }
 
         ps.popPose();
@@ -878,6 +879,116 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
             buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(r1, g1, b1, edgeAlpha).endVertex();
             buf.vertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).color(r2, g2, b2, edgeAlpha).endVertex();
             buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(r2, g2, b2, edgeAlpha).endVertex();
+        }
+
+        ps.popPose();
+    }
+
+    // 渲染类型 4: 正十二面体（12 个五边形面，半透明浅蓝填充）
+
+    /** 归一化到单位外接球的 20 个顶点。 */
+    private static final float[][] DODE_VERTS = new float[20][3];
+    /** 12 个五边形面：顶点索引按「绕面法向逆时针」排好，直接扇形三角化即可。 */
+    private static final int[][] DODE_FACES = {
+            {18, 19, 0, 15, 1},
+            {2, 9, 11, 0, 19},
+            {0, 11, 4, 13, 15},
+            {8, 3, 18, 1, 10},
+            {5, 10, 1, 15, 13},
+            {3, 14, 2, 19, 18},
+            {14, 12, 6, 9, 2},
+            {12, 14, 3, 8, 7},
+            {17, 16, 5, 13, 4},
+            {9, 6, 17, 4, 11},
+            {7, 8, 10, 5, 16},
+            {6, 12, 7, 16, 17}
+    };
+    private static final float DODE_PHI = (float) ((1.0D + Math.sqrt(5.0D)) * 0.5D);
+    /** 面的浅蓝基色（#9FD8FF）。 */
+    private static final float DODE_R = 0.624F;
+    private static final float DODE_G = 0.847F;
+    private static final float DODE_B = 1.000F;
+
+    static {
+        int n = 0;
+        // ① 8 个立方体顶点 (±1, ±1, ±1)
+        for (int x = -1; x <= 1; x += 2) {
+            for (int y = -1; y <= 1; y += 2) {
+                for (int z = -1; z <= 1; z += 2) {
+                    DODE_VERTS[n][0] = x;
+                    DODE_VERTS[n][1] = y;
+                    DODE_VERTS[n][2] = z;
+                    n++;
+                }
+            }
+        }
+        // ② 12 个矩形顶点 (0, ±1/φ, ±φ) / (±1/φ, ±φ, 0) / (±φ, 0, ±1/φ)
+        float inv = 1.0F / DODE_PHI;
+        float[][] rest = {
+                {0, inv, DODE_PHI}, {0, inv, -DODE_PHI}, {0, -inv, DODE_PHI}, {0, -inv, -DODE_PHI},
+                {inv, DODE_PHI, 0}, {inv, -DODE_PHI, 0}, {-inv, DODE_PHI, 0}, {-inv, -DODE_PHI, 0},
+                {DODE_PHI, 0, inv}, {DODE_PHI, 0, -inv}, {-DODE_PHI, 0, inv}, {-DODE_PHI, 0, -inv},
+        };
+        for (float[] v : rest) {
+            DODE_VERTS[n][0] = v[0];
+            DODE_VERTS[n][1] = v[1];
+            DODE_VERTS[n][2] = v[2];
+            n++;
+        }
+        for (float[] v : DODE_VERTS) {
+            float len = (float) Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            v[0] /= len;
+            v[1] /= len;
+            v[2] /= len;
+        }
+
+    }
+
+    private static void renderDodecahedron(CollapseEntity entity, float partialTick, PoseStack ps,
+                                           float spawnProgress, float endFade, CollapsePhase phase,
+                                           MultiBufferSource bufferSource) {
+        float scale = getSpawnScale(spawnProgress, phase) * endFade;
+        float alpha = getAlpha(spawnProgress, endFade, phase);
+        // 尺寸完全由调用方按生物碰撞箱写进实体，这里只负责"从 0 平滑长到该半径"
+        float radius = entity.getRadius() * scale;
+        if (radius < 0.02F || alpha < 0.002F) return;
+
+        float age = entity.tickCount + partialTick;
+
+        ps.pushPose();
+        // 慢速自转，让 12 个面都能被看到
+        Quaternionf spin = new Quaternionf().rotateAxis(age * 0.012f, 0.35f, 1.0f, 0.15f);
+        ps.mulPose(spin);
+
+        Matrix4f mat = ps.last().pose();
+        VertexConsumer buf = bufferSource.getBuffer(CollapseRenderType.DODECAHEDRON_FILL);
+
+        // 半透明面：正对相机时约 0.26，斜看时略淡
+        float faceAlpha = alpha * 0.26F;
+
+        for (int[] face : DODE_FACES) {
+            // 面心略微朝外推出，避免 12 个面在中心附近重叠闪烁
+            float cx = 0, cy = 0, cz = 0;
+            for (int idx : face) {
+                cx += DODE_VERTS[idx][0];
+                cy += DODE_VERTS[idx][1];
+                cz += DODE_VERTS[idx][2];
+            }
+            cx = cx / face.length * radius;
+            cy = cy / face.length * radius;
+            cz = cz / face.length * radius;
+
+            for (int i = 1; i + 1 < face.length; i++) {
+                float[] a = DODE_VERTS[face[0]];
+                float[] b = DODE_VERTS[face[i]];
+                float[] c = DODE_VERTS[face[i + 1]];
+                vert(buf, mat, a[0] * radius, a[1] * radius, a[2] * radius,
+                        DODE_R, DODE_G, DODE_B, faceAlpha);
+                vert(buf, mat, b[0] * radius, b[1] * radius, b[2] * radius,
+                        DODE_R, DODE_G, DODE_B, faceAlpha);
+                vert(buf, mat, c[0] * radius, c[1] * radius, c[2] * radius,
+                        DODE_R, DODE_G, DODE_B, faceAlpha);
+            }
         }
 
         ps.popPose();

@@ -69,10 +69,6 @@ public class LootTableData extends LootTableProvider {
                             )
             );
 
-            // 城墙碎盾：城墙掉落 1–3 个，受抢夺影响
-            this.add(EntityTypeRegistry.RAMPART.get(),
-                    LootTable.lootTable().withPool(materialDrop(RegisterItem.RAMPART_SHIELD_SHARD.get(), 1, 3)));
-
             // Bonecrusher 掉落 HALL_BONE_FRAGMENTS 和 HALL_TENDON
             this.add(EntityTypeRegistry.BONECRUSHER.get(),
                     LootTable.lootTable()
@@ -96,6 +92,52 @@ public class LootTableData extends LootTableProvider {
             this.add(CorruptionEntityTypes.LONG_ARM_BEAST.get(), refactoredDrops()
                     .withPool(rareDrop(CorruptionItems.LONG_ARM_BEAST_HEAD.get()))
                     .withPool(materialDrop(CorruptionItems.LONG_ARM_BEAST_TOOTH.get(), 1, 2)));
+
+            // —— 王庭阵营：骨、肌腱为底，按个体职能加专属材料 ——
+            // 末影人 / 重型炸弹 / 城墙 / 召唤柱 / 原初之虫：掉落表留待单独设计，暂不生成。
+            this.add(EntityTypeRegistry.INF_SKELETON.get(), hallDrops()
+                    .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 0, 2)));
+            this.add(EntityTypeRegistry.WINDING_COLUMN.get(), hallDrops()
+                    .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 0, 2)));
+            this.add(EntityTypeRegistry.GRAVE_WARBLER.get(),
+                    LootTable.lootTable()
+                            .withPool(materialDrop(RegisterItem.HALL_BONE_FRAGMENTS.get(), 1, 2))
+                            .withPool(materialDrop(CorruptionItems.HOST_TOOTH.get(), 0, 2))
+                            .withPool(materialDrop(CorruptionItems.ACID_SAC.get(), 0, 1)));
+
+            // —— 使徒级：王庭材料 + 虚空产物 ——
+            this.add(EntityTypeRegistry.COLLAPSAR.get(), hallDrops()
+                    .withPool(materialDrop(RegisterItem.VOID_SHARD.get(), 0, 1))
+                    .withPool(rareDrop(RegisterItem.VOID_RUNE.get())));
+            this.add(EntityTypeRegistry.HEARTHSTONE.get(), hallDrops()
+                    .withPool(materialDrop(RegisterItem.RAMPART_SHIELD_SHARD.get(), 1, 2))
+                    .withPool(rareDrop(RegisterItem.VOID_SHARD.get(), 0.5F, 0.1F))
+                    .withPool(rareDrop(RegisterItem.VOID_RUNE.get(), 0.25F, 0.05F)));
+
+            // —— 溃烂种：感染骨 + 活肉，体型越大越厚 ——
+            this.add(EntityTypeRegistry.SCOUT.get(), ulceratedDrops()
+                    .withPool(rareDrop(RegisterItem.HALL_BOOMERANG.get())));
+            this.add(EntityTypeRegistry.ABNORMAL_SQUID.get(), ulceratedDrops()
+                    .withPool(materialDrop(CorruptionItems.ACID_SAC.get(), 1, 2)));
+            this.add(EntityTypeRegistry.PURSUER.get(), ulceratedDrops()
+                    .withPool(materialDrop(RegisterItem.HALL_TENDON.get(), 0, 2)));
+            this.add(EntityTypeRegistry.MONOLITH.get(), ulceratedDrops()
+                    .withPool(materialDrop(CorruptionItems.HARD_FRAGMENTS.get(), 1, 3))
+                    .withPool(materialDrop(RegisterItem.DOMITE_CRYSTAL.get(), 0, 2))
+                    .withPool(rareDrop(RegisterItem.SOURCE_CHARGE_SAND.get())));
+
+            // —— 联结种：站桩单位，掉源荷与甲壳，召唤柱额外给芯片 ——
+            this.add(CorruptionEntityTypes.HUMUS_COLUMN.get(),
+                    LootTable.lootTable()
+                            .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 1, 2))
+                            .withPool(materialDrop(RegisterItem.SOURCE_CHARGE_SAND.get(), 0, 2))
+                            .withPool(rareDrop(CorruptionItems.HARD_FRAGMENTS.get())));
+            // —— 畸变种：地底伏击者，肉块与骨为主 ——
+            this.add(CorruptionEntityTypes.GROVELER.get(),
+                    LootTable.lootTable()
+                            .withPool(materialDrop(CorruptionItems.LIVE_MEAT.get(), 1, 2))
+                            .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 0, 2))
+                            .withPool(materialDrop(CorruptionItems.ACID_SAC.get(), 0, 1)));
         }
 
         // Each material has its own pool, so one material never replaces another.
@@ -110,6 +152,27 @@ public class LootTableData extends LootTableProvider {
             return LootPool.lootPool().setRolls(ConstantValue.exactly(1))
                     .when(LootItemRandomChanceWithLootingCondition.randomChanceAndLootingBoost(0.25F, 0.05F))
                     .add(LootItem.lootTableItem(item));
+        }
+
+        /** 指定概率的稀有掉落（抢夺每级再加一点）。 */
+        private static LootPool.Builder rareDrop(ItemLike item, float chance, float lootingBoost) {
+            return LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                    .when(LootItemRandomChanceWithLootingCondition.randomChanceAndLootingBoost(chance, lootingBoost))
+                    .add(LootItem.lootTableItem(item));
+        }
+
+        /** 王庭阵营的通用底子：王庭骨 + 王庭肌腱。 */
+        private static LootTable.Builder hallDrops() {
+            return LootTable.lootTable()
+                    .withPool(materialDrop(RegisterItem.HALL_BONE_FRAGMENTS.get(), 1, 2))
+                    .withPool(materialDrop(RegisterItem.HALL_TENDON.get(), 0, 1));
+        }
+
+        /** 溃烂种的通用底子：感染骨 + 活体肉块。 */
+        private static LootTable.Builder ulceratedDrops() {
+            return LootTable.lootTable()
+                    .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 1, 2))
+                    .withPool(materialDrop(CorruptionItems.LIVE_MEAT.get(), 0, 2));
         }
 
         private static LootTable.Builder hostDrops() {
@@ -130,7 +193,8 @@ public class LootTableData extends LootTableProvider {
         private static LootTable.Builder refactoredDrops() {
             return degenerateDrops()
                     .withPool(materialDrop(CorruptionItems.CHITIN_POLYMER.get(), 0, 2))
-                    .withPool(materialDrop(CorruptionItems.HARD_FRAGMENTS.get(), 1, 3));
+                    .withPool(materialDrop(CorruptionItems.HARD_FRAGMENTS.get(), 1, 3))
+                    .withPool(rareDrop(RegisterItem.CHIP_NULL.get()));
         }
 
         private static Stream<EntityType<?>> hostTypes() {
@@ -155,13 +219,25 @@ public class LootTableData extends LootTableProvider {
 
         @Override
         protected Stream<EntityType<?>> getKnownEntityTypes() {
-            return Stream.concat(Stream.of(
-                    EntityTypeRegistry.INF_PLAYER.get(),
-                    EntityTypeRegistry.DEATH_HUNTER.get(),
-                    EntityTypeRegistry.BONECRUSHER.get(),
-                    EntityTypeRegistry.RAMPART.get(),
-                    CorruptionEntityTypes.LONG_ARM_BEAST.get()
-            ), Stream.of(hostTypes(), degenerateTypes(), refactoredTypes()).flatMap(types -> types));
+            return Stream.concat(
+                    Stream.of(
+                            EntityTypeRegistry.INF_PLAYER.get(),
+                            EntityTypeRegistry.INF_SKELETON.get(),
+                            EntityTypeRegistry.SCOUT.get(),
+                            EntityTypeRegistry.ABNORMAL_SQUID.get(),
+                            EntityTypeRegistry.MONOLITH.get(),
+                            EntityTypeRegistry.PURSUER.get(),
+                            EntityTypeRegistry.WINDING_COLUMN.get(),
+                            EntityTypeRegistry.GRAVE_WARBLER.get(),
+                            EntityTypeRegistry.COLLAPSAR.get(),
+                            EntityTypeRegistry.HEARTHSTONE.get(),
+                            EntityTypeRegistry.DEATH_HUNTER.get(),
+                            EntityTypeRegistry.BONECRUSHER.get(),
+                            CorruptionEntityTypes.LONG_ARM_BEAST.get(),
+                            CorruptionEntityTypes.HUMUS_COLUMN.get(),
+                            CorruptionEntityTypes.GROVELER.get()
+                    ),
+                    Stream.of(hostTypes(), degenerateTypes(), refactoredTypes()).flatMap(types -> types));
         }
     }
 

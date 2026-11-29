@@ -69,8 +69,7 @@ public final class MaskLayerLateRenderQueue {
         for (int i = ENTRIES.size() - 1; i >= 0; i--) {
             if (ENTRIES.get(i).key().equals(key)) {
                 ENTRIES.remove(i);
-                reportDuplicateOnce(item, context);
-                break;
+                    break;
             }
         }
 
@@ -158,12 +157,6 @@ public final class MaskLayerLateRenderQueue {
     // 去重动作在 enqueue 里做；这里只把「光影把同一物品渲染了几遍」记一次日志，便于排查。
     private static final Set<String> DUPLICATE_REPORTED = new HashSet<>();
 
-    private static void reportDuplicateOnce(ResourceLocation item, ItemDisplayContext ctx) {
-        if (!DUPLICATE_REPORTED.add(item + "|" + ctx)) return;
-        HallMod.LOGGER.info("[MaskLayer] 同一帧内 {} 的 {} 被入队两次（光影的重复渲染），"
-                        + "已只保留最后一条 —— 两条的 view/projection 不同，都回放会与最终画面错位",
-                item, ctx);
-    }
 
     /** 丢掉所有待回放条目（换维度/退出世界时兜底）。 */
     public static void clear() {

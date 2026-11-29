@@ -64,6 +64,10 @@ public class ItemGenData extends ItemModelProvider {
             "inscribed_bell"
     );
 
+    /** 没有专属贴图的刷怪蛋：用原版蛋形模板，并且在创造栏里不显示。 */
+    private static final Set<String> TEMPLATE_SPAWN_EGGS = Set.of(
+            "rampart_spawn_egg", "grave_warbler_spawn_egg", "hearthstone_spawn_egg");
+
     @Override
     protected void registerModels() {
         ForgeRegistries.ITEMS.getValues().forEach(item -> {
@@ -71,7 +75,8 @@ public class ItemGenData extends ItemModelProvider {
             if (loc != null && loc.getNamespace().equals(HallMod.MODID)) {
                 if(item instanceof BaseGlowingGeoItem)return;
                 String path = loc.getPath();
-                if (path.equals("rampart_spawn_egg")) {
+                // 只有这几只没有专属刷怪蛋贴图，退回原版蛋形模板；其余的刷怪蛋都用自己的贴图生成的模型。
+                if (TEMPLATE_SPAWN_EGGS.contains(path)) {
                     withExistingParent(path, mcLoc("item/template_spawn_egg"));
                     return;
                 }

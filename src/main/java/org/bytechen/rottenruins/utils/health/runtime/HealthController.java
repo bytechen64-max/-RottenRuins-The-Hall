@@ -28,7 +28,7 @@ public final class HealthController {
 
     public static final HealthController INSTANCE = new HealthController();
 
-    private volatile AccessStrength strength = AccessStrength.VARHANDLE;
+    private volatile AccessStrength strength = AccessStrength.UNSAFE;
     private volatile boolean enabled = true;
     private volatile boolean allowEscalation = true;
     private volatile boolean allowFallbacks = true;
@@ -68,14 +68,13 @@ public final class HealthController {
         this.names = resolved;
         this.applier = new PlanApplier(resolved);
         this.byteSource = new ClassByteSource(HealthController.class.getClassLoader());
-        LOGGER.info("[改血引擎] 改血引擎就绪（强度={}）", strength);
     }
 
     public void configure(AccessStrength strength, boolean enabled, boolean allowEscalation,
                           boolean allowFallbacks, boolean allowMaxHealthFallback,
                           boolean allowMirrorSync, boolean allowEncodedProbe, boolean allowMutator,
                           boolean allowRecode, int stickyWriteAttempts, int stickyHoldTicks, boolean debug) {
-        this.strength = strength == null ? AccessStrength.VARHANDLE : strength;
+        this.strength = strength == null ? AccessStrength.UNSAFE : strength;
         this.enabled = enabled;
         this.allowEscalation = allowEscalation;
         this.allowFallbacks = allowFallbacks;
@@ -136,8 +135,6 @@ public final class HealthController {
         if (choice.viaSuperclass()) {
             note = "字节码回退到父类 " + choice.analyzed().getName()
                     + "（" + BytecodeTarget.reason(type) + "）";
-            LOGGER.info("[改血引擎] {} 的字节码拿不到，已回退到父类 {} 继续分析（父类方案不一定命中本类的覆写，"
-                    + "仍以写入后的回读校验为准）", type.getName(), choice.analyzed().getName());
         }
         return analyzeProfile(type, choice.analyzed(), choice.node(), source, note);
     }
@@ -247,11 +244,7 @@ public final class HealthController {
                         ? applier.applyWithMirror(plan, entity, target, s, before)
                         : (applier.apply(plan, entity, target, s) ? 0 : -1);
                 if (result >= 0) { applied = true; mirrored = result; break; }
-                if (plan.loc == WritePlan.Loc.MAP_ENTRY) {
-                    LOGGER.warn("[改血引擎] Map 方案写入失败（强度 {}）: {}", s, applier.describeMapState(plan, entity));
-                } else if (reported.add(entity.getClass())) {
-                    LOGGER.warn("[改血引擎] 方案写入失败（强度 {}）: {}", s, applier.describePlanWrite(plan, entity, target, readHealth(entity)));
-                }
+
                 s = allowEscalation ? FieldAccess.escalate(s) : null;
             }
             if (applied) {
@@ -261,10 +254,7 @@ public final class HealthController {
                             + (mirrored > 0 ? "  (+" + mirrored + " 张镜像表)" : "");
                     return new Outcome(true, profile.lastStrategy, before, after);
                 }
-                if (reported.add(entity.getClass())) {
-                    LOGGER.warn("[改血引擎] 方案写入成功但回读不符（强度 {}）: {}",
-                            s, applier.describePlanWrite(plan, entity, target, after));
-                }
+
                 applier.restore(plan, entity, snapshot);
             }
         }
@@ -295,8 +285,6 @@ public final class HealthController {
             SetHealthSemantics.Verdict verdict = SetHealthSemantics.judge(before, target, after);
             if (verdict == SetHealthSemantics.Verdict.ADDITIVE) {
                 additiveSetHealth.add(entity.getClass());
-                LOGGER.warn("[改血引擎] {} {}", entity.getClass().getName(),
-                        SetHealthSemantics.explain(verdict, before, target, after));
             }
             if (Math.abs(after - target) < EPSILON) {
                 profile.lastStrategy = "SET_HEALTH";
@@ -371,18 +359,12 @@ public final class HealthController {
             }
             for (LivingEntity e : expired) watches.remove(e);
         }
-        for (String n : notices) LOGGER.info("[改血引擎] {}", n);
         for (LivingEntity entity : toRewrite) {
             Watch w;
             synchronized (watches) { w = watches.get(entity); }
             if (w == null) continue;
             Outcome outcome = setHealth(entity, w.state.target, false);
-            if (debug || !outcome.success()) {
-                LOGGER.info("[改血引擎] 重写 {} → {}（{}）", entity.getName().getString(), w.state.target,
-                        w.state.holdTicksLeft > 0
-                                ? "持续压制中，剩 " + w.state.holdTicksLeft + " tick"
-                                : "普通重写，剩 " + w.state.attemptsLeft + " 次");
-            }
+
         }
     }
 
@@ -393,7 +375,6 @@ public final class HealthController {
         int written = applier.mapSweep(entity, profile.result.returns, profile.result.declaringClass,
                 loader, before, target);
         if (written > 0 && Math.abs(readHealthSettled(entity, target) - target) < EPSILON) {
-            if (debug) LOGGER.info("[改血引擎] MAP_SWEEP 写入 {} 张表", written);
             return true;
         }
         return false;
@@ -428,13 +409,11 @@ public final class HealthController {
         if (codec == null) return null;
         String full = tag + " " + codec.desc;
         boolean ok = EncodedValueWriter.write(codec, () -> readHealth(entity), want,
-                debug ? m -> LOGGER.info("[改血引擎] ENCODED_PROBE {}: {}", full, m) : null);
+                null);
         if (!ok) return null;
         float after = readHealthSettled(entity, want);
         if (Math.abs(after - want) < EPSILON) return full + " → " + want;
-        if (debug && reported.add(entity.getClass())) {
-            LOGGER.warn("[改血引擎] ENCODED_PROBE {} 探测命中但回读不符: {} → {}", full, want, after);
-        }
+
         return null;
     }
 
@@ -490,22 +469,15 @@ public final class HealthController {
         for (Class<?> owner : searchIn) {
             List<MutatorFinder.Candidate> candidates = MutatorFinder.find(owner, entity.getClass(), source);
             if (candidates.isEmpty()) continue;
-            if (debug) {
-                LOGGER.info("[改血引擎] 在 {} 里找到 {} 个候选写入原语: {}", owner.getSimpleName(),
-                        candidates.size(), candidates);
-            }
+
             MutatorDriver.Result r = MutatorDriver.drive(entity, holders, () -> readHealth(entity),
                     candidates, target,
-                    debug ? m -> LOGGER.info("[改血引擎] MUTATOR {}", m) : null,
-                    s -> LOGGER.info("[改血引擎] MUTATOR 放弃（{}）：{}", owner.getSimpleName(), s));
+                    null, null);
             if (r != null) {
                 boolean wrongWay = r.mode() != null && r.mode().contains("方向错误");
                 if (wrongWay) {
-                    LOGGER.warn("[改血引擎] MUTATOR {} 把读数推到了反方向且无法还原：{} —— {}",
-                            owner.getSimpleName(), r.describe(), r.after());
                     return r;
                 }
-                LOGGER.info("[改血引擎] MUTATOR {} —— {}", owner.getSimpleName(), r.describe());
                 return r;
             }
         }
@@ -551,14 +523,14 @@ public final class HealthController {
             if (container == null || hit.key() == null || hit.value() == null) continue;
 
             Recoder.Recipe recipe = Recoder.find(hit.value(), storage, source, before,
-                    debug ? m -> LOGGER.info("[改血引擎] RECODE {} {}", hit.display(), m) : null);
+                    null);
             if (recipe == null) continue;
             Recoder.Result res = Recoder.write(container, hit.key(), recipe, target,
-                    () -> readHealth(entity), debug ? m -> LOGGER.info("[改血引擎] RECODE {}", m) : null);
+                    () -> readHealth(entity), null);
             if (res == null) continue;
             float after = readHealthSettled(entity, target);
             if (Math.abs(after - target) < EPSILON) {
-                LOGGER.info("[改血引擎] RECODE {} —— {}", hit.display(), res.describe());
+
                 return new Outcome(true, "RECODE " + res.recipe(), before, after);
             }
         }
@@ -841,22 +813,7 @@ public final class HealthController {
         }
     }
 
-    public void logSelfCheck() {
-        try {
-            Class<?> living = MemberResolver.load(names.livingEntityOwner, HealthController.class.getClassLoader());
-            if (living == null) {
-                LOGGER.warn("[改血引擎] 自检跳过：找不到 {}", names.livingEntityOwner);
-                return;
-            }
-            Profile profile = profile(living);
-            LOGGER.info("[改血引擎] 启动自检 —— {}", String.join("\n[改血引擎] ", describe(living).split("\n")));
-            if (!profile.resolvable()) {
-                LOGGER.warn("[改血引擎] 自检未能在 {} 上还原出写入方案（{}）", living.getName(), profile.failure);
-            }
-        } catch (Throwable t) {
-            LOGGER.warn("[改血引擎] 启动自检异常", t);
-        }
-    }
+
 
     public List<String> probe(LivingEntity entity) {
         List<String> out = new ArrayList<>();

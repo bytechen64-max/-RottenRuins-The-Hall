@@ -49,11 +49,11 @@ public class LangDataCN extends LanguageProvider {
         add("message.rotten_ruins.knowledge.gained.infernal", "你已领悟狱火的知识");
         add("message.rotten_ruins.knowledge.gained.end", "你已领悟终末的知识");
         add("tooltip.rotten_ruins.knowledge.desc.mortal",
-                "§9来自§[rrs:grad:#F5E05A:#3FBF5F]凡界§[/]§9的知识将祝你向前");
+                "§9来自§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]凡界§[/]§9的知识将祝你向前");
         add("tooltip.rotten_ruins.knowledge.desc.infernal",
-                "§9来自§[rrs:grad:#FF5A3C:#861414]狱火§[/]§9的知识将祝你向前");
+                "§9来自§[rrs:grad:#FF5A3C:#861414:speed=0.4]狱火§[/]§9的知识将祝你向前");
         add("tooltip.rotten_ruins.knowledge.desc.end",
-                "§9来自§[rrs:grad:#B26BFF:#341040]终末§[/]§9的知识将祝你向前");
+                "§9来自§[rrs:grad:#B26BFF:#341040:speed=0.4]终末§[/]§9的知识将祝你向前");
         add("gui.rotten_ruins.jade.crafting", "合成中 %s%% · 约 %s 秒");
 
         add("rotten_ruins.story.unknown", "未知剧情：%s");
@@ -199,6 +199,8 @@ public class LangDataCN extends LanguageProvider {
         add(EntityTypeRegistry.FIRE_BALL.get(), "火球");
         add(EntityTypeRegistry.SPEAR_OF_JUDGMENT.get(), "审判之矛");
         add(EntityTypeRegistry.BLACK_HOLE.get(), "黑洞");
+        add(EntityTypeRegistry.STORM_MANTA.get(), "放逐舱");
+        add(EntityTypeRegistry.STORM_WHIRLPOOL.get(), "风暴潮");
         add(EntityTypeRegistry.COLLAPSE.get(), "坍缩");
         add(EntityTypeRegistry.SWORD_AURA.get(), "剑气");
         add(EntityTypeRegistry.METEOR_EVENT.get(), "天灾陨星");
@@ -449,11 +451,20 @@ public class LangDataCN extends LanguageProvider {
         add(RegisterItem.FLAME_SLASH.get(), "焰斩");
         add(RegisterItem.HOLY_WINGS.get(), "圣翼");
         add(RegisterItem.BLACK_HOLE.get(), "黑洞术");
+        add(RegisterItem.STORM_SURGE.get(), "风暴潮");
+        add("item.rotten_ruins.storm_surge.desc",
+                "掷出一只无重力的放逐舱，飞 10 格后炸成 3×3 的涡流，经过的生物会被减速并持续受伤");
+        add("item.rotten_ruins.storm_surge.detail.1", "你也是超大杯？");
+        // 骸莺：骨架化的小型猛禽，远程吐酸弹
+        add("entity.rotten_ruins.grave_warbler", "骸莺");
+        add("entity.rotten_ruins.acid_bolt", "酸弹");
+        add("item.rotten_ruins.grave_warbler_spawn_egg", "骸莺刷怪蛋");
+        add("item.rotten_ruins.hearthstone_spawn_egg", "炉石刷怪蛋");
         add(RegisterItem.VOID_ESSENCE.get(), "虚空精粹");
         add(RegisterItem.RAMPART_SHIELD_SHARD.get(), "城墙碎盾");
-        add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F]凡界之学识§[/]");
-        add(RegisterItem.KNOWLEDGE_INFERNAL.get(), "§[rrs:grad:#FF5A3C:#861414]狱火之学识§[/]");
-        add(RegisterItem.KNOWLEDGE_END.get(), "§[rrs:grad:#B26BFF:#341040]终末之学识§[/]");
+        add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]凡界之学识§[/]");
+        add(RegisterItem.KNOWLEDGE_INFERNAL.get(), "§[rrs:grad:#FF5A3C:#861414:speed=0.4]狱火之学识§[/]");
+        add(RegisterItem.KNOWLEDGE_END.get(), "§[rrs:grad:#B26BFF:#341040:speed=0.4]终末之学识§[/]");
         add(RegisterItem.CRUDE_LIVING_HELMET.get(), "粗制活体头盔");
         add(RegisterItem.CRUDE_LIVING_CHESTPLATE.get(), "粗制活体胸甲");
         add(RegisterItem.CRUDE_LIVING_LEGGINGS.get(), "粗制活体护腿");

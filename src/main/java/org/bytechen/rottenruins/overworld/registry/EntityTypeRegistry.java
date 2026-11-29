@@ -12,7 +12,9 @@ import org.bytechen.rottenruins.overworld.registry.entities.population.death.Dea
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.apostle.CollapsarEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.apostle.HearthstoneEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.defensive.WindingColumnEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.AcidBoltProjectile;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.BonecrusherEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.GraveWarblerEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.HeavyBombEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.HeavyBombTntEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.RampartEntity;
@@ -27,6 +29,8 @@ import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skil
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.MeteorEventEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.MeteoriteEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.ShockwaveEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.StormMantaEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.StormWhirlpoolEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.VerdictBeamEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.VerdictFieldEntity;
@@ -57,6 +61,29 @@ public class EntityTypeRegistry {
     public static final RegistryObject<EntityType<org.bytechen.rottenruins.overworld.registry.entities.projectile.BoomerangEntity>> BOOMERANG =
             registerNoopEntity("boomerang", 0.5F, 0.25F, 1,
                     org.bytechen.rottenruins.overworld.registry.entities.projectile.BoomerangEntity::new);
+
+    /**
+     * 给<b>不继承</b> {@link AbstractRottenEntity} 的生物用：走 {@link HallEntityManager#registerAll}
+     * 登记属性与自动渲染器（{@code GeoBaseRender}），类别仍是 {@link MobCategory#MONSTER}。
+     *
+     * <p>{@code registerMob} 被限定成 {@code <T extends AbstractRottenEntity>}，因为老一批生物
+     * 都要接入感染/进化系统。骸莺是纯新增的野怪，没有感染形态，用这个口子更干净。</p>
+     *
+     * <p>只登记属性，不登记自动渲染器 —— 骸莺要用自己的 {@code GraveWarblerRenderer}
+     * （翻滚时整体旋转），在 {@code ClientModEventHandler} 里显式注册。</p>
+     */
+    public static <T extends net.minecraft.world.entity.LivingEntity> RegistryObject<EntityType<T>> registerLiving(
+            String name, float width, float height,
+            EntityType.EntityFactory<T> factory,
+            Supplier<AttributeSupplier.Builder> attributes) {
+        return ENTITY_TYPES.register(name, () -> {
+            EntityType<T> type = EntityType.Builder.of(factory, MobCategory.MONSTER)
+                    .sized(width, height)
+                    .clientTrackingRange(10)
+                    .build(name);
+            return HallEntityManager.registerAttributes(type, attributes);
+        });
+    }
 
     public static <T extends AbstractRottenEntity> RegistryObject<EntityType<T>> registerMob(
             String name, float width, float height,
@@ -219,6 +246,19 @@ public class EntityTypeRegistry {
                     (type, level) -> new HeavyBombEntity(type, level, HeavyBombEntity.resources()),
                     HeavyBombEntity::createAttributes);
 
+    // ────────── 骸莺（生态小怪）──────────
+    //  骨架化的小型猛禽：30 血 / 5 护甲 / 会飞 / 远程吐酸弹 / 挨打有概率空中翻滚闪避 /
+    //  主动避开岩浆与火。碰撞箱按模型网格实测（翼展 27.5 单位 = 1.72 格）给 1.2 × 0.8。
+    public static final RegistryObject<EntityType<GraveWarblerEntity>> GRAVE_WARBLER =
+            registerLiving("grave_warbler", 1.2f, 0.8f,
+                    GraveWarblerEntity::new,
+                    GraveWarblerEntity::createAttributes);
+
+    /** 骸莺的酸弹。 */
+    public static final RegistryObject<EntityType<AcidBoltProjectile>> ACID_BOLT =
+            registerNoopEntity("acid_bolt", 0.35f, 0.35f, 1, 8,
+                    AcidBoltProjectile::new);
+
     // ────────── 防御 —— 缠绕之柱 ──────────
     //  不会移动的柱子：2 格内抓人、每秒抽 5 点血、身上挂着人时按 40/30/30 分摊伤害，
     //  没有抓取物时潜进方块再从目标脚下方块冒出来。碰撞箱按 geo 网格实测给
@@ -315,6 +355,19 @@ public class EntityTypeRegistry {
     public static final RegistryObject<EntityType<BlackHoleEntity>> BLACK_HOLE =
             registerNoopEntity("black_hole", 0.5f, 0.5f,
                     (type, level) -> new BlackHoleEntity(type, level));
+
+    // ────────── 法术实体 —— 风暴潮（魔鬼鱼 + 水漩涡） ──────────
+    //  魔鬼鱼：1×1 的小实体，每 tick 同步一次（updateInterval 1），不然 0.35 格/tick
+    //  的匀速飞行在客户端会看出跳格。
+    public static final RegistryObject<EntityType<StormMantaEntity>> STORM_MANTA =
+            registerNoopEntity("storm_manta", 1.0f, 0.5f, 1, 10,
+                    (type, level) -> new StormMantaEntity(type, level));
+
+    //  漩涡：碰撞箱铺满 3×3、只有 0.3 高（它是贴地的一层水面，不是立起来的柱子）。
+    //  追踪 10 区块：漩涡是"站在原地打"的场地，玩家不会退得太远。
+    public static final RegistryObject<EntityType<StormWhirlpoolEntity>> STORM_WHIRLPOOL =
+            registerNoopEntity("storm_whirlpool", 3.0f, 0.3f, 1, 10,
+                    (type, level) -> new StormWhirlpoolEntity(type, level));
 
     // ────────── 法术投射物 —— 火球 ──────────
     //  没有走 registerProjectile / registerSkill：那两条分别要求

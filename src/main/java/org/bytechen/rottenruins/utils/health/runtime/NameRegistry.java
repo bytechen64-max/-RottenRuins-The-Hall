@@ -58,7 +58,6 @@ public final class NameRegistry {
         }
 
         if (verifies(fromProbe)) {
-            log(fromProbe);
             return fromProbe;
         }
 
@@ -71,13 +70,11 @@ public final class NameRegistry {
                     names.getHealthName, names.getHealthDesc);
             LOGGER.warn("[改血引擎]   注意：本模组里那些【直接调用】MC 方法的代码没法这样救回来，"
                             + "开发环境请用 installToHall 装出来的 dev jar。");
-            log(names);
             return names;
         }
 
         LOGGER.error("[改血引擎] ✗ 命名空间自检失败：jar 里的名字和默认官方名在运行时都查不到，"
                 + "分析多半会全程失效。请确认 Minecraft/Forge 版本是否匹配，或改用 dev jar。");
-        log(fromProbe);
         return fromProbe;
     }
 
@@ -107,15 +104,6 @@ public final class NameRegistry {
         return false;
     }
 
-    private static void log(Names names) {
-        LOGGER.info("[改血引擎] 运行时成员名解析完成: getHealth={}{} setHealth={}{} getMaxHealth={}{} | "
-                        + "EntityData {}.{}{} / {}{}",
-                names.getHealthName, names.getHealthDesc,
-                names.setHealthName, names.setHealthDesc,
-                names.getMaxHealthName, names.getMaxHealthDesc,
-                names.entityDataOwner, names.entityDataGetName, names.entityDataGetDesc,
-                names.entityDataSetName, names.entityDataSetDesc);
-    }
 
     private static Map<String, Member> mine() {
         Map<String, Member> out = new HashMap<>();

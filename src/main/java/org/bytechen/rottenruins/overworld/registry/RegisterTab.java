@@ -61,9 +61,10 @@ public class RegisterTab {
                     .withLabelColor(0xBDCCDF)
                     .withSlotColor(0x40667A94)
 
-                    // ─────────────────────────── 刷怪蛋（33） ───────────────────────────
+                    // ─────────────────────────── 刷怪蛋 ───────────────────────────
                     .section(section("creatures"), (params, output) -> {
                         // 王庭系（原 Hall，畸骸种 hall_*）
+                        // 城墙 / 骸莺 / 炉石没有专属刷怪蛋贴图，不在创造栏里显示（可用 /summon）。
                         items(output,
                         RegisterItem.INF_PLAYER_SPAWN_EGG.get(),
                         RegisterItem.INF_ENDERMAN_SPAWN_EGG.get(),
@@ -74,7 +75,6 @@ public class RegisterTab {
                         RegisterItem.MONOLITH_SPAWN_EGG.get(),
                         RegisterItem.BONECRUSHER_SPAWN_EGG.get(),
                         RegisterItem.HEAVY_BOMB_SPAWN_EGG.get(),
-                        RegisterItem.RAMPART_SPAWN_EGG.get(),
                         RegisterItem.COLLAPSAR_SPAWN_EGG.get(),
                         RegisterItem.WINDING_COLUMN_SPAWN_EGG.get());
                         // 腐化系（原 corruption，同化种 corruption_*）
@@ -194,7 +194,8 @@ public class RegisterTab {
                         RegisterItem.FREEZING_RAIN.get(),
                         RegisterItem.FLAME_SLASH.get(),
                         RegisterItem.HOLY_WINGS.get(),
-                        RegisterItem.BLACK_HOLE.get());
+                        RegisterItem.BLACK_HOLE.get(),
+                        RegisterItem.STORM_SURGE.get());
                         // 学识：永久法强与法术槽
                         items(output,
                         RegisterItem.KNOWLEDGE_MORTAL.get(),

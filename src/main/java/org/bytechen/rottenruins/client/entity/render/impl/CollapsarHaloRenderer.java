@@ -60,11 +60,6 @@ public class CollapsarHaloRenderer {
 
         ShaderInstance shader = SplendidingShaders.collapsarHaloShader;
         if (shader == null) {
-            // 诊断：只出现这一行而没有「首帧」日志 ⇒ 着色器没注册成功（注册异常在 SplendidingShaders 里已打成堆栈）。
-            if (!loggedNoShader) {
-                loggedNoShader = true;
-                HallMod.LOGGER.warn("[CollapsarHalo] collapsarHaloShader 为 null，光环不绘制");
-            }
             return;
         }
 
@@ -87,11 +82,6 @@ public class CollapsarHaloRenderer {
             }
         }
 
-        // 处理器进来了、着色器也有，但本帧一个都没找到 ⇒ entitiesForRendering() 里没有它（已死或还没同步到客户端）
-        if (found == 0 && !loggedNoEntity) {
-            loggedNoEntity = true;
-            HallMod.LOGGER.info("[CollapsarHalo] 处理器已运行但本帧未找到 CollapsarEntity");
-        }
 
         ps.popPose();
     }
@@ -132,31 +122,6 @@ public class CollapsarHaloRenderer {
         // 时间：gameTime + partialTick ⇒ 自转与噪声逐帧连续
         float time = (collapsar.level().getGameTime() + partialTick) / 20.0F;
 
-        // 一次性诊断：光环不显示时这一行能区分四种情况 —— 没有它 ⇒ 处理器没进来/没找到实体；
-        // 视图空间 z ≥ 0 ⇒ 几何跑到相机背后；NDC 超出 [-1,1] ⇒ 落在屏幕外（矩阵约定错）；都正常 ⇒ 问题在片元输出或混合状态。
-        if (!loggedFirstHalo) {
-            loggedFirstHalo = true;
-            Vector3f viewCenter = pose.transformPosition(new Vector3f(
-                    (float) plane.x, (float) plane.y, (float) plane.z), new Vector3f());
-            Vector4f clip = new Vector4f(viewCenter.x, viewCenter.y, viewCenter.z, 1.0F)
-                    .mul(RenderSystem.getProjectionMatrix());
-            float ndcX = clip.w == 0.0F ? Float.NaN : clip.x / clip.w;
-            float ndcY = clip.w == 0.0F ? Float.NaN : clip.y / clip.w;
-            HallMod.LOGGER.info("[CollapsarHalo] 首帧: 实体={} 相机={} 视图空间中心=({}, {}, {}) NDC=({}, {}) 半径={} 血量={}/{} agitation={} uAlpha={}",
-                    collapsar.blockPosition(), camera,
-                    viewCenter.x, viewCenter.y, viewCenter.z,
-                    ndcX, ndcY, HALO_RADIUS, health, max, agitation,
-                    BASE_ALPHA * (0.78F + 0.30F * agitation));
-        }
-
-        // 再记一行绘制前 GL 状态：光环"完全看不见"最常见于混合被关掉、或深度函数不是 LEQUAL
-        if (!loggedFirstGl) {
-            loggedFirstGl = true;
-            HallMod.LOGGER.info("[CollapsarHalo] 绘制前 GL: blend={} depthFunc={} (515=LEQUAL) cull={}",
-                    GL11.glGetBoolean(GL11.GL_BLEND),
-                    GL11.glGetInteger(GL11.GL_DEPTH_FUNC),
-                    GL11.glGetBoolean(GL11.GL_CULL_FACE));
-        }
 
         float alpha = BASE_ALPHA * (0.78F + 0.30F * agitation);
         float content = CONTENT_STRENGTH * (0.85F + 0.55F * agitation);

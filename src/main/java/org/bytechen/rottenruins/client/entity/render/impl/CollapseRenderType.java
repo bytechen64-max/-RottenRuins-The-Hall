@@ -43,4 +43,30 @@ public abstract class CollapseRenderType extends RenderType {
                     .setLayeringState(VIEW_OFFSET_Z_LAYERING)
                     .createCompositeState(false)
     );
+
+    /**
+     * 正十二面体的半透明面片填充。
+     *
+     * <p>和 {@link #COLLAPSE} 的差别：这里是**普通 alpha 混合**（{@code SRC_ALPHA, ONE_MINUS_SRC_ALPHA}），
+     * 而不是加色发光 —— 12 个五边形叠在一起时加色会迅速爆成白团，读不出"浅蓝色的面"。
+     * 同时关掉深度写入，避免前面的面把后面的面裁掉。</p>
+     */
+    public static final RenderType DODECAHEDRON_FILL = RenderType.create(
+            HallMod.MODID + ":dodecahedron_fill",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.TRIANGLES,
+            1536,
+            false,
+            false,
+            RenderType.CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setLightmapState(NO_LIGHTMAP)
+                    .setOverlayState(NO_OVERLAY)
+                    .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                    .createCompositeState(false)
+    );
 }
