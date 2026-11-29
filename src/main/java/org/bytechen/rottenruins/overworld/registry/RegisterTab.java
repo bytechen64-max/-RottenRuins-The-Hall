@@ -76,6 +76,8 @@ public class RegisterTab {
                         RegisterItem.HEAVY_BOMB_SPAWN_EGG.get(),
                         RegisterItem.RAMPART_SPAWN_EGG.get(),
                         RegisterItem.COLLAPSAR_SPAWN_EGG.get(),
+                        RegisterItem.GRAVE_WARBLER_SPAWN_EGG.get(),
+            RegisterItem.HEARTHSTONE_SPAWN_EGG.get(),
                         RegisterItem.WINDING_COLUMN_SPAWN_EGG.get());
                         // 腐化系（原 corruption，同化种 corruption_*）
                         items(output,
@@ -194,7 +196,8 @@ public class RegisterTab {
                         RegisterItem.FREEZING_RAIN.get(),
                         RegisterItem.FLAME_SLASH.get(),
                         RegisterItem.HOLY_WINGS.get(),
-                        RegisterItem.BLACK_HOLE.get());
+                        RegisterItem.BLACK_HOLE.get(),
+                        RegisterItem.STORM_SURGE.get());
                         // 学识：永久法强与法术槽
                         items(output,
                         RegisterItem.KNOWLEDGE_MORTAL.get(),

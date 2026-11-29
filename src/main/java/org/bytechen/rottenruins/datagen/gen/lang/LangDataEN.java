@@ -51,11 +51,11 @@ public class LangDataEN extends LanguageProvider {
         add("message.rotten_ruins.knowledge.gained.infernal", "You have grasped the knowledge of the Inferno");
         add("message.rotten_ruins.knowledge.gained.end", "You have grasped the knowledge of the End");
         add("tooltip.rotten_ruins.knowledge.desc.mortal",
-                "§9The knowledge of §[rrs:grad:#F5E05A:#3FBF5F]the mortal realm§[/]§9 will carry you onward");
+                "§9The knowledge of §[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]the mortal realm§[/]§9 will carry you onward");
         add("tooltip.rotten_ruins.knowledge.desc.infernal",
-                "§9The knowledge of §[rrs:grad:#FF5A3C:#861414]the Inferno§[/]§9 will carry you onward");
+                "§9The knowledge of §[rrs:grad:#FF5A3C:#861414:speed=0.4]the Inferno§[/]§9 will carry you onward");
         add("tooltip.rotten_ruins.knowledge.desc.end",
-                "§9The knowledge of §[rrs:grad:#B26BFF:#341040]the End§[/]§9 will carry you onward");
+                "§9The knowledge of §[rrs:grad:#B26BFF:#341040:speed=0.4]the End§[/]§9 will carry you onward");
         add("gui.rotten_ruins.jade.crafting", "Crafting %s%% · ~%s s");
 
         add("rotten_ruins.story.unknown", "Unknown story: %s");
@@ -207,6 +207,8 @@ public class LangDataEN extends LanguageProvider {
         add(EntityTypeRegistry.FIRE_BALL.get(), "Fireball");
         add(EntityTypeRegistry.SPEAR_OF_JUDGMENT.get(), "Spear of Judgment");
         add(EntityTypeRegistry.BLACK_HOLE.get(), "Black Hole");
+        add(EntityTypeRegistry.STORM_MANTA.get(), "Banishment Pod");
+        add(EntityTypeRegistry.STORM_WHIRLPOOL.get(), "Storm Surge");
         add(EntityTypeRegistry.COLLAPSE.get(), "Collapse");
         add(EntityTypeRegistry.SWORD_AURA.get(), "Sword Aura");
         add(EntityTypeRegistry.METEOR_EVENT.get(), "Cataclysm Meteor");
@@ -465,11 +467,20 @@ public class LangDataEN extends LanguageProvider {
         add(RegisterItem.FLAME_SLASH.get(), "Flame Cleave");
         add(RegisterItem.HOLY_WINGS.get(), "Holy Wings");
         add(RegisterItem.BLACK_HOLE.get(), "Black Hole");
+        add(RegisterItem.STORM_SURGE.get(), "Storm Surge");
+        add("item.rotten_ruins.storm_surge.desc",
+                "Hurl a weightless banishment pod; it bursts into a 3x3 vortex after 10 blocks, slowing and wounding whatever it passes");
+        add("item.rotten_ruins.storm_surge.detail.1", "So you are top tier too?");
+        // Grave Warbler: a skeletal songbird that spits acid bolts
+        add("entity.rotten_ruins.grave_warbler", "Grave Warbler");
+        add("entity.rotten_ruins.acid_bolt", "Acid Bolt");
+        add("item.rotten_ruins.grave_warbler_spawn_egg", "Grave Warbler Spawn Egg");
+        add("item.rotten_ruins.hearthstone_spawn_egg", "Hearthstone Spawn Egg");
         add(RegisterItem.VOID_ESSENCE.get(), "Void Essence");
         add(RegisterItem.RAMPART_SHIELD_SHARD.get(), "Wall Shield Shard");
-        add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F]Mortal Knowledge§[/]");
-        add(RegisterItem.KNOWLEDGE_INFERNAL.get(), "§[rrs:grad:#FF5A3C:#861414]Infernal Knowledge§[/]");
-        add(RegisterItem.KNOWLEDGE_END.get(), "§[rrs:grad:#B26BFF:#341040]Final Knowledge§[/]");
+        add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]Mortal Knowledge§[/]");
+        add(RegisterItem.KNOWLEDGE_INFERNAL.get(), "§[rrs:grad:#FF5A3C:#861414:speed=0.4]Infernal Knowledge§[/]");
+        add(RegisterItem.KNOWLEDGE_END.get(), "§[rrs:grad:#B26BFF:#341040:speed=0.4]Final Knowledge§[/]");
         add(RegisterItem.CRUDE_LIVING_HELMET.get(), "Crude Living Helmet");
         add(RegisterItem.CRUDE_LIVING_CHESTPLATE.get(), "Crude Living Chestplate");
         add(RegisterItem.CRUDE_LIVING_LEGGINGS.get(), "Crude Living Leggings");

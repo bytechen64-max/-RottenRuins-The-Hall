@@ -102,6 +102,8 @@ public class SplendidingShaders {
     public static ShaderInstance verdictFieldShader;
     /** 绯红誓约背板（程序化几何 + 自发光纹路，挂在玩家背后）。 */
     public static ShaderInstance crimsonBackplateShader;
+    /** 风暴潮的涡流（纯程序化：同心水环 + 三条螺旋臂 + 中心涡眼，地面圆盘与竖直薄壁共用）。 */
+    public static ShaderInstance stormWhirlpoolShader;
 
     // ── 绯红誓约 · 起誓（蹲下右键蓄力 → 巨型法阵）的三个世界空间特效 ──
     //
@@ -548,6 +550,17 @@ public class SplendidingShaders {
             // 一律走 LOGGER：printStackTrace() 只写 stderr，不会进 run/logs/latest.log，
             // 于是"着色器没加载成功"会在日志里彻底消失（光环消失那次就是这么查了半天的）。
             HallMod.LOGGER.error("[Shaders] 加载 rendertype_verdict_field 失败，裁决领域的地面光纹将不可见", t);
+        }
+
+        // 风暴潮的涡流 —— 纯程序化发光水面（POSITION_COLOR_NORMAL，Color 里编极坐标 + 模式位）
+        try {
+            event.registerShader(
+                    new ShaderInstance(event.getResourceProvider(),
+                            ModUtils.modLoc("rendertype_storm_whirlpool"),
+                            DefaultVertexFormat.POSITION_COLOR_NORMAL),
+                    shader -> stormWhirlpoolShader = shader);
+        } catch (Throwable t) {
+            HallMod.LOGGER.error("[Shaders] 加载 rendertype_storm_whirlpool 失败，风暴潮的涡流将不可见", t);
         }
 
         // 绯红誓约背板 —— 程序化几何 + 自发光纹路（POSITION_TEX，逐顶点参数编在 UV0 里）

@@ -4,6 +4,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import org.bytechen.rottenruins.utils.entity.DamageImmunity;
 import org.bytechen.rottenruins.utils.entity.DirectHealth;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
 
@@ -41,6 +42,8 @@ public final class VoidSwordGuard {
         if (attacker == null || target == null) return false;
         if (attacker.level().isClientSide()) return false;
         if (!target.isAlive()) return false;
+        // 创造 / 旁观者不吃「逆血斩杀」（PvP 里也不该一刀把对面写死）。
+        if (DamageImmunity.isImmune(target)) return false;
         if (!isArmed(attacker)) return false;
         if (!claim(attacker, target)) return false;
         return apply(attacker, target);
@@ -57,6 +60,9 @@ public final class VoidSwordGuard {
 
     /** 真正的结算：清无敌帧 → 写 -1 → 归因 → 补刀 → 特效。拆出来是因为补刀路（forceSelectionOnHurt）不该再抢 tick。 */
     static boolean apply(Player attacker, LivingEntity target) {
+        if (DamageImmunity.isImmune(target)) {
+            return false;
+        }
         DamageSource source = attacker.damageSources().playerAttack(attacker);
 
         // ① 清无敌帧：不清的话目标 20 tick 内挨过任何一下，接下来的 hurt 会被原版直接吃掉

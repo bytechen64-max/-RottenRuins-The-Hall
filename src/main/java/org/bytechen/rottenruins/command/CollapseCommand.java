@@ -100,8 +100,9 @@ public final class CollapseCommand {
             case "hypercube", "cube", "tesseract" -> CollapseType.HYPERCUBE;
             case "icosahedron", "icosa", "ico" -> CollapseType.ICOSAHEDRON;
             case "prism", "transforming_prism", "poly" -> CollapseType.TRANSFORMING_PRISM;
+            case "dodecahedron", "dodeca", "d12" -> CollapseType.DODECAHEDRON;
             default -> throw new IllegalArgumentException(
-                    "未知坍缩类型: " + raw + "。可选: ender_dragon, hypercube, icosahedron, prism");
+                    "未知坍缩类型: " + raw + "。可选: ender_dragon, hypercube, icosahedron, prism, dodecahedron");
         };
     }
 
@@ -144,7 +145,8 @@ public final class CollapseCommand {
                                 + "§e0 §fender_dragon  §7- 末影龙死亡式光芒四射，光束旋转\n"
                                 + "§e1 §fhypercube     §7- 四维超立方体在三维空间的投影\n"
                                 + "§e2 §ficosahedron   §7- 二十面体（线框+半透明面片）\n"
-                                + "§e3 §fprism         §7- 变换多棱柱（3棱→20棱连续变换）"
+                                + "§e3 §fprism         §7- 变换多棱柱（3棱→20棱连续变换）\n"
+                                + "§e4 §fdodecahedron  §7- 正十二面体（12 个半透明浅蓝面）"
                 ), false);
         return 1;
     }

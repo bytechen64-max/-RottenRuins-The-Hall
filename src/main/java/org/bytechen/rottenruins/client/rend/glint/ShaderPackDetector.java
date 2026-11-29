@@ -63,8 +63,7 @@ public final class ShaderPackDetector {
         }
         OPTIFINE_AVAILABLE = optiFound;
 
-        ModUtils.LOGGER.info("[ShaderPackDetector] Detection complete: oculus={}, embeddium={}, iris={}, optifine={}",
-                OCULUS_LOADED, EMBEDDIUM_LOADED, IRIS_AVAILABLE, OPTIFINE_AVAILABLE);
+
     }
 
     private ShaderPackDetector() {}
@@ -111,7 +110,6 @@ public final class ShaderPackDetector {
             Object irisApi = IRIS_GET_INSTANCE.invoke(null);
             return Boolean.TRUE.equals(method.invoke(irisApi));
         } catch (ReflectiveOperationException e) {
-            ModUtils.LOGGER.debug("[ShaderPackDetector] Iris API call failed: {}", method.getName());
             return false;
         }
     }

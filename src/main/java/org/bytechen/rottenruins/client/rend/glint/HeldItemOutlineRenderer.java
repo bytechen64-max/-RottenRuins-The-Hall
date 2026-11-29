@@ -1,7 +1,6 @@
 package org.bytechen.rottenruins.client.rend.glint;
 
 import org.bytechen.rottenruins.utils.ModUtils;
-import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -30,7 +29,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class HeldItemOutlineRenderer {
-    private static final int DEBUG_LOG_INTERVAL = 120;
     private static final long RULE_SWITCH_DELAY_MILLIS = 200L;
     private static final long ANIMATION_TIME_WRAP_TICKS = 240000L;
     private static final float BLOOM_BLUR_PASS_RADIUS = 2.5F;
@@ -42,7 +40,6 @@ public final class HeldItemOutlineRenderer {
     // parent models with large first-person translations).
     private static final int SCISSOR_BASE_PADDING = 28;
     private static final int SCISSOR_BLOOM_PADDING = 4;
-    private static final boolean ENABLE_MASK_DEBUG_READBACK = Boolean.getBoolean("rotten_ruins.debugHeldOutlineReadback");
     private static final boolean ENABLE_COMPAT_DEBUG_LOG = Boolean.getBoolean("rotten_ruins.debugCompat");
     private static final float OCULUS_HAND_DEPTH = 0.125F;
     private static final float[][] HAND_RENDER_BOUNDS_SAMPLES = createHandRenderBoundsSamples();
@@ -59,7 +56,6 @@ public final class HeldItemOutlineRenderer {
     private static TextureTarget bloomBlurTargetA;
     private static TextureTarget bloomBlurTargetB;
     private static TextureTarget bloomBlurNearTarget;
-    private static long lastDebugLogGameTime = Long.MIN_VALUE;
     private static long lastCompatDebugMillis = Long.MIN_VALUE;
     @Nullable
     private static RenderBuffers embeddiumCaptureRenderBuffers;
@@ -147,8 +143,6 @@ public final class HeldItemOutlineRenderer {
         RenderSystem.enableDepthTest(); RenderSystem.depthMask(true);
         state.captureActive = false; state.restoreTarget = null; activeCaptureState = null;
         Minecraft minecraft = Minecraft.getInstance();
-        inspectMaskCoverage(minecraft, state);
-        debugLog(minecraft, "Captured held-item mask: hand=" + state.hand + ", completed=" + state.capturedHandCount);
     }
 
     public static void endEmbeddiumCompatCapture() {
@@ -168,7 +162,6 @@ public final class HeldItemOutlineRenderer {
             HandEffectTarget t = targets.get(i);
             CaptureState s = stateFor(t.hand());
             if (!s.embeddiumCompatFrameQueued) continue;
-            inspectMaskCoverage(minecraft, s);
             boolean shared = s.captureHandFilter == null;
             composite(minecraft, mainTarget, t.hand());
             if (shared && i + 1 < targets.size() && shouldBatchHands(t, targets.get(i + 1))) i++;
@@ -324,8 +317,6 @@ public final class HeldItemOutlineRenderer {
         else ModUtils.LOGGER.warn("[HeldItemOutlineCompat] " + msg);
     }
 
-    private static void inspectMaskCoverage(Minecraft mc, CaptureState s) { /* debug readback, unchanged */ if (!ENABLE_MASK_DEBUG_READBACK || !ModUtils.LOGGER.isDebugEnabled() || s.outlineMaskTarget == null || mc.level == null) return; long gt = mc.level.getGameTime(); if (gt % DEBUG_LOG_INTERVAL != 0L) return; s.outlineMaskTarget.bindRead(); try (NativeImage img = new NativeImage(NativeImage.Format.RGBA, s.outlineMaskTarget.width, s.outlineMaskTarget.height, false)) { img.downloadTexture(0, false); int active = 0, total = 24 * 14; for (int y = 0; y < 14; y++) { int py = Math.min(img.getHeight() - 1, Math.max(0, Math.round((y + 0.5F) * img.getHeight() / 14))); for (int x = 0; x < 24; x++) { int px = Math.min(img.getWidth() - 1, Math.max(0, Math.round((x + 0.5F) * img.getWidth() / 24))); if ((img.getPixelRGBA(px, py) >>> 24 & 0xFF) > 8) active++; } } s.lastSampledCoverage = total > 0 ? active / (float) total : 0F; } catch (Exception e) { ModUtils.LOGGER.warn("[HeldItemOutline] Failed to inspect outline mask texture", e); } finally { s.outlineMaskTarget.unbindRead(); } }
-    private static void debugLog(Minecraft mc, String msg) { if (mc.level == null) return; long gt = mc.level.getGameTime(); if (gt == lastDebugLogGameTime || gt % DEBUG_LOG_INTERVAL != 0L) return; lastDebugLogGameTime = gt; ModUtils.LOGGER.debug("[HeldItemOutline] {}", msg); }
 
     private static void compositeBloom(Minecraft mc, RenderTarget mt, TextureTarget omt, HeldItemOutlineEffectProfile p, HeldItemOutlineColorSampler.SampledColors sc, @Nullable ScissorRect sr) {
         ShaderInstance bs = HeldItemBloomBlurShaderRegistry.getShader(), bls = HeldItemBloomShaderRegistry.getShader();

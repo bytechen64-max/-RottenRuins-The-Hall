@@ -101,6 +101,17 @@ public final class SpellDamageUtil {
         return hurt(target, spellSourceOf(target, caster), spell, caster, amount, false);
     }
 
+    /**
+     * 同上，但保留调用方给的伤害来源（法术/领域类伤害自带来源时用）。
+     *
+     * <p>只要走这里，{@code MagicDamageEvent} 就会被 post，法强与法杖品阶的加成才算得上；
+     * 直接 {@code target.hurt(...)} 会整段绕过那条链。</p>
+     */
+    public static boolean hurtVanilla(@NotNull LivingEntity target, @NotNull DamageSource source,
+                                      @NotNull ItemStack spell, @Nullable ServerPlayer caster, float amount) {
+        return hurt(target, source, spell, caster, amount, false);
+    }
+
     private static boolean hurt(@NotNull LivingEntity target, @NotNull DamageSource source,
                                 @NotNull ItemStack spell, @Nullable ServerPlayer caster,
                                 float amount, boolean useHealthWrite) {

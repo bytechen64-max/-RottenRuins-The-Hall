@@ -314,6 +314,9 @@ common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.cli
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.ShieldRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.ShockwaveRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.SpearOfJudgmentRenderer
+common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.GraveWarblerRenderer
+common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.StormMantaRenderer
+common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.StormWhirlpoolRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.SwordAuraRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.VerdictBeamRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.VerdictFieldRenderer
@@ -515,6 +518,12 @@ client-forge | client/tooltip/SpellTooltipSections.java -> net.minecraftforge.ev
 client-forge | client/tooltip/ArmorTooltipSections.java -> net.minecraftforge.api.distmarker.Dist
 client-forge | client/tooltip/ArmorTooltipSections.java -> net.minecraftforge.api.distmarker.OnlyIn
 client-forge | client/tooltip/ArmorTooltipSections.java -> net.minecraftforge.event.entity.player.ItemTooltipEvent
+client-forge | client/entity/render/impl/StormWhirlpoolRenderHandler.java -> net.minecraftforge.api.distmarker.Dist
+client-forge | client/entity/render/impl/StormWhirlpoolRenderHandler.java -> net.minecraftforge.client.event.RenderLevelStageEvent
+client-forge | client/entity/render/impl/StormWhirlpoolRenderHandler.java -> net.minecraftforge.eventbus.api.SubscribeEvent
+client-forge | client/entity/render/impl/StormWhirlpoolRenderHandler.java -> net.minecraftforge.fml.common.Mod
+client-forge | client/entity/render/impl/StormWhirlpoolRenderer.java -> net.minecraftforge.api.distmarker.Dist
+client-forge | client/entity/render/impl/StormWhirlpoolRenderer.java -> net.minecraftforge.api.distmarker.OnlyIn
 common-client | mixin/GuiGraphicsTooltipInvoker.java -> net.minecraft.client.gui.Font
 common-client | mixin/GuiGraphicsTooltipInvoker.java -> net.minecraft.client.gui.GuiGraphics
 common-client | mixin/GuiGraphicsTooltipInvoker.java -> net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent

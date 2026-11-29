@@ -22,6 +22,19 @@ public class HallEntityManager {
         return type;
     }
 
+    /**
+     * 只登记属性，<b>不</b>进自动渲染器名单。
+     *
+     * <p>给"要自己注册渲染器"的生物用：`ClientModEventHandler` 会用
+     * {@code consumeRenderTypes()} 把名单里的类型统统注册成 {@code GeoBaseRender}，
+     * 若同一个类型又显式注册一次，注册表就会因为重复键炸掉。</p>
+     */
+    public static <T extends LivingEntity> EntityType<T> registerAttributes(
+            EntityType<T> type, Supplier<AttributeSupplier.Builder> attrSupplier) {
+        ATTRIBUTE_BLUEPRINTS.put(type, attrSupplier);
+        return type;
+    }
+
     public static void createAttributes(EntityAttributeCreationEvent event) {
         ATTRIBUTE_BLUEPRINTS.forEach((type, supplier) -> event.put(type, supplier.get().build()));
         ATTRIBUTE_BLUEPRINTS.clear();

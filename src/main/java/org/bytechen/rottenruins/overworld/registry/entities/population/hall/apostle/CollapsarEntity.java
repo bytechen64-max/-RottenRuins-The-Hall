@@ -2,9 +2,6 @@ package org.bytechen.rottenruins.overworld.registry.entities.population.hall.apo
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
@@ -33,7 +30,6 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import org.bytechen.rottenruins.HallMod;
-import org.bytechen.rottenruins.utils.entity.DirectHealth;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.BlackHoleEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.ShockwaveEntity;
@@ -47,10 +43,11 @@ import software.bernie.geckolib.core.object.PlayState;
 import java.util.List;
 import java.util.function.Consumer;
 import org.bytechen.rottenruins.overworld.registry.entities.base.RottenFaction;
+import org.bytechen.rottenruins.utils.entity.DamageImmunity;
 
 /**
  * 坍缩使徒（Collapsar）—— 只会飞、不会走，悬在目标上方，靠「坍缩黑洞」（前摇 60 tick → 冲击波 → 黑洞 60 tick）
- * 与「斩击风暴」（5 秒 20 刀，每刀按目标最大生命的 5%）打人，只有 idle 动画。伤害全走 {@link DirectHealth} 直接写血量存储：
+ * 与「斩击风暴」（5 秒 20 刀，每刀按目标最大生命的 5%）打人，只有 idle 动画。伤害走原版 {@link net.minecraft.world.entity.LivingEntity#hurt} 与 {@code setHealth} ：
  * 无视无敌帧 / 护甲 / 抗性，算到 ≤0 补一次终结击。黑洞的伤害逻辑不在实体里（见 BlackHolePhysicsHandler）。
  */
 public class CollapsarEntity extends BaseApostleEntity {
@@ -60,6 +57,8 @@ public class CollapsarEntity extends BaseApostleEntity {
     /** 位移速度（格/tick），也是飞行速度上限：0.16 ≈ 3.2 格/秒。必须与构造函数里的 {@code setWalkSpeed()} 保持一致。 */
     private static final double MOVEMENT_SPEED = 0.16D;
     private static final double KNOCKBACK_RESISTANCE = 1.0D;
+    /** 单次受击上限：无论什么来源，一次最多只掉这么多血（假死/限伤设计的核心规则）。 */
+    private static final float MAX_DAMAGE_PER_HIT = 20.0F;
     private static final double FOLLOW_RANGE = 64.0D;
 
     private static final double HOVER_ABOVE_TARGET = 9.0D;
@@ -106,6 +105,10 @@ public class CollapsarEntity extends BaseApostleEntity {
     /** 两次斩击的间隔（tick）：20 次 × 5 = 100 tick = 5s */
     private static final int SLASH_INTERVAL = 5;
     private static final float SLASH_DAMAGE_PERCENT = 5.0F;
+    /** 斩击固定改血（不吃护甲，和百分比一起结算）。 */
+    private static final float SLASH_FLAT_DAMAGE = 10.0F;
+    /** 斩击额外附带的普通攻击伤害：走原版 {@code hurt}，会吃护甲、击退、无敌帧。 */
+    private static final float SLASH_PHYSICAL_DAMAGE = 12.0F;
     /** 剑气总长度（格）：初版 8 格看着"够不着人"，这里放大 4 倍到 32 */
     private static final float SLASH_HEIGHT = 32.0F;
     private static final float SLASH_RADIUS = 1.0F;
@@ -166,15 +169,12 @@ public class CollapsarEntity extends BaseApostleEntity {
     /** 尾杀期间赊下的那笔致命伤来自谁（结算时用来保住击杀归属）。 */
     private DamageSource finisherPendingSource = null;
 
-    /** 上一次"我们认可"的血量基线，用于识破绕过 {@code hurt()} 的越权改血；-1 = 还没立过基线（首 tick / 刚读盘）。 */
-    private float lastSanctionedHealth = -1.0F;
-    private boolean loggedOutOfBandDamage = false;
 
     /** 原版 boss 血条（客户端拿到的是 {@code LerpingBossEvent}）；客户端由 CollapsarBossBar 取消原版绘制改用自己的 mask。 */
     private final ServerBossEvent bossEvent = new ServerBossEvent(
             this.getDisplayName(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
 
-    /** 上次同步出去的血量比例：血量由 DirectHealth 直接写存储，只能每 tick 轮询比较后再发，避免每 tick 一个进度包。 */
+    /** 上次同步出去的血量比例：只在比例变化时发包，避免每 tick 一个进度包。 */
     private float lastBossProgress = 1.0F;
 
     public CollapsarEntity(EntityType<? extends Monster> entityType, Level level,
@@ -238,50 +238,7 @@ public class CollapsarEntity extends BaseApostleEntity {
         }));
     }
 
-    /** 自定义血量。覆写 getHealth() 之后，原版 {@code LivingEntity.health} 字段不再参与本实体。 */
-    private static final EntityDataAccessor<Float> DATA_HEALTH =
-            SynchedEntityData.defineId(CollapsarEntity.class, EntityDataSerializers.FLOAT);
-
-    /**
-     * 血量存储的一次函数伪装：同步数据里躺着的是 {@code 100 - 真实血量}（斜率 -1，自逆），扫描器"写 0 弄死"的直觉正好反向。
-     * 挡不住会反解 getHealth() 字节码的实现，真正的防线是 {@link #guardHealthCap()}。映射是<b>对合</b>的：读写方向搞反只会静默错，
-     * 所以除 getHealth / setHealth / defineSynchedData 外不许再碰 DATA_HEALTH。
-     */
-    private static final float STORED_HEALTH_OFFSET = 100.0F;
-
-    private static float toStoredHealth(float realHealth) {
-        return STORED_HEALTH_OFFSET - realHealth;
-    }
-
-    private static float toRealHealth(float storedHealth) {
-        return STORED_HEALTH_OFFSET - storedHealth;
-    }
-
-    /** 单次受击伤害上限：无论来源多猛（凋灵爆炸、上千点魔法伤害），单次最终伤害最多 20 —— 800 血至少挨 40 刀，不会被单次爆发秒掉。 */
-    private static final float MAX_DAMAGE_PER_HIT = 20.0F;
-
-    @Override
-    public void defineSynchedData() {
-        super.defineSynchedData();                       // 基类的走路/动画同步数据，必须保留
-        // 初值是“满血的存储形态”，不是满血本身 —— 800 血写进去的是 -700
-        this.entityData.define(DATA_HEALTH, toStoredHealth((float) MAX_HEALTH));
-    }
-
-    /** 血量读自定义同步数据，并做一次逆变换还原成真实血量（原版 health 字段被架空）。 */
-    @Override
-    public float getHealth() {
-        return toRealHealth(this.entityData.get(DATA_HEALTH));
-    }
-
-    /** 血量按真实值夹在 {@code [0, 最大生命]} 再变换成存储形态。构造期 getMaxHealth() 可能是 0，直接夹会把血夹死，故留兜底。 */
-    @Override
-    public void setHealth(float health) {
-        float max = this.getMaxHealth();
-        if (max <= 0.0F) max = (float) MAX_HEALTH;
-        this.entityData.set(DATA_HEALTH, toStoredHealth(Mth.clamp(health, 0.0F, max)));
-    }
-
-    /**
+        /**
      * 自定义受击结算：血量在同步数据里，而原版 {@code actuallyHurt} 扣的是 {@code LivingEntity.health} 字段，混着用会
      * "挨了打但血条不掉"或"血条空了却不死"。限伤夹在最后、护甲 / 抗性不参与；{@code LivingHurtEvent} / {@code LivingDamageEvent}
      * <b>必须</b>照常投递，否则友伤规则与外模组伤害数字会静默失效。
@@ -325,7 +282,6 @@ public class CollapsarEntity extends BaseApostleEntity {
         float finalDamage = Math.min(damageEvent.getAmount(), MAX_DAMAGE_PER_HIT);
 
         this.setHealth(this.getHealth() - finalDamage);
-        this.lastSanctionedHealth = this.getHealth();             // 这一笔是我们自己打的，记为合规
 
         // 受击表现（原版 hurt 里做的三件事）
         this.hurtDuration = 10;
@@ -357,44 +313,28 @@ public class CollapsarEntity extends BaseApostleEntity {
         }
     }
 
-    /** 血量存盘只保留标准键 {@code Health} 且写伪装值（满血 800 写进去是 -700），否则任何读 NBT 的工具都能看到真实血量。 */
+    /** 尾杀状态存盘；血量由 {@code super} 按原版写标准 {@code Health}。 */
     @Override
     public void addAdditionalSaveData(CompoundTag nbt) {
         super.addAdditionalSaveData(nbt);
-        nbt.putFloat("Health", toStoredHealth(this.getHealth()));
         nbt.putBoolean("HallFinisherUsed", this.finisherUsed);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag nbt) {
-        // super 会把伪装值当血量读一遍（夹到 0），下一行就覆盖；关键是这一步必须在 super 之后，否则会被盖回去。
         super.readAdditionalSaveData(nbt);
-        this.setHealth(readSavedHealth(nbt));
         this.finisherUsed = nbt.getBoolean("HallFinisherUsed");
         // 进度本身不存：读盘时尾杀中断（剩下的以普通技能继续），只有"放过一次"是持久的
         this.finisherTick = 0;
         this.finisherHoleSpawned = false;
         this.finisherPendingDeath = false;
         this.finisherPendingSource = null;
-        this.lastSanctionedHealth = this.getHealth();   // 读盘后重新立基线，别把存档血量当越权
-    }
-
-    /** 还原存档血量：新格式（标准键 {@code Health} 里的伪装值）→ 旧存档明文 {@code HallHealth} → 都没有就满血兜底。 */
-    private float readSavedHealth(CompoundTag nbt) {
-        if (nbt.contains("Health")) {
-            return toRealHealth(nbt.getFloat("Health"));
-        }
-        if (nbt.contains("HallHealth")) {          // 旧存档：当年写的明文真实血量
-            return nbt.getFloat("HallHealth");
-        }
-        return this.getMaxHealth();
     }
 
     @Override
     public void tick() {
         // 必须在 super.tick() 之前：原版 baseTick 会检查 isDeadOrDying() 并直接走 tickDeath()，
-        // 而 DirectHealth 改血绕过 hurt / applyCustomDamage，"改血到 0"只能在这里顶回去（否则尾杀没播完就被判死）。
-        guardHealthCap();
+        // 尾杀还没播完就被外部改血打到 0 的话，只能在这里先把血量顶回 1。
         guardFinisherHealth();
 
         super.tick();
@@ -410,7 +350,6 @@ public class CollapsarEntity extends BaseApostleEntity {
         if (finisherTick <= 0) return;
         if (this.getHealth() <= 0.0F) {
             this.setHealth(1.0F);
-            this.lastSanctionedHealth = 1.0F;
             this.finisherPendingDeath = true;
         }
     }
@@ -429,7 +368,6 @@ public class CollapsarEntity extends BaseApostleEntity {
     public void die(DamageSource source) {
         if (this.finisherTick > 0) {
             this.setHealth(1.0F);
-            this.lastSanctionedHealth = 1.0F;
             this.finisherPendingDeath = true;
             this.finisherPendingSource = source;
             return;
@@ -437,50 +375,7 @@ public class CollapsarEntity extends BaseApostleEntity {
         super.die(source);
     }
 
-    /**
-     * <b>限伤兜底</b>：把绕过 {@code hurt()} 的越权改血顶回去。限伤只在 hurt() 里生效，而反解 getHealth() 字节码直接写存储的
-     * 实现一次就能把 800 血改到 0，所以防线只能是轮询不变量；对任何来源都不开口子，连 BYPASSES_INVULNERABILITY 也按 20 结算。
-     */
-    private void guardHealthCap() {
-        if (this.isRemoved()) return;
-
-        float now = this.getHealth();
-        if (this.lastSanctionedHealth < 0.0F) {          // 首 tick / 刚读盘：先立基线
-            this.lastSanctionedHealth = now;
-            return;
-        }
-
-        float before = this.lastSanctionedHealth;
-
-        // 反方向越权：伪装映射让"写负数"正好落进这一格 —— 不顶回去，一次扫描写入就能把本体变成几百万血的肉山。
-        float max = this.getMaxHealth();
-        if (now > max) {
-            this.setHealth(max);
-            this.lastSanctionedHealth = max;
-            logOutOfBand(before, now, "被抬到上限之上", max);
-            return;
-        }
-
-        if (before - now <= MAX_DAMAGE_PER_HIT) {        // 正常范围（含加血）
-            this.lastSanctionedHealth = now;
-            return;
-        }
-
-        float corrected = Math.max(before - MAX_DAMAGE_PER_HIT, 0.0F);
-        this.setHealth(corrected);
-        this.lastSanctionedHealth = corrected;
-        logOutOfBand(before, now, "掉血超过单次限伤", corrected);
-    }
-
-    private void logOutOfBand(float before, float written, String what, float corrected) {
-        if (this.loggedOutOfBandDamage) return;
-        this.loggedOutOfBandDamage = true;
-        HallMod.LOGGER.warn("[Collapsar] 检测到绕过 hurt() 的越权改血（{}）：{} → {}，已顶回 {}。"
-                        + "本行只报一次，兜底此后每 tick 继续生效。",
-                what, before, written, corrected);
-    }
-
-    /** 血量比例变了才发包（改血走 DirectHealth，绕过了 setHealth，所以只能轮询）。 */
+        /** 血量比例变了才同步到 boss 条。 */
     private void tickBossEvent() {
         float max = this.getMaxHealth();
         float progress = max <= 0.0F ? 0.0F : Mth.clamp(this.getHealth() / max, 0.0F, 1.0F);
@@ -829,17 +724,19 @@ public class CollapsarEntity extends BaseApostleEntity {
                 SLASH_SCALE, SLASH_HEIGHT, SLASH_RADIUS,
                 SLASH_MAX_AGE, SLASH_SHRINK_SPEED);
 
-        // 伤害：落点球内的每个非感染生物各按自身最大生命 5% 改血（DirectHealth 负责改血，没装时自动回退原版 hurt）
+        // 伤害：落点球内的每个非感染生物各按自身最大生命 5% 改血（改血部分直接 setHealth，另外追加一段原版普通伤害）
         AABB hitBox = new AABB(hitPos, hitPos).inflate(SLASH_HIT_RADIUS);
         List<LivingEntity> victims = serverLevel.getEntitiesOfClass(LivingEntity.class, hitBox,
-                e -> e.isAlive() && !isHallInfected(e));
+                e -> e.isAlive() && !isHallInfected(e) && !DamageImmunity.isImmune(e));
         for (LivingEntity victim : victims) {
-            DirectHealth.damagePercentOfMax(victim, SLASH_DAMAGE_PERCENT, skillDamageSource());
-            DirectHealth.damage(victim, 10, skillDamageSource());
+            slashHealthDamage(victim, victim.getMaxHealth() * (SLASH_DAMAGE_PERCENT / 100.0F));
+            slashHealthDamage(victim, SLASH_FLAT_DAMAGE);
+            slashPhysicalDamage(victim);
         }
         // 兜底：目标万一不在落点球里（被传送、卡进方块），也必须吃到这一刀
-        if (target.isAlive() && !victims.contains(target)) {
-            DirectHealth.damagePercentOfMax(target, SLASH_DAMAGE_PERCENT, skillDamageSource());
+        if (target.isAlive() && !DamageImmunity.isImmune(target) && !victims.contains(target)) {
+            slashHealthDamage(target, target.getMaxHealth() * (SLASH_DAMAGE_PERCENT / 100.0F));
+            slashPhysicalDamage(target);
         }
 
         ApostleSounds.slashHit(serverLevel, hitPos, slashIndex);
@@ -852,8 +749,39 @@ public class CollapsarEntity extends BaseApostleEntity {
     }
 
     /** 技能伤害源：间接魔法，归属本体 —— 与原版唤魔者尖牙一致。 */
+    /**
+     * 斩击改血：直接用原版 {@link net.minecraft.world.entity.LivingEntity#setHealth(float)} 写血量，
+     * 归零时补一次 {@code die(...)}，保证死亡事件、掉落物与成就照常触发。
+     */
+    private void slashHealthDamage(LivingEntity victim, float amount) {
+        if (amount <= 0.0F) {
+            return;
+        }
+        // 改血绕过原版 hurt() 的创造/旁观豁免，这里必须自己拦：否则测试用的创造玩家会被一刀写死。
+        if (DamageImmunity.isImmune(victim)) {
+            return;
+        }
+        float value = Math.max(0.0F, victim.getHealth() - amount);
+        victim.setHealth(value);
+        if (value <= 0.0F && !victim.isDeadOrDying()) {
+            victim.die(skillDamageSource());
+        }
+    }
+
     private DamageSource skillDamageSource() {
         return this.damageSources().indirectMagic(this, this);
+    }
+
+    /**
+     * 斩击附带的普通伤害：走原版受击流程（护甲、击退、死亡掉落都由原版处理）。
+     * 先清掉无敌帧，否则刚被改血结算过的目标会把这一段吞掉。
+     */
+    private void slashPhysicalDamage(LivingEntity victim) {
+        if (!victim.isAlive() || victim.isDeadOrDying() || DamageImmunity.isImmune(victim)) {
+            return;
+        }
+        victim.invulnerableTime = 0;
+        victim.hurt(this.damageSources().mobAttack(this), SLASH_PHYSICAL_DAMAGE);
     }
 
     @Override
@@ -931,7 +859,6 @@ public class CollapsarEntity extends BaseApostleEntity {
     @Override
     public void remove(RemovalReason removalReason) {
         // 只在真死之后允许移除（活着时吞掉所有 remove 调用）。这里必须走 getHealth()：存储里那份是伪装值，
-        // 直接读 DATA_HEALTH 判断的是"真实血量 ≥ 100"，语义整个反过来。
         if (this.getHealth() <= 0.0F) {
             super.remove(removalReason);
         }

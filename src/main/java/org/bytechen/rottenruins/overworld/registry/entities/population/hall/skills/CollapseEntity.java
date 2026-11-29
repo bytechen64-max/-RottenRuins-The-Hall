@@ -25,6 +25,7 @@ import java.util.List;
  *   1 - HYPERCUBE          : 四维超立方体在三维空间的投影
  *   2 - ICOSAHEDRON        : 二十面体
  *   3 - TRANSFORMING_PRISM : 多棱柱变换（3棱→20棱）
+ *   4 - DODECAHEDRON       : 正十二面体（12 个五边形面，半透明浅蓝填充）
  *
  * 生命周期:
  *   生成动画(spawnDuration) → 维持(maxLiveTime - spawn - end) → 结束动画(endDuration) → 丢弃
@@ -36,7 +37,8 @@ public class CollapseEntity extends Entity {
         ENDER_DRAGON,
         HYPERCUBE,
         ICOSAHEDRON,
-        TRANSFORMING_PRISM;
+        TRANSFORMING_PRISM,
+        DODECAHEDRON;
 
         public static CollapseType fromId(int id) {
             CollapseType[] values = values();
@@ -68,6 +70,9 @@ public class CollapseEntity extends Entity {
             SynchedEntityData.defineId(CollapseEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> DATA_CALLBACK_RADIUS =
             SynchedEntityData.defineId(CollapseEntity.class, EntityDataSerializers.FLOAT);
+    /** 立体几何的实际尺寸（格），正十二面体用它当外接球半径。 */
+    private static final EntityDataAccessor<Float> DATA_RADIUS =
+            SynchedEntityData.defineId(CollapseEntity.class, EntityDataSerializers.FLOAT);
 
     private static final int DEF_SPAWN_DURATION = 20;
     private static final int DEF_END_DURATION = 20;
@@ -76,6 +81,7 @@ public class CollapseEntity extends Entity {
     private static final int DEF_COLOR1 = 0xFFFFFF;
     private static final int DEF_COLOR2 = 0x8888FF;
     private static final float DEF_CALLBACK_RADIUS = 16.0f;
+    private static final float DEF_RADIUS = 4.0f;
 
     private Entity owner;
     private final List<ICollapseCallback> callbacks = new ArrayList<>();
@@ -94,6 +100,7 @@ public class CollapseEntity extends Entity {
         this.entityData.set(DATA_COLOR1, DEF_COLOR1);
         this.entityData.set(DATA_COLOR2, DEF_COLOR2);
         this.entityData.set(DATA_CALLBACK_RADIUS, DEF_CALLBACK_RADIUS);
+        this.entityData.set(DATA_RADIUS, DEF_RADIUS);
     }
 
     // Getters / Setters
@@ -130,6 +137,35 @@ public class CollapseEntity extends Entity {
 
     public float getCallbackRadius() { return this.entityData.get(DATA_CALLBACK_RADIUS); }
     public void setCallbackRadius(float v) { this.entityData.set(DATA_CALLBACK_RADIUS, v); }
+
+    /** 几何半径（格）。正十二面体用外接球半径，渲染时从 0 平滑长到这个值。 */
+    public float getRadius() { return this.entityData.get(DATA_RADIUS); }
+    public void setRadius(float v) { this.entityData.set(DATA_RADIUS, Math.max(0.05F, v)); }
+
+    /** 正十二面体的内切球 / 外接球半径比（面心到中心 ÷ 顶点到中心 = 0.794654…）。 */
+    public static final float DODECAHEDRON_INRADIUS_RATIO = 0.794654f;
+    /** 包裹本体时留的余量：贴得太紧会在动画抖动时把人头露出面外。 */
+    public static final float SUMMON_ENCLOSE_MARGIN = 1.06f;
+    /** 最小半径，避免小怪贴脸时缩成一个点。 */
+    public static final float SUMMON_MIN_RADIUS = 1.8f;
+
+    /**
+     * 按召唤者自身碰撞箱换算塌缩半径，保证正十二面体把整个本体包在里面。
+     *
+     * <p>本体是长方体，最远点到中心是半对角线 {@code sqrt((w/2)^2 + (h/2)^2)}；
+     * 正十二面体的"面"只在内切球上，所以外接球半径还得除以 {@link #DODECAHEDRON_INRADIUS_RATIO}，
+     * 再乘一点余量。这样无论体型是瘦高还是扁平，模型的每一面都在身体轮廓之外。</p>
+     *
+     * @param caster     召唤者
+     * @param skillBonus 技能自带的额外半径（体型之外的部分，比如炉石大招比平A更大）
+     */
+    public static float summonRadiusFor(Entity caster, float skillBonus) {
+        double halfWidth = caster.getBbWidth() * 0.5D;
+        double halfHeight = caster.getBbHeight() * 0.5D;
+        double halfDiagonal = Math.sqrt(halfWidth * halfWidth + halfHeight * halfHeight);
+        float enclosing = (float) (halfDiagonal / DODECAHEDRON_INRADIUS_RATIO * SUMMON_ENCLOSE_MARGIN);
+        return Math.max(SUMMON_MIN_RADIUS, enclosing + skillBonus);
+    }
 
     public float color1R() { return ((getColor1() >> 16) & 0xFF) / 255f; }
     public float color1G() { return ((getColor1() >> 8) & 0xFF) / 255f; }
@@ -266,6 +302,7 @@ public class CollapseEntity extends Entity {
         this.entityData.define(DATA_COLOR1, DEF_COLOR1);
         this.entityData.define(DATA_COLOR2, DEF_COLOR2);
         this.entityData.define(DATA_CALLBACK_RADIUS, DEF_CALLBACK_RADIUS);
+        this.entityData.define(DATA_RADIUS, DEF_RADIUS);
     }
 
     // NBT 持久化
@@ -280,6 +317,7 @@ public class CollapseEntity extends Entity {
         if (tag.contains("Color1")) setColor1(tag.getInt("Color1"));
         if (tag.contains("Color2")) setColor2(tag.getInt("Color2"));
         if (tag.contains("CallbackRadius")) setCallbackRadius(tag.getFloat("CallbackRadius"));
+        if (tag.contains("Radius")) setRadius(tag.getFloat("Radius"));
     }
 
     @Override
@@ -292,6 +330,7 @@ public class CollapseEntity extends Entity {
         tag.putInt("Color1", getColor1());
         tag.putInt("Color2", getColor2());
         tag.putFloat("CallbackRadius", getCallbackRadius());
+        tag.putFloat("Radius", getRadius());
     }
 
     // 网络

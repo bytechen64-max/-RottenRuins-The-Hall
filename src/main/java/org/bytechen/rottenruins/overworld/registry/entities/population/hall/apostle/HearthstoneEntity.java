@@ -24,6 +24,7 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -36,6 +37,8 @@ import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.base.RottenFaction;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.BaseEcologicalEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseEntity;
+import org.bytechen.rottenruins.utils.entity.DamageImmunity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -245,6 +248,19 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
     private double collapseY;
     private double collapseZ;
     private int collapsePulseTicks;
+
+    /** 坍缩体积（正十二面体）的几何实体；同一时间只保留一个。 */
+    @Nullable
+    private CollapseEntity collapseVolume;
+    /** 本次塌缩的实际半径（由碰撞箱算出），伤害判定与粒子范围都用它。 */
+    private float collapseRadius = 4.0F;
+    /** 体积完全展开的时刻（游戏刻）；在它之前领域还不结算伤害。 */
+    private long collapseArmedAt;
+
+    /** 体积从生物体内"长出来"的时长（刻）。 */
+    private static final int COLLAPSE_GROW_TICKS = 20;
+    /** 每个区块最多存在几个坍缩体积，与客户端的渲染预算保持一致。 */
+    private static final int COLLAPSE_VOLUMES_PER_CHUNK = 2;
 
     /** 绑定目标（另一个王庭炉石）。 */
     @Nullable
@@ -709,10 +725,12 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         this.collapseX = center.x;
         this.collapseY = center.y;
         this.collapseZ = center.z;
+        this.collapseArmedAt = now + COLLAPSE_GROW_TICKS;
 
         putOnCooldown(skill);
 
         if (this.level() instanceof ServerLevel serverLevel) {
+            spawnCollapseVolume(serverLevel, spec);
             serverLevel.sendParticles(ParticleTypes.SONIC_BOOM,
                     this.collapseX, this.collapseY + 1.0D, this.collapseZ, 1, 0, 0, 0, 0);
         }
@@ -721,6 +739,53 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         // 过载判定：每次释放坍缩系都有概率触发
         if (skill.isCollapse() && !isPhantom() && this.random.nextFloat() < OVERLOAD_CHANCE) {
             triggerOverload(now);
+        }
+    }
+
+    /**
+     * 释放坍缩体积：一个正十二面体，尺寸取自施法者自身的碰撞箱，
+     * 在 {@link #COLLAPSE_GROW_TICKS} 刻内从体内平滑长大，展开完成后才开始结算伤害。
+     */
+    private void spawnCollapseVolume(@NotNull ServerLevel level, @NotNull CollapseSpec spec) {
+        discardCollapseVolume();
+        if (countVolumesInChunk(level) >= COLLAPSE_VOLUMES_PER_CHUNK) {
+            return;
+        }
+        // 半径按召唤者碰撞箱计算：体型越大 → 塌缩范围越大，
+        // 技能本身的 radius 只作为额外增量。
+        float radius = CollapseEntity.summonRadiusFor(this, (float) (spec.radius() * 0.4D));
+        int maintain = Math.max(20, spec.durationTicks() - COLLAPSE_GROW_TICKS - 12);
+        CollapseEntity volume = CollapseEntity.spawn(
+                level,
+                new Vec3(this.collapseX, this.collapseY + getBbHeight() * 0.5D, this.collapseZ),
+                CollapseEntity.CollapseType.DODECAHEDRON,
+                COLLAPSE_GROW_TICKS,
+                maintain,
+                12,
+                0x9FD8FF,
+                0x9FD8FF,
+                radius,
+                this,
+                null);
+        volume.setRadius(radius);
+        this.collapseVolume = volume;
+        this.collapseRadius = radius;
+    }
+
+    /** 同一区块里已有的坍缩体积数量（用于服务端侧的区块预算）。 */
+    private int countVolumesInChunk(@NotNull ServerLevel level) {
+        int chunkX = this.getBlockX() >> 4;
+        int chunkZ = this.getBlockZ() >> 4;
+        AABB box = new AABB(chunkX << 4, level.getMinBuildHeight(), chunkZ << 4,
+                (chunkX << 4) + 16, level.getMaxBuildHeight(), (chunkZ << 4) + 16);
+        return level.getEntitiesOfClass(CollapseEntity.class, box,
+                e -> e.isAlive() && e.getCollapseType() == CollapseEntity.CollapseType.DODECAHEDRON).size();
+    }
+
+    private void discardCollapseVolume() {
+        if (this.collapseVolume != null) {
+            this.collapseVolume.discard();
+            this.collapseVolume = null;
         }
     }
 
@@ -738,6 +803,7 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         if (now >= this.collapseUntil || this.isDeadOrDying()) {
             this.collapseSpec = null;
             this.entityData.set(DATA_COLLAPSE_VARIANT, -1);
+            discardCollapseVolume();
             return;
         }
         CollapseSpec spec = this.collapseSpec;
@@ -748,6 +814,15 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
             this.collapseX = target.getX();
             this.collapseY = target.getY();
             this.collapseZ = target.getZ();
+        }
+
+        if (this.collapseVolume != null) {
+            if (this.collapseVolume.isRemoved()) {
+                this.collapseVolume = null;
+            } else {
+                // 体积跟着领域中心走（坍缩子弹变体会追着目标移动）
+                this.collapseVolume.setPos(this.collapseX, this.collapseY + getBbHeight() * 0.5D, this.collapseZ);
+            }
         }
 
         // 自损（坍缩崩坏）：每秒扣 2% 最大生命，且不能被自己的减伤吃掉
@@ -762,18 +837,23 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
 
         spawnCollapseParticles(spec);
 
+        // 体积还在"长出来"：只做视觉与位移跟随，先不结算伤害
+        if (now < this.collapseArmedAt) {
+            return;
+        }
+
         if (++this.collapsePulseTicks < 10) {
             return;
         }
         this.collapsePulseTicks = 0;
 
         Vec3 center = new Vec3(this.collapseX, this.collapseY, this.collapseZ);
-        AABB box = new AABB(center, center).inflate(spec.radius());
+        AABB box = new AABB(center, center).inflate(collapseRadius);
 
         // ① 对骸物：持续回血 + buff
         for (LivingEntity ally : this.level().getEntitiesOfClass(LivingEntity.class, box,
                 e -> isHallFaction(e) && e.isAlive())) {
-            if (ally.getBoundingBox().distanceToSqr(center) > spec.radius() * spec.radius()) {
+            if (ally.getBoundingBox().distanceToSqr(center) > collapseRadius * collapseRadius) {
                 continue;
             }
             ally.heal((float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.4F);
@@ -786,8 +866,8 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
             return;
         }
         for (LivingEntity enemy : this.level().getEntitiesOfClass(LivingEntity.class, box,
-                e -> !isHallFaction(e) && e.isAlive() && !e.isSpectator())) {
-            if (enemy.getBoundingBox().distanceToSqr(center) > spec.radius() * spec.radius()) {
+                e -> !isHallFaction(e) && e.isAlive() && !isImmuneToCollapse(e))) {
+            if (enemy.getBoundingBox().distanceToSqr(center) > collapseRadius * collapseRadius) {
                 continue;
             }
             float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE)
@@ -819,19 +899,19 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         double y = this.collapseY + 0.2D;
         switch (spec.particle()) {
             case HEAL -> serverLevel.sendParticles(ParticleTypes.HEART,
-                    this.collapseX, y, this.collapseZ, 4, spec.radius() * 0.4D, 0.4D, spec.radius() * 0.4D, 0.02);
+                    this.collapseX, y, this.collapseZ, 4, collapseRadius * 0.4D, 0.4D, collapseRadius * 0.4D, 0.02);
             case BULLET -> serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
                     this.collapseX, y, this.collapseZ, 6, 0.3D, 0.3D, 0.3D, 0.02);
             case SINGULARITY -> {
                 serverLevel.sendParticles(ParticleTypes.PORTAL,
-                        this.collapseX, y, this.collapseZ, 12, spec.radius() * 0.5D, 0.6D, spec.radius() * 0.5D, 0.05);
+                        this.collapseX, y, this.collapseZ, 12, collapseRadius * 0.5D, 0.6D, collapseRadius * 0.5D, 0.05);
                 serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL,
-                        this.collapseX, y, this.collapseZ, 8, spec.radius() * 0.3D, 0.5D, spec.radius() * 0.3D, 0.02);
+                        this.collapseX, y, this.collapseZ, 8, collapseRadius * 0.3D, 0.5D, collapseRadius * 0.3D, 0.02);
             }
             case SMOKE -> serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE,
-                    this.collapseX, y, this.collapseZ, 10, spec.radius() * 0.6D, 0.8D, spec.radius() * 0.6D, 0.01);
+                    this.collapseX, y, this.collapseZ, 10, collapseRadius * 0.6D, 0.8D, collapseRadius * 0.6D, 0.01);
             default -> serverLevel.sendParticles(ParticleTypes.SCULK_SOUL,
-                    this.collapseX, y, this.collapseZ, 6, spec.radius() * 0.5D, 0.5D, spec.radius() * 0.5D, 0.02);
+                    this.collapseX, y, this.collapseZ, 6, collapseRadius * 0.5D, 0.5D, collapseRadius * 0.5D, 0.02);
         }
     }
 
@@ -839,8 +919,18 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
 
     /** 某个生物是不是王庭阵营（"同类 / 骸物"的唯一口径）。 */
     public static boolean isHallFaction(@Nullable Entity entity) {
+        // 先按生物基类判一次：有些子类会把 infectionType 覆盖成 null / 别的值，
+        // 只看 IInfectedEntity 会让它们被当成敌人（削弱、减速、坍缩就会打到友军身上）。
+        if (entity instanceof org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity rotten) {
+            return rotten.getFaction() == RottenFaction.HALL;
+        }
         return entity instanceof IInfectedEntity infected
                 && RottenFaction.isHall(infected.getInfectionType());
+    }
+
+    /** 坍缩领域不该误伤的单位：创造模式与旁观者（规则集中在 {@link DamageImmunity}）。 */
+    public static boolean isImmuneToCollapse(@Nullable Entity entity) {
+        return DamageImmunity.isImmune(entity);
     }
 
     /** 范围内活着的骸物（不含自己）。 */

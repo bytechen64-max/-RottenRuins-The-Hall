@@ -3,6 +3,15 @@
 	"animations": {
 		"idle": {
 			"loop": true
+		},
+		"walk": {
+			"loop": true
+		},
+		"run": {
+			"loop": true
+		},
+		"die": {
+			"loop": false
 		}
 	}
 }

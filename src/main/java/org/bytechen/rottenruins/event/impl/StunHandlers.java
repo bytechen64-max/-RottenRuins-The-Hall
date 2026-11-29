@@ -51,5 +51,9 @@ public final class StunHandlers {
     public static void onLivingTick(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event) {
         LivingEntity entity = event.getEntity();
         if (entity instanceof Player player && stunned(player)) player.setDeltaMovement(0.0D, 0.0D, 0.0D);
+        // 眩晕期间存档 / 卸载后回来：标记还在但效果已经没了，把 AI 还回去，别让生物永久变傻
+        if (entity instanceof net.minecraft.world.entity.Mob mob && !mob.level().isClientSide) {
+            StunEffect.healIfStale(mob);
+        }
     }
 }

@@ -4,12 +4,15 @@ import java.util.List;
 
 import org.bytechen.rottenruins.content.magic.base.CMagicBaseItem;
 import org.bytechen.rottenruins.content.magic.base.MagicTooltips;
+import org.bytechen.rottenruins.gameplay.magic.stats.MagicStats;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -43,6 +46,10 @@ public final class SpellTooltipSections {
         List<Component> lines = event.getToolTip();
         String prefix = "item." + id.getNamespace() + "." + id.getPath();
 
+        // 冷却缩减是挂在玩家属性上的，物品本身不知道；这里把已经算好的"基础冷却"那行
+        // 换成玩家当前实际的冷却，否则戴了铭刻之钟 / 如梦套也看不出来生效了。
+        replaceCooldownLine(lines, spell, stack);
+
         // 空行也保留：简介和数值段之间要断开，需求里明确写了
         Component desc = present(prefix + ".desc");
         if (desc != null) {
@@ -70,5 +77,34 @@ public final class SpellTooltipSections {
             return null;
         }
         return Component.translatable(key).withStyle(ChatFormatting.GRAY);
+    }
+
+    /**
+     * 把数值段里的「冷却」一行换成玩家当前的实际冷却。
+     *
+     * <p>{@code CMagicBaseItem} 追加的是基础值（它拿不到玩家），冷却缩减要通过
+     * {@link MagicStats#cooldownTicks(net.minecraft.world.entity.player.Player, ItemStack)}
+     * 才算得出来，所以只能在客户端 tooltip 事件里替换。</p>
+     */
+    private static void replaceCooldownLine(List<Component> lines, CMagicBaseItem spell, ItemStack stack) {
+        int base = spell.baseCooldownTicks();
+        if (base <= 0) {
+            return;
+        }
+        Player player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        int actual = MagicStats.cooldownTicks(player, stack);
+        if (actual <= 0 || actual == base) {
+            return;
+        }
+        String baseText = MagicTooltips.cooldownLine(base).getString();
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).getString().equals(baseText)) {
+                lines.set(i, MagicTooltips.cooldownLine(actual));
+                return;
+            }
+        }
     }
 }

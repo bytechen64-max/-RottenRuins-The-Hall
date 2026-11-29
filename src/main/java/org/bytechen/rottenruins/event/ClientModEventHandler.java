@@ -146,6 +146,18 @@ public class ClientModEventHandler {
         // 奥数立方：三形态（三棱锥 / 立方体 / 八角双锥），只画棱、辉光 + 芯两层
         event.registerEntityRenderer(EntityTypeRegistry.OLYMPIAD_CUBE.get(),
                 org.bytechen.rottenruins.client.entity.render.impl.OlympiadCubeRenderer::new);
+
+        // 放逐舱：模型朝 -Z 要翻 180°、整体缩到 0.62，并叠一层青色描边（见 StormMantaRenderer）
+        event.registerEntityRenderer(EntityTypeRegistry.STORM_MANTA.get(),
+                org.bytechen.rottenruins.client.entity.render.impl.StormMantaRenderer::new);
+        // 风暴潮的水漩涡：模型自身不转，由渲染器整体绕 Y 轴自转（见 StormWhirlpoolRenderer）
+        event.registerEntityRenderer(EntityTypeRegistry.STORM_WHIRLPOOL.get(),
+                org.bytechen.rottenruins.client.entity.render.impl.StormWhirlpoolRenderer::new);
+        // 骸莺的酸弹：GeckoLib 投射物渲染（billboard，始终面向相机）
+        registerGeoProjectileRenderer(event, EntityTypeRegistry.ACID_BOLT.get());
+        // 骸莺本体：渲染器负责"空中翻滚"的整体旋转（模型只有 idle 动画）
+        event.registerEntityRenderer(EntityTypeRegistry.GRAVE_WARBLER.get(),
+                org.bytechen.rottenruins.client.entity.render.impl.GraveWarblerRenderer::new);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

@@ -87,6 +87,9 @@ public final class WardHandlers {
 
         float damage = slashDamage(player, weapon);
         for (LivingEntity target : coneTargets(player, look, eye)) {
+            // 这一下是额外伤害：原版那一刀同一 tick 已经打中同一个目标、无敌帧还在，
+            // 不先清掉的话额外伤害会被原版的无敌帧整段吞掉（"焰斩伤害被吞"就是这个）。
+            SpellDamageUtil.prepareRepeatHit(target);
             SpellDamageUtil.hurt(target, player.damageSources().playerAttack(player), weapon, player, damage);
         }
     }
