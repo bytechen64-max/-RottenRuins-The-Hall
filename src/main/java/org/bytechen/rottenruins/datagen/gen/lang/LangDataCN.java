@@ -106,6 +106,7 @@ public class LangDataCN extends LanguageProvider {
         add("itemGroup." + HallMod.MODID + ".main.section.blocks", "方块");
         add("itemGroup." + HallMod.MODID + ".main.section.misc", "其它");
         add(RegisterItem.EXAMPLE_ITEM.get(), "测试物品");
+        add(RegisterItem.INTRODUCTION.get(), "模组介绍");
         add(RegisterItem.SIMPLE_FIELD_METER.get(), "简易场强计");
         add(RegisterItem.VOID_SWORD.get(), "伪-虚无之刃");
         add(RegisterItem.HALL_BONE_FRAGMENTS.get(),  "王庭骨");

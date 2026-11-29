@@ -14,17 +14,26 @@ import org.slf4j.Logger;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.List;
 
 /** A standalone reader. Other GUIs can embed {@link MarkdownView} directly. */
 public final class MarkdownScreen extends Screen {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final int MAX_PANEL_WIDTH = 540;
-    private static final int MARGIN = 10;
+    private static final int MAX_PANEL_WIDTH = 416;
+    private static final int OUTER_MARGIN = 12;
+    private static final int CONTENT_PADDING = 16;
+    private static final int HEADER_HEIGHT = 28;
+    private static final int ERROR_LINE_HEIGHT = MarkdownTheme.TEXT_BOX_HEIGHT + 3;
 
     private final Screen parent;
     private final ResourceLocation document;
     private MarkdownView view;
     private Component error;
+    private List<FormattedCharSequence> errorLines = List.of();
+    private int panelLeft;
+    private int panelTop;
+    private int panelWidth;
+    private int panelHeight;
 
     public MarkdownScreen(Screen parent, ResourceLocation document) {
         super(Component.translatable("rotten_ruins.gui.markdown.title"));
@@ -48,31 +57,49 @@ public final class MarkdownScreen extends Screen {
                 error = Component.translatable("rotten_ruins.gui.markdown.unreadable", document.toString());
             }
         }
+        panelWidth = Math.max(1, Math.min(MAX_PANEL_WIDTH, width - 2 * OUTER_MARGIN));
+        panelLeft = (width - panelWidth) / 2;
+        int contentWidth = Math.max(1, panelWidth - 2 * CONTENT_PADDING);
+        int maxContentHeight = Math.max(1, height - 2 * OUTER_MARGIN - HEADER_HEIGHT - 2 * CONTENT_PADDING);
+        int contentHeight;
         if (view != null) {
-            int panelWidth = panelWidth();
-            view.setBounds((width - panelWidth) / 2 + MARGIN, 34,
-                    panelWidth - MARGIN * 2, Math.max(1, height - 74));
+            view.fitToContent(contentWidth, maxContentHeight);
+            contentHeight = view.getHeight();
+        } else {
+            errorLines = font.split(error.copy().withStyle(MarkdownTheme.BODY.withColor(MarkdownTheme.ERROR)), contentWidth);
+            contentHeight = Math.min(maxContentHeight, Math.max(ERROR_LINE_HEIGHT, errorLines.size() * ERROR_LINE_HEIGHT));
+        }
+        panelHeight = HEADER_HEIGHT + 2 * CONTENT_PADDING + contentHeight;
+        panelTop = (height - panelHeight) / 2;
+        if (view != null) {
+            view.setPosition(panelLeft + CONTENT_PADDING, panelTop + HEADER_HEIGHT + CONTENT_PADDING);
             addRenderableWidget(view);
         }
-        int buttonWidth = Math.min(100, width);
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
-                .bounds((width - buttonWidth) / 2, height - 27, buttonWidth, 20).build());
+        Component done = CommonComponents.GUI_DONE.copy().withStyle(MarkdownTheme.BODY);
+        int buttonWidth = Math.max(44, font.width(done) + 16);
+        addRenderableWidget(new DoneButton(panelLeft + panelWidth - buttonWidth - 8, panelTop + 5, buttonWidth, done));
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
-        int panelWidth = panelWidth();
-        int left = (width - panelWidth) / 2;
-        graphics.fill(left, 8, left + panelWidth, height - 34, 0xF2121821);
-        graphics.renderOutline(left, 8, panelWidth, Math.max(1, height - 42), 0xFF596476);
-        graphics.drawCenteredString(font, title, width / 2, 17, 0xF0CE8A);
-        graphics.hLine(left + MARGIN, left + panelWidth - MARGIN, 28, 0xFF394557);
-        if (error != null) {
-            int y = 36;
-            for (FormattedCharSequence line : font.split(error, Math.max(1, panelWidth - 2 * MARGIN))) {
-                graphics.drawString(font, line, left + MARGIN, y, 0xFFC6AD, false);
-                y += font.lineHeight + 2;
+        int right = panelLeft + panelWidth;
+        int bottom = panelTop + panelHeight;
+        int headerBottom = panelTop + HEADER_HEIGHT;
+        graphics.fill(panelLeft + 2, panelTop + 3, right + 2, bottom + 3, 0x50000000);
+        graphics.fill(panelLeft, panelTop, right, bottom, MarkdownTheme.CANVAS);
+        graphics.fill(panelLeft + 1, panelTop + 1, right - 1, headerBottom, MarkdownTheme.SURFACE);
+        graphics.renderOutline(panelLeft, panelTop, panelWidth, panelHeight, MarkdownTheme.BORDER);
+        graphics.fill(panelLeft + 1, headerBottom - 1, right - 1, headerBottom, MarkdownTheme.BORDER);
+        if (!errorLines.isEmpty()) {
+            int y = headerBottom + CONTENT_PADDING;
+            for (FormattedCharSequence line : errorLines) {
+                if (y + MarkdownTheme.TEXT_BOX_HEIGHT > bottom - CONTENT_PADDING) {
+                    break;
+                }
+                graphics.drawString(font, line, panelLeft + CONTENT_PADDING,
+                        y + MarkdownTheme.TEXT_ORIGIN_Y, MarkdownTheme.ERROR, false);
+                y += ERROR_LINE_HEIGHT;
             }
         }
         super.render(graphics, mouseX, mouseY, partialTick);
@@ -104,7 +131,23 @@ public final class MarkdownScreen extends Screen {
         return false;
     }
 
-    private int panelWidth() {
-        return Math.max(1, Math.min(MAX_PANEL_WIDTH, width - 2 * MARGIN));
+    private final class DoneButton extends Button {
+        private DoneButton(int x, int y, int width, Component label) {
+            super(x, y, width, 18, label, button -> MarkdownScreen.this.onClose(), DEFAULT_NARRATION);
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            int x = getX();
+            int y = getY();
+            graphics.fill(x, y, x + getWidth(), y + getHeight(),
+                    isHoveredOrFocused() ? MarkdownTheme.CONTROL_HOVER : MarkdownTheme.CONTROL);
+            graphics.renderOutline(x, y, getWidth(), getHeight(),
+                    isFocused() ? 0xFF000000 | MarkdownTheme.LINK : MarkdownTheme.BORDER);
+            Component label = getMessage();
+            graphics.drawString(font, label, x + (getWidth() - font.width(label)) / 2,
+                    y + (getHeight() - MarkdownTheme.TEXT_BOX_HEIGHT) / 2 + MarkdownTheme.TEXT_ORIGIN_Y,
+                    MarkdownTheme.TEXT, false);
+        }
     }
 }

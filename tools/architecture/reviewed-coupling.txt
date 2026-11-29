@@ -396,12 +396,12 @@ common-client | mixin/ItemRendererMixin.java -> org.bytechen.rottenruins.client.
 common-client | mixin/ItemRendererMixin.java -> org.bytechen.rottenruins.client.rend.glint.ItemOutlinePipeline
 common-client | mixin/ItemRendererMixin.java -> org.bytechen.rottenruins.client.rend.glint.OutlineGlintRenderer
 common-client | mixin/ItemSlashThirdPersonMixin.java -> com.mojang.blaze3d.vertex.PoseStack
-common-client | mixin/ItemSlashThirdPersonMixin.java -> net.minecraft.client.Minecraft
 common-client | mixin/ItemSlashThirdPersonMixin.java -> net.minecraft.client.model.ArmedModel
 common-client | mixin/ItemSlashThirdPersonMixin.java -> net.minecraft.client.renderer.ItemInHandRenderer
 common-client | mixin/ItemSlashThirdPersonMixin.java -> net.minecraft.client.renderer.MultiBufferSource
 common-client | mixin/ItemSlashThirdPersonMixin.java -> net.minecraft.client.renderer.entity.layers.ItemInHandLayer
 common-client | mixin/ItemSlashThirdPersonMixin.java -> org.bytechen.rottenruins.client.rend.slash.ItemSlashAnimation
+common-client | mixin/ItemSlashThirdPersonMixin.java -> org.bytechen.rottenruins.client.rend.slash.ThirdPersonSlashAnimation
 common-client | mixin/LevelRendererEmbeddiumMixin.java -> com.mojang.blaze3d.vertex.PoseStack
 common-client | mixin/LevelRendererEmbeddiumMixin.java -> net.minecraft.client.Camera
 common-client | mixin/LevelRendererEmbeddiumMixin.java -> net.minecraft.client.Minecraft
@@ -487,6 +487,7 @@ common-client | overworld/registry/items/ItemGlowLayer.java -> net.minecraft.cli
 common-client | overworld/registry/items/SilentDaylight.java -> org.bytechen.rottenruins.client.rend.text.FlowingNameColors
 common-client | overworld/registry/items/SilentDaylight.java -> org.bytechen.rottenruins.client.rend.text.TooltipLines
 common-client | platform/forge/combat/slash/SlashNetwork.java -> org.bytechen.rottenruins.client.combat.slash.SlashClient
+common-client | platform/forge/client/IntroductionItemClientHandler.java -> org.bytechen.rottenruins.client.gui.markdown.MarkdownScreen
 common-client | platform/forge/client/MarkdownClientCommands.java -> net.minecraftforge.client.event.RegisterClientCommandsEvent
 common-client | platform/forge/client/MarkdownClientCommands.java -> org.bytechen.rottenruins.client.gui.markdown.MarkdownScreen
 common-client | platform/forge/magic/network/s2c/MagicPoolSyncPacket.java -> org.bytechen.rottenruins.client.magic.MagicPacketHandlers
@@ -525,6 +526,13 @@ common-client | mixin/GuiGraphicsTooltipInvoker.java -> net.minecraft.client.gui
 common-client | mixin/PlayerBlockPoseMixin.java -> net.minecraft.client.model.HumanoidModel
 common-client | mixin/PlayerBlockPoseMixin.java -> net.minecraft.client.player.AbstractClientPlayer
 common-client | mixin/PlayerBlockPoseMixin.java -> net.minecraft.client.renderer.entity.player.PlayerRenderer
+common-client | mixin/PlayerSlashRenderMixin.java -> com.mojang.blaze3d.vertex.PoseStack
+common-client | mixin/PlayerSlashRenderMixin.java -> net.minecraft.client.model.EntityModel
+common-client | mixin/PlayerSlashRenderMixin.java -> net.minecraft.client.model.PlayerModel
+common-client | mixin/PlayerSlashRenderMixin.java -> net.minecraft.client.player.AbstractClientPlayer
+common-client | mixin/PlayerSlashRenderMixin.java -> net.minecraft.client.renderer.MultiBufferSource
+common-client | mixin/PlayerSlashRenderMixin.java -> net.minecraft.client.renderer.entity.LivingEntityRenderer
+common-client | mixin/PlayerSlashRenderMixin.java -> org.bytechen.rottenruins.client.rend.slash.ThirdPersonSlashAnimation
 
 # 奥秘仪台的主渲染器（GeckoLib 主体 + 环绕物品）在客户端事件里注册，和其它方块实体渲染器同一入口。
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.PotentialCraftingTableRenderer

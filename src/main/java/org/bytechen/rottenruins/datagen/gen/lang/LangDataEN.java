@@ -108,6 +108,7 @@ public class LangDataEN extends LanguageProvider {
         add("itemGroup." + HallMod.MODID + ".main.section.blocks", "Blocks");
         add("itemGroup." + HallMod.MODID + ".main.section.misc", "Miscellaneous");
         add(RegisterItem.EXAMPLE_ITEM.get(), "Example Item");
+        add(RegisterItem.INTRODUCTION.get(), "Mod Introduction");
         add(RegisterItem.SIMPLE_FIELD_METER.get(), "Simple Field Meter");
         add(RegisterItem.VOID_SWORD.get(), "Void Sword");
         add(RegisterItem.CRIMSON_VOW.get(), "Crimson Vow");

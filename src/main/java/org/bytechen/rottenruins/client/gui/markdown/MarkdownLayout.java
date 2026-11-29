@@ -43,21 +43,26 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import static org.bytechen.rottenruins.client.gui.markdown.MarkdownTheme.BODY;
+import static org.bytechen.rottenruins.client.gui.markdown.MarkdownTheme.BORDER;
+import static org.bytechen.rottenruins.client.gui.markdown.MarkdownTheme.CANVAS;
+import static org.bytechen.rottenruins.client.gui.markdown.MarkdownTheme.MUTED;
+import static org.bytechen.rottenruins.client.gui.markdown.MarkdownTheme.SURFACE;
+import static org.bytechen.rottenruins.client.gui.markdown.MarkdownTheme.TEXT;
+
 /** A measured document in viewport-relative GUI pixels. Rebuilt only when its bounds change. */
 record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<String, Integer> anchors) {
-    private static final int INK = 0xE1E5EB;
-    private static final int MUTED = 0x9AA9BB;
-    private static final int ACCENT = 0xF0CE8A;
-    private static final int BORDER = 0xFF394557;
-    private static final int PANEL = 0xFF1A2330;
-    private static final Style BODY = Style.EMPTY.withColor(INK);
-    private static final Style CODE = Style.EMPTY.withColor(0xC5D8F4)
+    // Vanilla's synthetic bold draws an offset second copy of the WenKai strokes.
+    private static final Style HEADING = BODY.withColor(MarkdownTheme.EMPHASIS);
+    private static final Style MARKER = BODY.withColor(MUTED);
+    private static final Style CODE = Style.EMPTY.withColor(TEXT)
             .withFont(ResourceLocation.fromNamespaceAndPath("minecraft", "uniform"));
+    private static final int LINE_GAP = 3;
     private static final Pattern ANCHOR_PUNCTUATION = Pattern.compile("[^\\p{L}\\p{M}\\p{N}_ -]");
 
     static MarkdownLayout measure(Font font, Node root, MarkdownResources resources, int width, int viewportHeight) {
         Builder builder = new Builder(font, resources, viewportHeight);
-        int height = builder.blocks(root, new Column(0, width), 0, 7);
+        int height = builder.blocks(root, new Column(0, width), 0, 8);
         return new MarkdownLayout(height, List.copyOf(builder.elements), Map.copyOf(builder.anchors));
     }
 
@@ -80,7 +85,7 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
             graphics.pose().pushPose();
             graphics.pose().translate(offsetX + x, offsetY + y, 0);
             graphics.pose().scale(scale, scale, 1);
-            graphics.drawString(font, text, 0, 0, INK, false);
+            graphics.drawString(font, text, 0, MarkdownTheme.TEXT_ORIGIN_Y, TEXT, false);
             graphics.pose().popPose();
         }
 
@@ -165,7 +170,12 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                     case 3 -> 1.25F;
                     default -> 1.0F;
                 };
-                return inline(node, column, y, BODY.withColor(ACCENT).withBold(true), scale, Alignment.LEFT);
+                int end = inline(node, column, y, HEADING, scale, Alignment.LEFT);
+                if (heading.getLevel() <= 2) {
+                    elements.add(new Rect(column.x(), end + 1, column.width(), 1, BORDER));
+                    end += 4;
+                }
+                return end;
             }
             if (node instanceof Paragraph) {
                 return inline(node, column, y, BODY, 1, Alignment.LEFT);
@@ -174,7 +184,7 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                 int indent = Math.min(9, Math.max(0, column.width() - 24));
                 int end = blocks(node, column.inset(indent, 0), y + 2, 5) + 2;
                 if (indent >= 3) {
-                    elements.add(new Rect(column.x(), y, 2, end - y, 0xFFB79160));
+                    elements.add(new Rect(column.x(), y, 2, end - y, BORDER));
                 }
                 return end;
             }
@@ -221,8 +231,9 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                 if (item.getFirstChild() instanceof TaskListItemMarker task) {
                     marker = task.isChecked() ? "[x]" : "[ ]";
                 }
-                int indent = font.width(marker) + 5;
-                int markerEnd = text(FormattedText.of(marker, BODY.withColor(ACCENT)), column, y, 1, Alignment.LEFT);
+                FormattedText markerText = FormattedText.of(marker, MARKER);
+                int indent = font.width(markerText) + 6;
+                int markerEnd = text(markerText, column, y, 1, Alignment.LEFT);
                 int contentEnd = column.width() >= indent + 24
                         ? blocks(item, column.inset(indent, 0), y, gap)
                         : blocks(item, column, markerEnd, gap);
@@ -243,7 +254,7 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                         column.inset(5, 5), end, 1, Alignment.LEFT);
             }
             end += 3;
-            elements.add(background, new Rect(column.x(), y, column.width(), end - y, PANEL));
+            elements.add(background, new Rect(column.x(), y, column.width(), end - y, SURFACE));
             return end;
         }
 
@@ -280,15 +291,14 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                 Column cellColumn = new Column(column.x() + left, right - left).inset(4, 4);
                 TableCell cell = cells.get(i);
                 if (stacked && row > 0) {
-                    end = inline(headers.get(i), cellColumn, end, BODY.withColor(ACCENT).withBold(true),
-                            1, Alignment.LEFT);
+                    end = inline(headers.get(i), cellColumn, end, HEADING, 1, Alignment.LEFT);
                 }
                 int cellY = stacked ? end : y + 4;
-                Style style = cell.isHeader() ? BODY.withColor(ACCENT).withBold(true) : BODY;
+                Style style = cell.isHeader() ? HEADING : BODY;
                 Alignment alignment = stacked || cell.getAlignment() == null ? Alignment.LEFT : cell.getAlignment();
                 end = Math.max(end, inline(cell, cellColumn, cellY, style, 1, alignment) + 4);
             }
-            int color = row == 0 ? 0xFF273343 : row % 2 == 0 ? PANEL : 0xFF151E29;
+            int color = row % 2 == 0 ? SURFACE : CANVAS;
             elements.add(background, new Rect(column.x(), y, column.width(), end - y, color));
             elements.add(new Rect(column.x(), end - 1, column.width(), 1, BORDER));
             return end;
@@ -313,14 +323,14 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                     case CENTER -> free / 2;
                     case LEFT -> 0;
                 };
-                elements.add(new Line(column.x() + margin, y, lineWidth, lineHeight - 2, scale, line));
+                elements.add(new Line(column.x() + margin, y, lineWidth, lineHeight - LINE_GAP, scale, line));
                 y += lineHeight;
             }
             return lines.isEmpty() ? y + lineHeight : y;
         }
 
         private int lineHeight(float scale) {
-            return (int) Math.ceil(font.lineHeight * scale) + 2;
+            return (int) Math.ceil(MarkdownTheme.TEXT_BOX_HEIGHT * scale) + LINE_GAP;
         }
 
         private final class InlineFlow {
@@ -346,7 +356,8 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                     } else if (child instanceof HtmlInline html) {
                         append(html.getLiteral(), style);
                     } else if (child instanceof StrongEmphasis) {
-                        visitChildren(child, style.withBold(true));
+                        visitChildren(child, style.getClickEvent() == null
+                                ? style.withColor(MarkdownTheme.EMPHASIS) : style);
                     } else if (child instanceof Emphasis) {
                         visitChildren(child, style.withItalic(true));
                     } else if (child instanceof Strikethrough) {
@@ -408,7 +419,7 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
             } else {
                 return style;
             }
-            return style.withColor(0x8CC9FF).withUnderlined(true).withClickEvent(click);
+            return style.withColor(MarkdownTheme.LINK).withUnderlined(true).withClickEvent(click);
         } catch (URISyntaxException ignored) {
             return style;
         }

@@ -19,6 +19,7 @@
     "GameRendererOculusMixin",
     "ScreenShakeMixin",
     "ItemInHandRendererMixin",
+    "PlayerSlashRenderMixin",
     "ItemSlashThirdPersonMixin",
     "SlashItemCaptureMixin",
     "LevelRendererEmbeddiumMixin",

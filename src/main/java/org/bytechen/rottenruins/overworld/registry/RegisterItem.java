@@ -92,6 +92,9 @@ public class RegisterItem {
 
     public static final RegistryObject<Item> EXAMPLE_ITEM = registerSimpleItem("example_item");
 
+    public static final RegistryObject<Item> INTRODUCTION = ITEMS.register("introduction",
+            () -> new Item(new Item.Properties().stacksTo(1)));
+
     public static final RegistryObject<Item> SIMPLE_FIELD_METER = ITEMS.register("simple_field_meter",
             SimpleFieldMeterItem::new);
 

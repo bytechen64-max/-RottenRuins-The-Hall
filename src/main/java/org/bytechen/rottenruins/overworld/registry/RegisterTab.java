@@ -314,6 +314,7 @@ public class RegisterTab {
                     .section(section("misc"), (params, output) -> {
                         // 先放已经明确归入"其它"的物品
                         items(output,
+                        RegisterItem.INTRODUCTION.get(),
                         RegisterItem.CHIP_NULL.get(),
                         RegisterItem.CHIP_ENHANCED.get(),
                         RegisterItem.CHIP_SCAN.get(),

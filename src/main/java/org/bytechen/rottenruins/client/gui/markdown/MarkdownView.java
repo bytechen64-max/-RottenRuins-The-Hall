@@ -43,6 +43,7 @@ public final class MarkdownView extends AbstractWidget {
     private final MarkdownResources resources;
     private final Predicate<Style> linkHandler;
     private MarkdownLayout layout;
+    private int layoutHeightLimit;
     private double scroll;
     private double thumbGrab = -1;
     private ContentPress contentPress;
@@ -70,18 +71,26 @@ public final class MarkdownView extends AbstractWidget {
     }
 
     public void setBounds(int x, int y, int width, int height) {
-        clearPointerCapture();
         setPosition(x, y);
+        resizeViewport(width, height, false);
+    }
+
+    void fitToContent(int width, int heightLimit) {
+        resizeViewport(width, heightLimit, true);
+    }
+
+    private void resizeViewport(int width, int heightLimit, boolean fitHeight) {
+        clearPointerCapture();
         width = Math.max(SCROLLBAR_SPACE + 1, width);
-        height = Math.max(1, height);
-        if (layout != null && width == getWidth() && height == getHeight()) {
-            return;
-        }
+        heightLimit = Math.max(1, heightLimit);
         int oldMax = maxScroll();
         double progress = oldMax == 0 ? 0 : scroll / oldMax;
+        if (layout == null || width != getWidth() || heightLimit != layoutHeightLimit) {
+            layout = MarkdownLayout.measure(font, document, resources, width - SCROLLBAR_SPACE, heightLimit);
+            layoutHeightLimit = heightLimit;
+        }
         setWidth(width);
-        setHeight(height);
-        layout = MarkdownLayout.measure(font, document, resources, width - SCROLLBAR_SPACE, height);
+        setHeight(fitHeight ? Math.max(1, Math.min(heightLimit, layout.height())) : heightLimit);
         scrollTo(progress * maxScroll());
     }
 
@@ -105,8 +114,9 @@ public final class MarkdownView extends AbstractWidget {
         if (maxScroll() > 0) {
             int x = scrollbarX();
             int thumbTop = thumbTop();
-            graphics.fill(x, getY(), x + SCROLLBAR_WIDTH, getY() + getHeight(), 0xFF273343);
-            int color = thumbGrab >= 0 || (isHovered() && mouseX >= contentRight()) ? 0xFFE4BE80 : 0xFFAA8A5E;
+            graphics.fill(x, getY(), x + SCROLLBAR_WIDTH, getY() + getHeight(), MarkdownTheme.SURFACE);
+            int color = thumbGrab >= 0 || (isHovered() && mouseX >= contentRight())
+                    ? 0xFF8B949E : 0xFF484F58;
             graphics.fill(x, thumbTop, x + SCROLLBAR_WIDTH, thumbTop + thumbHeight(), color);
         }
     }
