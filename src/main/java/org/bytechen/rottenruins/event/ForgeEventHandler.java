@@ -42,6 +42,10 @@ public class ForgeEventHandler {
     @SubscribeEvent
     public static void onLivingHurt(LivingHurtEvent event) {
         if (event.getEntity() != null) ForgeEventHelpers.handleLivingHurt(event);
+        // 弹反奖励：直接来源为玩家的伤害在首个命中消费一次；挥砍在起手时已消费，不会重复生效。
+        float parry = org.bytechen.rottenruins.gameplay.combat.slash.SlashParry
+                .consumeForDirectAttack(event.getSource());
+        if (parry > 1.0F) event.setAmount(event.getAmount() * parry);
         // 澶╃┕瑁佸喅锛氱獊杩涙湡闂寸殑鍑忎激锛堣 DomeriteLongswordBehavior锛?
         DomeriteLongswordBehavior.verdictDashMitigation(event);
         // IBlockingWeapon 姝﹀櫒鐨勬闈㈡牸鎸″噺浼わ紙瑙?WeaponBlock锛?

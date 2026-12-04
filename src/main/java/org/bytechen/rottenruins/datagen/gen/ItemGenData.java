@@ -56,7 +56,8 @@ public class ItemGenData extends ItemModelProvider {
             "void_essence",
             // 奥秘仪台：方块几何由 GeckoLib 提供，方块模型留空；物品图标单独手写。
             "potential_crafting_table",
-            // 学识 / 城墙碎盾 / 两套盔甲：贴图借用原版或自带手写模型，见 models/item/*.json
+            // 学识 / 城墙碎盾 / 两套盔甲：模型手写。学识三书与两套盔甲的物品图标已换成
+            // 自己的占位贴图（textures/item/*.png），盔甲层图为按原版 UV 绘制的占位图。
             "knowledge_mortal", "knowledge_infernal", "knowledge_end", "rampart_shield_shard",
             "crude_living_helmet", "crude_living_chestplate", "crude_living_leggings", "crude_living_boots",
             "dreamlike_helmet", "dreamlike_chestplate", "dreamlike_leggings", "dreamlike_boots",
@@ -65,8 +66,7 @@ public class ItemGenData extends ItemModelProvider {
     );
 
     /** 没有专属贴图的刷怪蛋：用原版蛋形模板，并且在创造栏里不显示。 */
-    private static final Set<String> TEMPLATE_SPAWN_EGGS = Set.of(
-            "rampart_spawn_egg", "grave_warbler_spawn_egg", "hearthstone_spawn_egg");
+    private static final Set<String> TEMPLATE_SPAWN_EGGS = Set.of("hearthstone_spawn_egg");
 
     @Override
     protected void registerModels() {

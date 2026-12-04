@@ -67,7 +67,9 @@ public class ClientEventHelpers {
         ClientRenderRegistry.registerRenderLayer(
                 EntityTypeRegistry.ABNORMAL_SQUID.get(),
                 new GlowLayer("textures/entity/abnormal_squid_glow_layer.png"));
-
+        ClientRenderRegistry.registerRenderLayer(
+                EntityTypeRegistry.GRAVE_WARBLER.get(),
+                new GlowLayer("textures/entity/grave_warbler_glow_layer.png"));
 
 
 

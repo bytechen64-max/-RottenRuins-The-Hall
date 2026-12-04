@@ -55,7 +55,7 @@ public final class ArmorTooltipSections {
         if (stack.isEmpty() || !(stack.getItem() instanceof ModArmorItem armor)) {
             return;
         }
-        String set = "item." + HallMod.MODID + ".armor." + armor.getMaterial().getName();
+        String set = "item." + HallMod.MODID + ".armor." + ModArmorMaterial.key(armor.getMaterial());
 
         event.getToolTip().add(Component.empty());
         Component desc = description(armor, set + ".desc");

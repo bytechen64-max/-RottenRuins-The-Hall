@@ -64,7 +64,7 @@ public class RegisterTab {
                     // ─────────────────────────── 刷怪蛋 ───────────────────────────
                     .section(section("creatures"), (params, output) -> {
                         // 王庭系（原 Hall，畸骸种 hall_*）
-                        // 城墙 / 骸莺 / 炉石没有专属刷怪蛋贴图，不在创造栏里显示（可用 /summon）。
+                        // 炉石没有专属刷怪蛋贴图，不在创造栏里显示（可用 /summon）。
                         items(output,
                         RegisterItem.INF_PLAYER_SPAWN_EGG.get(),
                         RegisterItem.INF_ENDERMAN_SPAWN_EGG.get(),
@@ -75,6 +75,8 @@ public class RegisterTab {
                         RegisterItem.MONOLITH_SPAWN_EGG.get(),
                         RegisterItem.BONECRUSHER_SPAWN_EGG.get(),
                         RegisterItem.HEAVY_BOMB_SPAWN_EGG.get(),
+                        RegisterItem.GRAVE_WARBLER_SPAWN_EGG.get(),
+                        RegisterItem.RAMPART_SPAWN_EGG.get(),
                         RegisterItem.COLLAPSAR_SPAWN_EGG.get(),
                         RegisterItem.WINDING_COLUMN_SPAWN_EGG.get());
                         // 腐化系（原 corruption，同化种 corruption_*）
@@ -118,6 +120,9 @@ public class RegisterTab {
                         RegisterItem.DOMERITE_ORE.get(),
                         RegisterItem.DOMERITE_INGOT.get(),
                         RegisterItem.DOMERITE_STICK.get(),
+                        RegisterItem.HALL_ICE_CRYSTAL.get(),
+                        RegisterItem.HALL_HOLLOW_FLAME.get(),
+                        RegisterItem.HALL_ACID_CARAPACE.get(),
                         RegisterItem.HEAT_ANOMALY_EXTRACT.get(),
                         RegisterItem.COLD_ANOMALY_EXTRACT.get(),
                         RegisterItem.ACID_ANOMALY_EXTRACT.get(),

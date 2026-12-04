@@ -43,6 +43,7 @@ public class RecipeProviderData extends RecipeProvider {
         addSourceMachineRecipes(consumer);
         addManaPlateRecipes(consumer);
         addMagicCatalystRecipe(consumer);
+        addAnomalyExtractRecipes(consumer);
         ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, RegisterBlock.SOURCE_WIRE.get())
                 .requires(RegisterItem.SOURCE_CHARGE_SAND.get(), 2)
                 .unlockedBy("has_source_charge_sand", has(RegisterItem.SOURCE_CHARGE_SAND.get()))
@@ -119,6 +120,31 @@ public class RecipeProviderData extends RecipeProvider {
                 .requires(RegisterItem.MYSTERIOUS_MANA_BOTTLE.get())
                 .unlockedBy("has_gold_ingot",has(Items.GOLD_INGOT))
                 .unlockedBy("has_mysterious_mana_bottle",has(RegisterItem.MYSTERIOUS_MANA_BOTTLE.get()))
+                .save(consumer);
+    }
+
+    /**
+     * 王庭异常素材 → 本系异常提取物。
+     *
+     * <p>左右两列铁锭、上下金锭，中间放对应的王庭物质：冰晶出冷、虚火出热、酸腐甲出纳酸。
+     * 三件素材目前只作为这条配方的中间物存在，没有别的用途。</p>
+     */
+    private void addAnomalyExtractRecipes(Consumer<FinishedRecipe> consumer) {
+        addAnomalyExtractRecipe(consumer, RegisterItem.HALL_HOLLOW_FLAME.get(),
+                RegisterItem.HEAT_ANOMALY_EXTRACT.get());
+        addAnomalyExtractRecipe(consumer, RegisterItem.HALL_ICE_CRYSTAL.get(),
+                RegisterItem.COLD_ANOMALY_EXTRACT.get());
+        addAnomalyExtractRecipe(consumer, RegisterItem.HALL_ACID_CARAPACE.get(),
+                RegisterItem.ACID_ANOMALY_EXTRACT.get());
+    }
+
+    private void addAnomalyExtractRecipe(Consumer<FinishedRecipe> consumer, Item material, Item extract) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, extract)
+                .define('I', Items.IRON_INGOT)
+                .define('G', Items.GOLD_INGOT)
+                .define('X', material)
+                .pattern("IGI").pattern("IXI").pattern("IGI")
+                .unlockedBy("has_" + BuiltInRegistries.ITEM.getKey(material).getPath(), has(material))
                 .save(consumer);
     }
 

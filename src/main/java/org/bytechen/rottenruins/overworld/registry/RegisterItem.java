@@ -153,6 +153,20 @@ public class RegisterItem {
                     () -> new BaseGlowingGeoItem(
                             new Item.Properties().stacksTo(64), "heat_anomaly_extract", true));
 
+    // ---- 王庭异常素材 ----
+    // 三件王庭物质，各自承载一种异常损失：冰晶 → 冷、虚火 → 热、酸腐甲 → 纳酸。
+    // 工作台里「左右两列铁锭 + 上下金锭」换成本系的异常提取物（见 RecipeProviderData）。
+    // 它们本身只是材料：不带任何状态、不施加异常、没有 use()。
+    /** 王庭冰晶 —— 冷异常的物质来源。 */
+    public static final RegistryObject<Item> HALL_ICE_CRYSTAL =
+            registerSimpleItem("hall_ice_crystal");
+    /** 王庭虚火 —— 热异常的物质来源。 */
+    public static final RegistryObject<Item> HALL_HOLLOW_FLAME =
+            registerSimpleItem("hall_hollow_flame");
+    /** 王庭酸腐甲 —— 纳酸异常的物质来源。 */
+    public static final RegistryObject<Item> HALL_ACID_CARAPACE =
+            registerSimpleItem("hall_acid_carapace");
+
     public static final RegistryObject<Item> HALL_TENDON = registerSimpleItem("hall_tendon");
     public static final RegistryObject<Item> VOID_SHARD = registerSimpleItem("void_shard");
     public static final RegistryObject<Item> HALL_BONE_FRAGMENTS = registerSimpleItem("hall_bone_fragments");

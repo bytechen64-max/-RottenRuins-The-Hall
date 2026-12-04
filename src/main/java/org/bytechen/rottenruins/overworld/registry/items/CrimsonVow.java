@@ -179,6 +179,12 @@ public class CrimsonVow extends SwordItem implements ICustomOutline, ItemFxProvi
     /** 誓约冷却（tick）= 30 秒（法阵持续 20 秒 + 10 秒余韵）。 */
     public static final int SKILL_COOLDOWN_TICKS = 20 * 30;
 
+    /** 弹反窗口（tick）= 0.4 秒：举剑后这段时间内挡下的攻击算完美格挡。 */
+    public static final int PARRY_WINDOW_TICKS = 8;
+
+    /** 弹反成功后下一刀挥砍的伤害倍率。 */
+    public static final float PARRY_DAMAGE_MULTIPLIER = 1.6F;
+
     private static final Map<UUID, Long> SKILL_READY_AT = new ConcurrentHashMap<>();
 
     public static boolean isSkillReady(Player player) {
@@ -223,6 +229,20 @@ public class CrimsonVow extends SwordItem implements ICustomOutline, ItemFxProvi
     @Override
     public UseAnim getUseAnimation(ItemStack stack) {
         return UseAnim.NONE;
+    }
+
+    /**
+     * 弹反窗口：举剑 8 tick（0.4 秒）之内挡下的攻击算完美格挡，伤害再减半，
+     * 并给下一刀挥砍一次 ×{@link #PARRY_DAMAGE_MULTIPLIER} 的加成。手感上等于“贴脸开盾”。
+     */
+    @Override
+    public int parryWindowTicks() {
+        return PARRY_WINDOW_TICKS;
+    }
+
+    @Override
+    public float parryDamageMultiplier() {
+        return PARRY_DAMAGE_MULTIPLIER;
     }
 
     @Override

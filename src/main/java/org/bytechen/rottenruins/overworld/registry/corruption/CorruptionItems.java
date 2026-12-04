@@ -70,7 +70,8 @@ public class CorruptionItems {
     public static final RegistryObject<Item> CRUDE_SWORD = ITEMS.register("crude_sword",
             () -> new SwordItem(CRUDE_TIER, 3, -2.4F, new Item.Properties()));
     public static final RegistryObject<Item> CRUDE_AXE = ITEMS.register("crude_axe",
-            () -> new AxeItem(CRUDE_TIER, 6.0F, -3.2F, new Item.Properties()));
+            () -> new org.bytechen.rottenruins.content.combat.slash.axe.CrudeAxe(
+                    CRUDE_TIER, 6.0F, -3.2F, new Item.Properties()));
     public static final RegistryObject<Item> CRUDE_PICKAXE = ITEMS.register("crude_pickaxe",
             () -> new PickaxeItem(CRUDE_TIER, 1, -2.8F, new Item.Properties()));
     public static final RegistryObject<Item> CRUDE_SHOVEL = ITEMS.register("crude_shovel",

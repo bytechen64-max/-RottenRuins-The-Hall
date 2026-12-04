@@ -62,9 +62,10 @@ public final class SlashClient {
         var mc = Minecraft.getInstance();
         for (var entry : activeEntries()) {
             var player = entry.getKey(); var active = entry.getValue();
+            var hand = active.visual.hand();
             if (mc.level == null || player.level() != mc.level || player.isRemoved() || !player.isAlive()
-                    || !(player.getMainHandItem().getItem() instanceof ISlashWeapon)
-                    || !ItemStack.isSameItem(player.getMainHandItem(), active.visual.stack()) || player.isUsingItem()) {
+                    || !(player.getItemInHand(hand).getItem() instanceof ISlashWeapon)
+                    || !ItemStack.isSameItem(player.getItemInHand(hand), active.visual.stack()) || player.isUsingItem()) {
                 end(player, true); continue;
             }
             var anchors=org.bytechen.rottenruins.client.combat.slash.trail.anchors.AnchorProfiles.get(active.visual.stack());

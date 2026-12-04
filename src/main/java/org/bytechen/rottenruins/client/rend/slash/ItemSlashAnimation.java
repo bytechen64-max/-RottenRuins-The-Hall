@@ -26,9 +26,12 @@ public final class ItemSlashAnimation {
     }
     public static SlashMotion.Pose pose(LivingEntity entity, InteractionHand hand, ItemStack stack, float partialTick,
                                        boolean firstPerson) {
-        if (!enabled() || hand != InteractionHand.MAIN_HAND || !(entity instanceof AbstractClientPlayer player)
+        if (!enabled() || !(entity instanceof AbstractClientPlayer player)
                 || !(stack.getItem() instanceof org.bytechen.rottenruins.api.combat.slash.ISlashWeapon)
                 || player.isUsingItem() || player.isAutoSpinAttack() || player.isScoping()) return null;
+        // 双持时这一刀可能出自副手：只有动画真正属于这只手时才接管渲染。
+        var active = org.bytechen.rottenruins.client.combat.slash.SlashClient.active(player);
+        if (active == null || active.visual().hand() != hand) return null;
         return org.bytechen.rottenruins.client.combat.slash.SlashClient.pose(player, stack, partialTick, firstPerson);
     }
 

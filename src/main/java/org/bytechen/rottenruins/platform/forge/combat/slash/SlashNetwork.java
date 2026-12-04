@@ -15,10 +15,12 @@ import java.util.Optional;
 /** A separate, direction-checked channel; requests never contain targets/damage/range/pose. */
 public final class SlashNetwork {
     public record Request() {}
-    public record Visual(int entityId, int sequence, boolean cancelled, SlashPose pose, int combo,
-                         int animationTicks, float impact, float arcDegrees, ItemStack stack, SlashTrail trail, Vec3 forward, Vec3 direction) {}
+    /** {@code hand} 让客户端知道这一刀出自哪只手：双持时动画、刀光采样与收招都跟着它走。 */
+    public record Visual(int entityId, int sequence, boolean cancelled, net.minecraft.world.InteractionHand hand,
+                         SlashPose pose, int combo, int animationTicks, float impact, float arcDegrees,
+                         ItemStack stack, SlashTrail trail, Vec3 forward, Vec3 direction) {}
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.fromNamespaceAndPath("rotten_ruins", "slash"), () -> "1", "1"::equals, "1"::equals);
+            ResourceLocation.fromNamespaceAndPath("rotten_ruins", "slash"), () -> "2", "2"::equals, "2"::equals);
     private SlashNetwork() {}
     public static void register() {
         CHANNEL.registerMessage(0, Request.class, (p, b) -> {}, b -> new Request(), (p, supplier) -> {
@@ -42,7 +44,7 @@ public final class SlashNetwork {
         else CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), visual);
     }
     private static void encode(Visual p, FriendlyByteBuf b) {
-        b.writeVarInt(p.entityId); b.writeVarInt(p.sequence); b.writeBoolean(p.cancelled);
+        b.writeVarInt(p.entityId); b.writeVarInt(p.sequence); b.writeBoolean(p.cancelled); b.writeEnum(p.hand);
         b.writeEnum(p.pose); b.writeVarInt(p.combo); b.writeVarInt(p.animationTicks); b.writeFloat(p.impact); b.writeFloat(p.arcDegrees); b.writeItem(p.stack);
         var t = p.trail;
         b.writeResourceLocation(t.renderer()); b.writeResourceLocation(t.texture()); b.writeInt(t.color());
@@ -51,11 +53,12 @@ public final class SlashNetwork {
     }
     private static Visual decode(FriendlyByteBuf b) {
         int entity = b.readVarInt(), seq = b.readVarInt(); boolean cancel = b.readBoolean();
+        net.minecraft.world.InteractionHand hand = b.readEnum(net.minecraft.world.InteractionHand.class);
         SlashPose pose = b.readEnum(SlashPose.class); int combo = b.readVarInt(), ticks = b.readVarInt();
         float impact = b.readFloat(), arc = b.readFloat(); ItemStack stack = b.readItem();
         var trail = new SlashTrail(b.readResourceLocation(), b.readResourceLocation(), b.readInt(), b.readFloat(), b.readFloat(), b.readVarInt());
         if (ticks < 2 || ticks > 200 || !Float.isFinite(impact + arc) || impact <= 0 || impact >= 1 || arc <= 0 || arc > 360) throw new IllegalArgumentException("Invalid slash visual timing/arc");
-        return new Visual(entity, seq, cancel, pose, combo, ticks, impact, arc, stack, trail, readVec(b), readVec(b));
+        return new Visual(entity, seq, cancel, hand, pose, combo, ticks, impact, arc, stack, trail, readVec(b), readVec(b));
     }
     private static void writeVec(FriendlyByteBuf b, Vec3 v) { b.writeDouble(v.x); b.writeDouble(v.y); b.writeDouble(v.z); }
     private static Vec3 readVec(FriendlyByteBuf b) { return new Vec3(b.readDouble(), b.readDouble(), b.readDouble()); }

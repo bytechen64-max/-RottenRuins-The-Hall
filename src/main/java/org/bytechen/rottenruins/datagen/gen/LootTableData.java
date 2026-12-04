@@ -67,6 +67,7 @@ public class LootTableData extends LootTableProvider {
                                             .apply(SetItemCountFunction.setCount(UniformGenerator.between(0.0f, 2.0f)))
                                     )
                             )
+                            .withPool(heatMaterialDrop())
             );
 
             // Bonecrusher 掉落 HALL_BONE_FRAGMENTS 和 HALL_TENDON
@@ -84,6 +85,7 @@ public class LootTableData extends LootTableProvider {
                                             .apply(SetItemCountFunction.setCount(ConstantValue.exactly(1.0f)))
                                     )
                             )
+                            .withPool(heatMaterialDrop())
             );
 
             hostTypes().forEach(type -> this.add(type, hostDrops()));
@@ -95,10 +97,13 @@ public class LootTableData extends LootTableProvider {
 
             // —— 王庭阵营：骨、肌腱为底，按个体职能加专属材料 ——
             // 末影人 / 重型炸弹 / 城墙 / 召唤柱 / 原初之虫：掉落表留待单独设计，暂不生成。
+            // 异常素材按该单位施加的异常分配：热 → 虚火、冷 → 冰晶、纳酸 → 酸腐甲。
             this.add(EntityTypeRegistry.INF_SKELETON.get(), hallDrops()
-                    .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 0, 2)));
+                    .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 0, 2))
+                    .withPool(coldMaterialDrop()));
             this.add(EntityTypeRegistry.WINDING_COLUMN.get(), hallDrops()
-                    .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 0, 2)));
+                    .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 0, 2))
+                    .withPool(acidMaterialDrop()));
             this.add(EntityTypeRegistry.GRAVE_WARBLER.get(),
                     LootTable.lootTable()
                             .withPool(materialDrop(RegisterItem.HALL_BONE_FRAGMENTS.get(), 1, 2))
@@ -108,23 +113,29 @@ public class LootTableData extends LootTableProvider {
             // —— 使徒级：王庭材料 + 虚空产物 ——
             this.add(EntityTypeRegistry.COLLAPSAR.get(), hallDrops()
                     .withPool(materialDrop(RegisterItem.VOID_SHARD.get(), 0, 1))
-                    .withPool(rareDrop(RegisterItem.VOID_RUNE.get())));
+                    .withPool(rareDrop(RegisterItem.VOID_RUNE.get()))
+                    .withPool(coldMaterialDrop()));
             this.add(EntityTypeRegistry.HEARTHSTONE.get(), hallDrops()
                     .withPool(materialDrop(RegisterItem.RAMPART_SHIELD_SHARD.get(), 1, 2))
                     .withPool(rareDrop(RegisterItem.VOID_SHARD.get(), 0.5F, 0.1F))
-                    .withPool(rareDrop(RegisterItem.VOID_RUNE.get(), 0.25F, 0.05F)));
+                    .withPool(rareDrop(RegisterItem.VOID_RUNE.get(), 0.25F, 0.05F))
+                    .withPool(heatMaterialDrop()));
 
-            // —— 溃烂种：感染骨 + 活肉，体型越大越厚 ——
+            // —— 溃烂种：感染骨 + 活肉，体型越大越厚；纳酸系的额外给酸腐甲 ——
             this.add(EntityTypeRegistry.SCOUT.get(), ulceratedDrops()
-                    .withPool(rareDrop(RegisterItem.HALL_BOOMERANG.get())));
+                    .withPool(rareDrop(RegisterItem.HALL_BOOMERANG.get()))
+                    .withPool(acidMaterialDrop()));
             this.add(EntityTypeRegistry.ABNORMAL_SQUID.get(), ulceratedDrops()
-                    .withPool(materialDrop(CorruptionItems.ACID_SAC.get(), 1, 2)));
+                    .withPool(materialDrop(CorruptionItems.ACID_SAC.get(), 1, 2))
+                    .withPool(acidMaterialDrop()));
             this.add(EntityTypeRegistry.PURSUER.get(), ulceratedDrops()
-                    .withPool(materialDrop(RegisterItem.HALL_TENDON.get(), 0, 2)));
+                    .withPool(materialDrop(RegisterItem.HALL_TENDON.get(), 0, 2))
+                    .withPool(acidMaterialDrop()));
             this.add(EntityTypeRegistry.MONOLITH.get(), ulceratedDrops()
                     .withPool(materialDrop(CorruptionItems.HARD_FRAGMENTS.get(), 1, 3))
                     .withPool(materialDrop(RegisterItem.DOMITE_CRYSTAL.get(), 0, 2))
-                    .withPool(rareDrop(RegisterItem.SOURCE_CHARGE_SAND.get())));
+                    .withPool(rareDrop(RegisterItem.SOURCE_CHARGE_SAND.get()))
+                    .withPool(coldMaterialDrop()));
 
             // —— 联结种：站桩单位，掉源荷与甲壳，召唤柱额外给芯片 ——
             this.add(CorruptionEntityTypes.HUMUS_COLUMN.get(),
@@ -159,6 +170,24 @@ public class LootTableData extends LootTableProvider {
             return LootPool.lootPool().setRolls(ConstantValue.exactly(1))
                     .when(LootItemRandomChanceWithLootingCondition.randomChanceAndLootingBoost(chance, lootingBoost))
                     .add(LootItem.lootTableItem(item));
+        }
+
+        // —— 王庭异常素材 ——
+        // 按该单位施加的异常分配：热 → 王庭虚火、冷 → 王庭冰晶、纳酸 → 王庭酸腐甲。
+        // 与心脏 / 头颅同一档：基础 25%，抢夺每级 +5 个百分点，一次最多 1 个。
+        /** 热异常单位的素材。 */
+        private static LootPool.Builder heatMaterialDrop() {
+            return rareDrop(RegisterItem.HALL_HOLLOW_FLAME.get());
+        }
+
+        /** 冷异常单位的素材。 */
+        private static LootPool.Builder coldMaterialDrop() {
+            return rareDrop(RegisterItem.HALL_ICE_CRYSTAL.get());
+        }
+
+        /** 纳酸异常单位的素材。 */
+        private static LootPool.Builder acidMaterialDrop() {
+            return rareDrop(RegisterItem.HALL_ACID_CARAPACE.get());
         }
 
         /** 王庭阵营的通用底子：王庭骨 + 王庭肌腱。 */

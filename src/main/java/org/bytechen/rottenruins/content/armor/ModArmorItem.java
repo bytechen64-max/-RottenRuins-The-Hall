@@ -34,7 +34,7 @@ public class ModArmorItem extends ArmorItem {
         builder.putAll(base);
         for (Extra extra : extras) {
             // 名字决定 UUID，四件各穿一条不会互相覆盖。
-            String name = "rotten_ruins.armor." + getMaterial().getName() + "." + getType().getName()
+            String name = "rotten_ruins.armor." + ModArmorMaterial.key(getMaterial()) + "." + getType().getName()
                     + "." + extra.attribute().getDescriptionId();
             builder.put(extra.attribute(), new AttributeModifier(name, extra.amount(), extra.operation()));
         }

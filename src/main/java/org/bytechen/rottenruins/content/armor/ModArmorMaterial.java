@@ -8,12 +8,15 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import org.bytechen.rottenruins.HallMod;
 
 /**
  * 本模组的盔甲材质。
  *
  * <p>护甲/韧性/耐久照抄原版：粗制活体 = 下界合金，如梦 = 钻石。名字同时是贴图路径
- * （{@code textures/models/armor/<name>_layer_1.png}），暂无贴图所以用占位空图。</p>
+ * （{@code textures/models/armor/<name>_layer_1.png} / {@code _layer_2.png}）。
+ * 现有的两张层图是按原版 UV 画的占位图（alpha 取原版 diamond/netherite 的并集，
+ * 64x32 标准 humanoid 展开），可直接在原图上重绘，不必改文件名或布局。</p>
  */
 public record ModArmorMaterial(String name, int durabilityMultiplier, int[] defense,
                                float toughness, float knockbackResistance, int enchantmentValue,
@@ -51,9 +54,29 @@ public record ModArmorMaterial(String name, int durabilityMultiplier, int[] defe
         };
     }
 
+    /**
+     * 盔甲层贴图的定位键。
+     *
+     * <p>{@code HumanoidArmorLayer} 会用 {@code String.format("%s:textures/models/armor/%s_layer_%d.png",
+     * domain, texture, ...)} 拼路径：名字里没有冒号时 domain 默认取 {@code minecraft}，
+     * 于是 {@code dreamlike_layer_1.png} 会被找成 {@code minecraft:textures/models/armor/...}
+     * —— 找不到就是紫黑格。这里必须带上模组命名空间。</p>
+     */
     @Override
     public String getName() {
+        return HallMod.MODID + ":" + name.toLowerCase(Locale.ROOT);
+    }
+
+    /** 不含命名空间的纯材质名，供翻译键 / 属性修饰符标识使用。 */
+    public String shortName() {
         return name.toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * 取材质短名的统一入口：{@link #getName()} 带命名空间，不能直接拼进翻译键或 UUID 字符串。
+     */
+    public static String key(ArmorMaterial material) {
+        return material instanceof ModArmorMaterial mod ? mod.shortName() : material.getName();
     }
 
     @Override

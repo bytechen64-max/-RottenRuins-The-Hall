@@ -28,6 +28,11 @@ public interface ISlashWeapon {
     }
     default boolean allowsSlashCriticals(SlashContext context) { return true; }
     default float slashCriticalMultiplier(SlashContext context, LivingEntity target) { return 1.5F; }
+    /**
+     * 连段阶段倍率：默认 1。返回的倍率乘在这一刀每一段的伤害上，
+     * 用于“第三刀更重”“匕首连刺逐段加速”这类按连招序号推进的手感，而不必改 {@link SlashSpec}。
+     */
+    default float comboDamageMultiplier(SlashContext context, int comboIndex) { return 1.0F; }
     /** Vanilla multiplies the base damage, then adds the enchantment bonus. Override for custom damage models. */
     default float slashCriticalDamage(SlashContext context, LivingEntity target, float normalDamage, float multiplier) {
         if (normalDamage <= 0) return normalDamage;

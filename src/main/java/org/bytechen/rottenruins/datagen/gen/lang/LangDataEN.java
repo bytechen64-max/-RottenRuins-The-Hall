@@ -129,6 +129,9 @@ public class LangDataEN extends LanguageProvider {
         add(RegisterItem.ACID_ANOMALY_EXTRACT.get(), "Acid Anomaly Extract");
         add(RegisterItem.COLD_ANOMALY_EXTRACT.get(), "Cold Anomaly Extract");
         add(RegisterItem.HEAT_ANOMALY_EXTRACT.get(), "Heat Anomaly Extract");
+        add(RegisterItem.HALL_ICE_CRYSTAL.get(), "Hall Ice Crystal");
+        add(RegisterItem.HALL_HOLLOW_FLAME.get(), "Hall Hollow Flame");
+        add(RegisterItem.HALL_ACID_CARAPACE.get(), "Hall Acid-Rotted Carapace");
         add(RegisterItem.INF_PLAYER_SPAWN_EGG.get(), "Infected Player Spawn Egg");
         add(RegisterItem.INF_ENDERMAN_SPAWN_EGG.get(), "Infected Enderman Spawn Egg");
         add(RegisterItem.INF_SKELETON_SPAWN_EGG.get(), "Infected Skeleton Spawn Egg");

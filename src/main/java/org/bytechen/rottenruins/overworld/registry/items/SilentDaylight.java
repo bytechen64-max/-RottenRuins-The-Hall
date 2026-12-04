@@ -95,6 +95,12 @@ public class SilentDaylight extends SwordItem implements ICustomOutline, IBlocki
     private static final int WARD_TEXT_FROM = 0xFFCFEEFF;
     private static final int WARD_TEXT_TO = 0xFF63A6FF;
 
+    /** 弹反窗口（tick）= 0.4 秒：举剑后这段时间内挡下的攻击算完美格挡。 */
+    public static final int PARRY_WINDOW_TICKS = 8;
+
+    /** 弹反成功后下一刀挥砍的伤害倍率。 */
+    public static final float PARRY_DAMAGE_MULTIPLIER = 1.6F;
+
     /** 整数不带小数点、非整数保留一位 —— 直接 {@code %s} 会打出 {@code 8.0}，与原版 tooltip 写法不一致。 */
     private static String formatNumber(float value) {
         if (Math.abs(value - Math.round(value)) < 1.0E-4F) {
@@ -126,6 +132,17 @@ public class SilentDaylight extends SwordItem implements ICustomOutline, IBlocki
     @Override
     public UseAnim getUseAnimation(ItemStack stack) {
         return UseAnim.NONE;
+    }
+
+    /** 弹反窗口：举剑 8 tick 之内挡下算完美格挡，伤害再减半并给下一刀 ×1.6 的挥砍加成。 */
+    @Override
+    public int parryWindowTicks() {
+        return PARRY_WINDOW_TICKS;
+    }
+
+    @Override
+    public float parryDamageMultiplier() {
+        return PARRY_DAMAGE_MULTIPLIER;
     }
 
     @Override

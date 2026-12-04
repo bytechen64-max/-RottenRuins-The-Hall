@@ -6,6 +6,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -15,12 +16,33 @@ import org.bytechen.rottenruins.utils.DomeriteStatsHelper;
 
 import java.util.Map;
 
-public class DomeriteAxe extends AxeItem {
+/**
+ * 多米勒特斧：接挥砍后走“宽弧、少目标、第三刀更重”的劈砍模板。
+ *
+ * <p>破盾不需要在这里写：引擎按 {@code ItemStack#canDisableShield} 判定，原版斧类天然通过，
+ * 于是挥砍砍掉了 {@code Player#attack} 之后仍然能敲掉对手的盾。</p>
+ */
+public class DomeriteAxe extends AxeItem implements org.bytechen.rottenruins.api.combat.slash.ISlashWeapon {
 
     private static final float BASE_DAMAGE = 5.0F; // vanilla axe base before tier bonus
 
     public DomeriteAxe(Properties properties) {
         super(Tiers.NETHERITE, BASE_DAMAGE, -3.0f, properties);
+    }
+
+    @Override public org.bytechen.rottenruins.api.combat.slash.SlashSpec slashSpec(Player player, ItemStack stack) {
+        return org.bytechen.rottenruins.content.combat.slash.axe.AxeSlash.SPEC;
+    }
+
+    @Override public float comboDamageMultiplier(
+            org.bytechen.rottenruins.api.combat.slash.SlashContext context, int comboIndex) {
+        return org.bytechen.rottenruins.content.combat.slash.axe.AxeSlash.comboMultiplier(comboIndex);
+    }
+
+    /** 连招派生：潜行／冲刺改切割平面，其余按连段循环。 */
+    @Override public org.bytechen.rottenruins.api.combat.slash.SlashPose selectSlashPose(
+            Player player, ItemStack stack, org.bytechen.rottenruins.api.combat.slash.SlashSpec spec, int comboIndex) {
+        return org.bytechen.rottenruins.content.combat.slash.axe.AxeSlash.selectPose(player, spec, comboIndex);
     }
 
     @Override

@@ -82,6 +82,33 @@ public interface IBlockingWeapon {
                               float original, float reduced) {
     }
 
+    /**
+     * 完美格挡（弹反）窗口：从上手开始算，{@code heldTicks <= 该值} 时挡下的攻击视为弹反。0 表示关闭弹反。
+     *
+     * <p>弹反的奖励链条在玩法层：{@code WeaponBlock} 判定成功后调用 {@link #onParried}，
+     * 并给玩家的下一刀挥砍加一次伤害倍率（{@link #parryDamageMultiplier()} × {@link #parryBonusTicks()}）。
+     * 武器只声明窗口与倍率，不保存任何玩家状态。</p>
+     */
+    default int parryWindowTicks() {
+        return 0;
+    }
+
+    /** 弹反成功后，下一刀挥砍的伤害倍率；默认 ×1.6。 */
+    default float parryDamageMultiplier() {
+        return 1.6F;
+    }
+
+    /** 弹反奖励的有效时长（tick）；默认 40 tick（2 秒）。 */
+    default int parryBonusTicks() {
+        return 40;
+    }
+
+    /** 弹反命中回调（服务端）；{@code heldTicks} 是本次格挡已持续的 tick 数。 */
+    default void onParried(ItemStack stack, Level level, Player player,
+                           net.minecraft.world.damagesource.DamageSource source,
+                           float original, int heldTicks) {
+    }
+
     /** 开发期自检：{@code getUseAnimation} 漏改会让武器整个消失，症状难从代码看出来，不如在日志里直说。 */
     default void validateUseAnim(Player player, ItemStack stack) {
         Item item = stack.getItem();

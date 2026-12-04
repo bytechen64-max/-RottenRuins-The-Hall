@@ -61,11 +61,23 @@ public final class TrackedSlashTrails {
         // A sentinel also shields a parent scope from nested item/effect rendering.
         Scope scope = new Scope(null,stack,context,first);
         if (entity instanceof AbstractClientPlayer player && stack.getItem() instanceof ISlashWeapon
-                && (context==ItemDisplayContext.FIRST_PERSON_LEFT_HAND || context==ItemDisplayContext.THIRD_PERSON_LEFT_HAND)
-                    == (player.getMainArm()==net.minecraft.world.entity.HumanoidArm.LEFT)
+                && handMatches(player, context)
                 && !HeldItemOutlineRenderer.isCaptureActive() && (first || context==ItemDisplayContext.THIRD_PERSON_LEFT_HAND || context==ItemDisplayContext.THIRD_PERSON_RIGHT_HAND))
             scope = new Scope(player,stack,context,first);
         SCOPES.push(scope);
+    }
+
+    /**
+     * 采样只认“这一刀真正出自的那只手”：默认是主手，双持交替时可能是副手。
+     * 左／右手显示上下文与主手相反时，只要当前挥砍用的是副手就算匹配。
+     */
+    private static boolean handMatches(AbstractClientPlayer player, ItemDisplayContext context) {
+        boolean leftContext = context == ItemDisplayContext.FIRST_PERSON_LEFT_HAND
+                || context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+        boolean mainArmLeft = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT;
+        var active = SlashClient.active(player);
+        boolean offHand = active != null && active.visual().hand() == net.minecraft.world.InteractionHand.OFF_HAND;
+        return leftContext == (offHand ? !mainArmLeft : mainArmLeft);
     }
     public static void finish() {
         if (SCOPES.isEmpty()) return;

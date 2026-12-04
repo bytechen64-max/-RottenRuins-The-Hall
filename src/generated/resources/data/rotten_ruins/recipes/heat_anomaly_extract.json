@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "X": {
+      "item": "rotten_ruins:hall_hollow_flame"
+    }
+  },
+  "pattern": [
+    "IGI",
+    "IXI",
+    "IGI"
+  ],
+  "result": {
+    "item": "rotten_ruins:heat_anomaly_extract"
+  },
+  "show_notification": true
+}

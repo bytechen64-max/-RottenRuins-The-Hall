@@ -129,6 +129,9 @@ public class LangDataCN extends LanguageProvider {
         add(RegisterItem.ACID_ANOMALY_EXTRACT.get(), "酸异常提取物");
         add(RegisterItem.COLD_ANOMALY_EXTRACT.get(), "冷异常提取物");
         add(RegisterItem.HEAT_ANOMALY_EXTRACT.get(), "热异常提取物");
+        add(RegisterItem.HALL_ICE_CRYSTAL.get(), "王庭冰晶");
+        add(RegisterItem.HALL_HOLLOW_FLAME.get(), "王庭虚火");
+        add(RegisterItem.HALL_ACID_CARAPACE.get(), "王庭酸腐甲");
         add(RegisterItem.INF_PLAYER_SPAWN_EGG.get(), "畸骸玩家刷怪蛋");
         add(RegisterItem.INF_ENDERMAN_SPAWN_EGG.get(), "畸骸末影人刷怪蛋");
         add(RegisterItem.INF_SKELETON_SPAWN_EGG.get(), "畸骸骷髅刷怪蛋");

@@ -44,12 +44,14 @@ public final class ThirdPersonSlashAnimation {
         if (!player.isAlive() || player.isSpectator() || player.isSleeping() || model.young
                 || player.isVisuallySwimming() || player.isFallFlying()) return;
 
-        ItemStack stack = player.getMainHandItem();
+        InteractionHand hand = slashHand(player);
+        if (hand == null) return;
+        ItemStack stack = player.getItemInHand(hand);
         float partialTick = Minecraft.getInstance().getFrameTime();
-        SlashMotion.Pose motion = ItemSlashAnimation.pose(player, InteractionHand.MAIN_HAND, stack, partialTick, false);
+        SlashMotion.Pose motion = ItemSlashAnimation.pose(player, hand, stack, partialTick, false);
         if (motion == null) return;
 
-        HumanoidArm side = player.getMainArm();
+        HumanoidArm side = armOf(player, hand);
         boolean left = side == HumanoidArm.LEFT;
         ItemDisplayContext display = left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
         ItemSlashAnimation.Frame weapon = solveWeapon(model, player, stack, display, side, root, motion, partialTick);
@@ -59,6 +61,18 @@ public final class ThirdPersonSlashAnimation {
         ModelPart sleeve = left ? model.leftSleeve : model.rightSleeve;
         FRAMES.put(model, new Frame(player.getId(), weapon, new ArmPose(arm), new ArmPose(sleeve)));
         followGrip(root, weapon, motion.weight(), arm, sleeve, left);
+    }
+
+    /** 当前这一刀出自哪只手；双持交替时会是副手。没有进行中的挥砍返回 null。 */
+    private static InteractionHand slashHand(LivingEntity entity) {
+        if (!(entity instanceof AbstractClientPlayer player)) return null;
+        var active = org.bytechen.rottenruins.client.combat.slash.SlashClient.active(player);
+        return active == null ? null : active.visual().hand();
+    }
+
+    /** 手对应的身体侧；副手永远在主手的另一侧。 */
+    private static HumanoidArm armOf(LivingEntity entity, InteractionHand hand) {
+        return hand == InteractionHand.MAIN_HAND ? entity.getMainArm() : entity.getMainArm().getOpposite();
     }
 
     public static void finish(PlayerModel<?> model) {
@@ -71,14 +85,15 @@ public final class ThirdPersonSlashAnimation {
 
     public static ItemSlashAnimation.Frame weaponFor(ArmedModel model, LivingEntity entity, ItemStack stack,
                                                     ItemDisplayContext display, HumanoidArm side, Matrix4f root) {
-        if (side != entity.getMainArm()) return null;
+        InteractionHand hand = slashHand(entity);
+        if (hand == null || side != armOf(entity, hand)) return null;
         if (model instanceof PlayerModel<?> playerModel) {
             Frame frame = FRAMES.get(playerModel);
             if (frame != null && frame.entityId() == entity.getId()) return frame.weapon();
         }
         // Other model render paths still get the original weapon transform.
         float partialTick = Minecraft.getInstance().getFrameTime();
-        SlashMotion.Pose motion = ItemSlashAnimation.pose(entity, InteractionHand.MAIN_HAND, stack, partialTick, false);
+        SlashMotion.Pose motion = ItemSlashAnimation.pose(entity, hand, stack, partialTick, false);
         if (motion == null) return null;
         return solveWeapon(model, entity, stack, display, side, root, motion, partialTick);
     }

@@ -18,7 +18,7 @@ public final class ForgeSlashServices implements SlashRuntime.Services {
     }
     @Override public void broadcast(SlashContext c, int sequence, boolean cancelled) {
         var s = c.spec();
-        SlashNetwork.broadcast(c.player(), new SlashNetwork.Visual(c.player().getId(), sequence, cancelled, c.pose(), c.comboIndex(),
+        SlashNetwork.broadcast(c.player(), new SlashNetwork.Visual(c.player().getId(), sequence, cancelled, c.hand(), c.pose(), c.comboIndex(),
                 s.animationTicks(), s.impactProgress(), (float)s.arcDegrees(), c.stack().copy(), s.trail(), c.forward(), c.cutDirection()));
     }
 }
