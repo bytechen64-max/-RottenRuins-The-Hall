@@ -1,0 +1,24 @@
+{
+  "blend": {
+    "func": "add",
+    "srcrgb": "srcalpha",
+    "dstrgb": "one"
+  },
+  "depthtest": {
+    "function": "lequal"
+  },
+  "depthwrite": false,
+  "vertex": "rotten_ruins:rendertype_storm_whirlpool",
+  "fragment": "rotten_ruins:rendertype_storm_whirlpool",
+  "attributes": ["Position", "Color", "Normal"],
+  "samplers": [],
+  "uniforms": [
+    { "name": "ProjMat",     "type": "matrix4x4", "count": 16, "values": [ 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 ] },
+    { "name": "uTime",       "type": "float",     "count": 1,  "values": [ 0.0 ] },
+    { "name": "uIntensity",  "type": "float",     "count": 1,  "values": [ 1.0 ] },
+    { "name": "uProgress",   "type": "float",     "count": 1,  "values": [ 0.25 ] },
+    { "name": "uDeepColor",  "type": "float",     "count": 3,  "values": [ 0.043, 0.149, 0.243 ] },
+    { "name": "uMidColor",   "type": "float",     "count": 3,  "values": [ 0.165, 0.565, 0.659 ] },
+    { "name": "uFoamColor",  "type": "float",     "count": 3,  "values": [ 0.886, 0.980, 1.0 ] }
+  ]
+}

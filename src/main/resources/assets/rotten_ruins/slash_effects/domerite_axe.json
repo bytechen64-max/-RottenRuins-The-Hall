@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "renderer": "shader",
+  "texture": "rotten_ruins:textures/effect/slash_crescent.png",
+  "color": "#FFC27A",
+  "opacity": 0.94,
+  "brightness": 1.5,
+  "width": 2.1,
+  "curvature": 0.04,
+  "lifetimeTicks": 10,
+  "coreWidth": 0.06,
+  "fill": 0.6,
+  "glow": 0.5,
+  "noise": 0.32,
+  "flowSpeed": 1.0,
+  "tailPower": 1.4,
+  "particles": 1.2,
+  "stability": 0.85,
+  "refraction": 3.0,
+  "dispersion": 0.18
+}

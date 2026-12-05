@@ -1,0 +1,22 @@
+{
+  "biome_music": {
+    "sounds": [
+      {
+        "name": "rotten_ruins:biome_music",
+        "stream": true
+      }
+    ]
+  },
+  "rip_body": {
+    "sounds": [
+      "rotten_ruins:rip_body"
+    ],
+    "subtitle": "subtitles.rotten_ruins.rip_body"
+  },
+  "collapse_burst": {
+    "sounds": [
+      "rotten_ruins:collapse_burst"
+    ],
+    "subtitle": "subtitles.rotten_ruins.collapse_burst"
+  }
+}

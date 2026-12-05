@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "rotten_ruins:source_mana_plate"
+    }
+  },
+  "pattern": [
+    "GGG",
+    "ISI",
+    "III"
+  ],
+  "result": {
+    "item": "rotten_ruins:charge_gathering_necklace"
+  },
+  "show_notification": true
+}
