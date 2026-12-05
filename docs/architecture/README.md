@@ -27,6 +27,8 @@
 | 调整感染系统职责和依赖 | [感染系统分层](infection-layers.md) |
 | 制作感染／扩散数据包、使用重载 | [规则加载与覆盖说明](infection-rule-loading.md) |
 | 调整假死时序和爆体缩放 | [假死与爆体组件](entity-burst.md) |
+| 调整王庭炉石的冲击技能 | [王庭炉石：冲击技能](hearthstone-boss.md) |
+| 新增／调整 null 实体、屏幕黑块与占位模型 | [null 实体与屏幕黑块](null-entity.md) |
 
 ## 当前边界
 

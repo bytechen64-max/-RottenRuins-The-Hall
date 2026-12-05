@@ -42,6 +42,7 @@ import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ulce
 import org.bytechen.rottenruins.overworld.registry.entities.population.magic.FireBallEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.magic.OlympiadCubeEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.magic.SpearOfJudgmentEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.misc.NullEntity;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -430,4 +431,15 @@ public class EntityTypeRegistry {
             registerMob("death_hunter", DeathHunterEntity.WIDTH, DeathHunterEntity.HEIGHT,
                     (type, level) -> new DeathHunterEntity(type, level, DeathHunterEntity.resources()),
                     DeathHunterEntity::createAttributes);
+
+    // ────────── 异质 —— null（"空壳"：站桩、静默、零收益） ──────────
+    //  客户端会把它所在的屏幕区域涂成一块黑色矩形（见 NullScreenCover 与
+    //  rendertype_null_cover），所以它本身长什么样其实看不见；模型/贴图/动画
+    //  是占位资源，留给美术按需要替换（geo/null.geo.json 等）。
+    //  走 registerLiving 而不是 registerMob：前者只登记属性、不进自动渲染器名单，
+    //  它要用自己的 NullEntityRenderer —— "屏幕上有没有它的像素"这个信号只能从渲染器里拿。
+    public static final RegistryObject<EntityType<NullEntity>> NULL =
+            registerLiving("null", NullEntity.WIDTH, NullEntity.HEIGHT,
+                    NullEntity::new,
+                    NullEntity::createAttributes);
 }

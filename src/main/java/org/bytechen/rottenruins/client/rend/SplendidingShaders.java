@@ -149,6 +149,17 @@ public class SplendidingShaders {
     public static ShaderInstance meteorHeatShader;
 
     /**
+     * <b>null 的屏幕黑块</b>（{@code rendertype_null_cover}）。
+     *
+     * <p>不是世界空间几何，而是一块贴在屏幕上的墨：{@code NullScreenCover} 在
+     * {@code AFTER_LEVEL} 把投影临时换成 {@code [0,1]²} 正交，逐矩形画一个四边形，
+     * 片元只输出纯黑 + 一层被噪声啃过的边缘。为 null 时那块区域就什么都不画
+     * （模型照常可见 —— 也就是说着色器没加载成功时，恐怖效果退化成"一只普通的怪"）。</p>
+     */
+    @Nullable
+    public static ShaderInstance nullCoverShader;
+
+    /**
      * tooltip 底板的热力学流动（GUI：一块被从下方加热的板）。
      *
      * <p>它没有对应的 RenderType —— 和血条那条路一样走
@@ -649,6 +660,24 @@ public class SplendidingShaders {
                     shader -> meteorHeatShader = shader);
         } catch (Throwable t) {
             HallMod.LOGGER.error("[Shaders] 加载 rendertype_meteor_heat 失败，陨石热浪折射将不可见", t);
+        }
+
+        // ── null 的屏幕黑块 ──
+        // 屏幕空间正交四边形（POSITION_TEX），片元输出纯黑 + 噪声边缘；
+        // 绘制时机与投影切换见 NullScreenCover。加载失败只是没有黑块，实体本身照常渲染。
+        try {
+            event.registerShader(
+                    new ShaderInstance(event.getResourceProvider(),
+                            ModUtils.modLoc("rendertype_null_cover"),
+                            DefaultVertexFormat.POSITION_TEX),
+                    shader -> {
+                        nullCoverShader = shader;
+                        // 成功也留一行：排查"黑块没出现"时，先看这句在不在。
+                        HallMod.LOGGER.info("[Shaders] rendertype_null_cover 已加载（null 的屏幕黑块）");
+                    });
+        } catch (Throwable t) {
+            HallMod.LOGGER.error("[Shaders] 加载 rendertype_null_cover 失败，"
+                    + "null 将只显示模型、不会被黑块覆盖", t);
         }
 
     }

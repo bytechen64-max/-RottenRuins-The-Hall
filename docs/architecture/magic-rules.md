@@ -64,6 +64,16 @@ super(defaultProperties(), SpellDefinition.builder(UsingType.CHARGE, FIRE, WATER
 数字和轮盘配色沿用声明的第一个流派，现有单流派物品的配色保持一致。
 Shader、实体特效、动画与伤害类型不会因新增枚举组合而自动改变。
 
+Curios 的槽位分两层，都靠数据包而不是代码注册：
+
+- **玩家有没有槽**：`data/rotten_ruins/curios/entities/player.json` 给 `minecraft:player` 声明
+  `necklace` 与 `charm`。Curios 5.x 默认不给任何实体分配槽位，缺这份文件玩家一个饰品槽都没有。
+- **物品能不能进某个槽**：`data/curios/tags/items/<槽位>.json`（现有 `charm.json` / `necklace.json`）。
+
+集荷项链与铭刻之钟都属于“非流派饰品”，直接实现 `ICurioItem`，不继承 `ICuriosBase`；
+戴上后的数值走 Curios 的属性修饰器通道（项链挂 `rotten_ruins:mana_restore` 的
+`multiply_total +0.1`，铭刻之钟挂 `rotten_ruins:cooldown_reduction` 的 `+10`）。
+
 组合是法术物品的定义，不额外写入 ItemStack NBT，不修改既有物品注册 ID、存档或网络消息格式。
 
 ## 验证

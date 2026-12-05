@@ -28,6 +28,7 @@ VitalProbe 成功改血绕过伤害事件，由 `BCCoreCompat` 在成功写血�
 | --- | --- | ---: | ---: |
 | InfPlayer 普通攻击 | 热 | 1 | 同 tick 去重 |
 | InfPlayer 剑气倍伤 | 热 | 2 | 20 tick |
+| InfPlayer 坍缩爆发 | 冷 | 2 | 20 tick |
 | InfEnderman | 冷 | 1 | 同 tick 去重 |
 | 普通骷髅弹体爆炸 | 冷 | 2 | 20 tick |
 | ghost 弹体接触 | 冷 | 1 | 20 tick |

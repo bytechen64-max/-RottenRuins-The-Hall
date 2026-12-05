@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseEntity.CollapseType;
@@ -66,8 +67,14 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
 
         CollapseType type = entity.getCollapseType();
 
+        // 部分 tick 插值：白星核会跟着施法者移动，直接用 getX/Y/Z 会变成一 tick 一跳；
+        // 用上一 tick 的 xo/yo/zo 与当前值 lerp，才是与本体一致的平滑位移。
+        double ix = Mth.lerp(partialTick, entity.xo, entity.getX());
+        double iy = Mth.lerp(partialTick, entity.yo, entity.getY());
+        double iz = Mth.lerp(partialTick, entity.zo, entity.getZ());
+
         ps.pushPose();
-        ps.translate(entity.getX(), entity.getY(), entity.getZ());
+        ps.translate(ix, iy, iz);
 
         switch (type) {
             case ENDER_DRAGON -> renderEnderDragon(entity, partialTick, ps, spawnProgress, endFade, phase, bufferSource);
@@ -75,6 +82,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
             case ICOSAHEDRON -> renderIcosahedron(entity, partialTick, ps, spawnProgress, endFade, phase, bufferSource);
             case TRANSFORMING_PRISM -> renderTransformingPrism(entity, partialTick, ps, spawnProgress, endFade, phase, bufferSource);
             case DODECAHEDRON -> renderDodecahedron(entity, partialTick, ps, spawnProgress, endFade, phase, bufferSource);
+            case WHITE_NOVA -> renderWhiteNova(entity, partialTick, ps, spawnProgress, endFade, phase, bufferSource);
         }
 
         ps.popPose();
@@ -1129,6 +1137,194 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
         }
 
         ps.popPose();
+    }
+
+    // 渲染类型 5: 白色坍缩星核（hall 玩家的坍缩技能）
+
+    /** 召唤方没写半径时的满径（格）。 */
+    private static final float NOVA_DEFAULT_RADIUS = 6.0f;
+    /** 爆发后「由小到大」长到满径的 tick 数。 */
+    private static final int NOVA_GROW_TICKS = 12;
+    /** 星核自转角速度（弧度/tick）。 */
+    private static final float NOVA_SPIN = 0.026f;
+    /** 面片填充白的不透明度：20 个三角面叠起来才读得出「实心白」。 */
+    private static final float NOVA_FACE_ALPHA = 0.34f;
+    /** 白边厚度相对满径的比例（陨石式粗边）。 */
+    private static final float NOVA_EDGE_RATIO = 0.022f;
+    /**
+     * 星核中心相对实体原点的抬高（× 满径）。实体本身落在目标脚下的地面，
+     * 半径 6 的球如果原地居中会被地形切掉一半；抬 0.5R 后球底正好压在地面上，
+     * 读作"从地里长出来的白星核"，而光柱/光刺/收束圈仍然贴着地面。
+     */
+    private static final float NOVA_LIFT_RATIO = 0.5f;
+    /** 出场末端「过渡段」占整段出场的比例：这段里收束圈已收完，白核改成高频脉动，读作"蓄满了"。 */
+    private static final float NOVA_SPAWN_TRANSITION_RATIO = 0.25f;
+
+    /**
+     * 渲染类型 5 —— 白色坍缩星核。三段分别对应"出场 / 持续 / 结束"：
+     * <ul>
+     *   <li><b>出场（SPAWN）</b>：不出实心几何。地面 8 格光环随进度向内收束，中心一颗白核越跳越亮；
+     *       末地烛汇聚粒子由 {@code CollapseEntity#spawnGatherParticles()} 在客户端喷，这里只负责"读数"。</li>
+     *   <li><b>持续（MAINTAIN）</b>：爆发那一帧开始由 0 长到满径（{@link #NOVA_GROW_TICKS} tick，带一点过冲），
+     *       白色半透明面片填充 + 陨石式白色粗边 + 反向自转的外壳线框 + 中心亮核。</li>
+     *   <li><b>结束（END）</b>：星核向外膨胀并淡出 —— 不再迸发任何光束，结束帧只有星核本身。</li>
+     * </ul>
+     */
+    private static void renderWhiteNova(CollapseEntity entity, float partialTick, PoseStack ps,
+                                        float spawnProgress, float endFade, CollapsePhase phase,
+                                        MultiBufferSource bufferSource) {
+        float age = entity.tickCount + partialTick;
+        float radius = entity.getRadius() <= 0.0f ? NOVA_DEFAULT_RADIUS : entity.getRadius();
+        int spawnDur = Math.max(1, entity.getSpawnDuration());
+        int elapsed = entity.getElapsedTicks();
+
+        ps.pushPose();
+        Matrix4f mat = ps.last().pose();
+        VertexConsumer glow = bufferSource.getBuffer(CollapseRenderType.COLLAPSE);
+
+        switch (phase) {
+            case SPAWN -> {
+                float p = clamp01(spawnProgress);
+                // 8 格 → 0 的收束圈：粒子被"吸"进来时地上有个读数
+                float ringR = CollapseEntity.NOVA_GATHER_RADIUS * (1.0f - p) * (1.0f - p);
+                if (ringR > 0.05f) {
+                    renderFlatRing(glow, mat, ringR, 0.03f + ringR * 0.006f, 0.06f + 0.18f * p);
+                }
+                // 最后 1s 是"过渡段"（NOVA_SPAWN_TRANSITION_RATIO 起算）：圈已收完，白核改成高频脉动，
+                // 读作"蓄满了、要炸"，和前面 3s 的平稳汇聚区分开。
+                float transT = clamp01((p - (1.0f - NOVA_SPAWN_TRANSITION_RATIO)) / NOVA_SPAWN_TRANSITION_RATIO);
+                float coreR = 0.22f + 0.55f * p + 0.12f * transT;
+                float coreAlpha = 0.30f + 0.55f * p;
+                if (transT > 0.0f) {
+                    // 6 Hz 级闪烁：越接近爆发越明显
+                    float flicker = 0.72f + 0.28f * (float) Math.abs(Math.sin(age * 1.1f));
+                    coreAlpha *= 1.0f + (flicker - 1.0f) * transT;
+                }
+                renderGlowSphere(glow, mat, 0, 0.9f, 0, coreR, 1f, 1f, 1f, coreAlpha, 10, 20);
+            }
+            case MAINTAIN -> {
+                float growT = clamp01((elapsed - spawnDur + partialTick) / NOVA_GROW_TICKS);
+                float grow = easeOutBack(growT);
+                float breathe = 1.0f + 0.025f * (float) Math.sin(age * 0.14f);
+                float r = radius * grow * breathe;
+                if (r > 0.02f) {
+                    renderNovaCore(age, mat, bufferSource, r, 1.0f);
+                }
+                // 爆发白闪：前几 tick 一颗略大于星核的白球迅速衰减
+                if (growT < 0.35f) {
+                    float flash = 1.0f - growT / 0.35f;
+                    renderGlowSphere(glow, mat, 0, radius * NOVA_LIFT_RATIO, 0,
+                            radius * (1.0f + 0.15f * growT),
+                            1f, 1f, 1f, 0.5f * flash * flash, 14, 28);
+                }
+            }
+            case END -> {
+                float endP = 1.0f - endFade;
+                // 膨胀 + 淡出：最后 1s 星核整体鼓出去
+                renderNovaCore(age, mat, bufferSource, radius * (1.0f + 0.25f * endP), endFade * 0.9f);
+            }
+            case DEAD -> { }
+        }
+
+        ps.popPose();
+    }
+
+    /**
+     * 星核本体：半透明白面片（填充）+ 陨石式白色粗边 + 反向自转的外壳 + 中心亮核。
+     *
+     * @param radius 外接球半径（格）
+     * @param alpha  0..1，结束阶段整体淡出用
+     */
+    private static void renderNovaCore(float age, Matrix4f mat, MultiBufferSource bufferSource,
+                                       float radius, float alpha) {
+        if (radius < 0.02f || alpha < 0.002f) return;
+
+        // ICOSA_VERTS 已按 ICOSA_RADIUS 归一，这里只换成目标半径
+        float k = radius / ICOSA_RADIUS;
+        float thick = radius * NOVA_EDGE_RATIO;
+        Camera cam = Minecraft.getInstance().gameRenderer.getMainCamera();
+        Vec3 camDir = new Vec3(cam.getLookVector());
+
+        // 本体自转（慢速翻滚，让 20 个面都能被看到）；抬高 0.5R 让球底贴地、不被地形切掉
+        Matrix4f body = new Matrix4f(mat);
+        body.translate(0f, radius * NOVA_LIFT_RATIO, 0f);
+        body.rotate(new Quaternionf().rotateAxis(age * NOVA_SPIN, 0.35f, 1.0f, 0.2f));
+
+        // ── 面片填充白 ──
+        VertexConsumer fill = bufferSource.getBuffer(CollapseRenderType.DODECAHEDRON_FILL);
+        float faceAlpha = NOVA_FACE_ALPHA * alpha;
+        for (int[] face : ICOSA_FACES) {
+            float[] a = ICOSA_VERTS[face[0]];
+            float[] b = ICOSA_VERTS[face[1]];
+            float[] c = ICOSA_VERTS[face[2]];
+            vert(fill, body, a[0] * k, a[1] * k, a[2] * k, 1f, 1f, 1f, faceAlpha);
+            vert(fill, body, b[0] * k, b[1] * k, b[2] * k, 1f, 1f, 1f, faceAlpha);
+            vert(fill, body, c[0] * k, c[1] * k, c[2] * k, 1f, 1f, 1f, faceAlpha);
+        }
+
+        // ── 白色粗边（加色发光，叠在面片上就是陨石的"白线框"）──
+        VertexConsumer glow = bufferSource.getBuffer(CollapseRenderType.COLLAPSE);
+        for (int[] edge : ICOSA_EDGES_LIST) {
+            float[] ra = ICOSA_VERTS[edge[0]];
+            float[] rb = ICOSA_VERTS[edge[1]];
+            renderThickEdge(glow, body,
+                    new Vec3(ra[0] * k, ra[1] * k, ra[2] * k),
+                    new Vec3(rb[0] * k, rb[1] * k, rb[2] * k),
+                    camDir, thick, 1f, 1f, 1f, 0.9f * alpha);
+        }
+
+        // ── 反向自转的外壳（低透明度，给星核一层"能量壳"）──
+        Matrix4f shell = new Matrix4f(mat);
+        shell.translate(0f, radius * NOVA_LIFT_RATIO, 0f);
+        shell.rotate(new Quaternionf().rotateAxis(-age * NOVA_SPIN * 0.7f, 0.1f, 1.0f, 0.45f));
+        float shellK = radius * 1.18f / ICOSA_RADIUS;
+        for (int[] edge : ICOSA_EDGES_LIST) {
+            float[] ra = ICOSA_VERTS[edge[0]];
+            float[] rb = ICOSA_VERTS[edge[1]];
+            renderThickEdge(glow, shell,
+                    new Vec3(ra[0] * shellK, ra[1] * shellK, ra[2] * shellK),
+                    new Vec3(rb[0] * shellK, rb[1] * shellK, rb[2] * shellK),
+                    camDir, thick * 0.55f, 0.82f, 0.92f, 1f, 0.22f * alpha);
+        }
+
+        // ── 中心亮核 + 内部体积辉光 ──
+        float lift = radius * NOVA_LIFT_RATIO;
+        float pulse = 0.85f + 0.15f * (float) Math.sin(age * 0.3f);
+        renderGlowSphere(glow, mat, 0, lift, 0, radius * 0.22f, 1f, 1f, 1f, 0.55f * alpha * pulse, 10, 20);
+        renderGlowSphere(glow, mat, 0, lift, 0, radius * 0.55f, 1f, 1f, 1f, 0.07f * alpha, 12, 24);
+    }
+
+    /** 水平白色光环（y≈0 平面），用于出场的"8 格收束圈"。 */
+    private static void renderFlatRing(VertexConsumer buf, Matrix4f mat, float radius, float thickness, float alpha) {
+        int segs = 96;
+        for (int s = 0; s < segs; s++) {
+            float a0 = TWO_PI * s / segs;
+            float a1 = TWO_PI * (s + 1) / segs;
+            float ca0 = (float) Math.cos(a0), sa0 = (float) Math.sin(a0);
+            float ca1 = (float) Math.cos(a1), sa1 = (float) Math.sin(a1);
+            float ir = Math.max(0.0f, radius - thickness);
+            float or = radius + thickness;
+
+            ringVert(buf, mat, ca0 * or, 0.02f, sa0 * or, 1f, 1f, 1f, alpha);
+            ringVert(buf, mat, ca0 * ir, 0.02f, sa0 * ir, 1f, 1f, 1f, alpha * 0.55f);
+            ringVert(buf, mat, ca1 * ir, 0.02f, sa1 * ir, 1f, 1f, 1f, alpha * 0.55f);
+
+            ringVert(buf, mat, ca0 * or, 0.02f, sa0 * or, 1f, 1f, 1f, alpha);
+            ringVert(buf, mat, ca1 * ir, 0.02f, sa1 * ir, 1f, 1f, 1f, alpha * 0.55f);
+            ringVert(buf, mat, ca1 * or, 0.02f, sa1 * or, 1f, 1f, 1f, alpha);
+        }
+    }
+
+    /** 爆发「由小到大」的缓动：带一点过冲，长出来时有"弹"的手感。 */
+    private static float easeOutBack(float t) {
+        float c1 = 1.70158f;
+        float c3 = c1 + 1.0f;
+        float u = t - 1.0f;
+        return 1.0f + c3 * u * u * u + c1 * u * u;
+    }
+
+    private static float clamp01(float v) {
+        return v < 0f ? 0f : (v > 1f ? 1f : v);
     }
 
     // 通用渲染辅助方法

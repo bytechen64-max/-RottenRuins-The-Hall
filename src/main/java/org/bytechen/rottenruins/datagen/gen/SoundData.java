@@ -26,5 +26,13 @@ public class SoundData extends SoundDefinitionsProvider {
                 definition()
                         .subtitle("subtitles." + HallMod.MODID + ".rip_body")
                         .with(sound(ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "rip_body"))));
+
+        // 坍缩爆发（White Nova）：Kenney Sci-fi Sounds 的 explosionCrunch_001，
+        // 声音文件 assets/rotten_ruins/sounds/collapse_burst.ogg，
+        // 由 CollapseEntity 在 SPAWN → MAINTAIN 那一 tick 于坍缩中心广播。
+        add(SoundEventRegistry.COLLAPSE_BURST.get(),
+                definition()
+                        .subtitle("subtitles." + HallMod.MODID + ".collapse_burst")
+                        .with(sound(ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "collapse_burst"))));
     }
 }

@@ -76,6 +76,8 @@ public class RecipeProviderData extends RecipeProvider {
         addDeathStarRecipe(consumer);
 
         addDragonEggRecipe(consumer);
+
+        addChargeGatheringNecklaceRecipe(consumer);
     }
 
     private void addManaPlateRecipes(Consumer<FinishedRecipe> consumer) {
@@ -613,5 +615,27 @@ public class RecipeProviderData extends RecipeProvider {
                 .unlockedBy("has_dragon_egg", has(Items.DRAGON_EGG))
                 // 产物是原版物品，不指定 id 会落到 data/minecraft/recipes 覆盖原版命名空间
                 .save(consumer, new net.minecraft.resources.ResourceLocation(HallMod.MODID, "dragon_egg"));
+    }
+
+    /**
+     * 集荷项链：一个源荷材料居中，一圈铁锭托底，上面一排金锭作链。
+     *
+     * <p>3×3 里"一圈铁锭"的顶边被那排金锭占掉三个位置，所以实际是 5 铁 + 3 金 + 1 源荷材料，
+     * 摆出来的形状就是项链：金链在上、法力核心居中、铁圈围在下半。</p>
+     *
+     * <p>中间用的是现有的<b>源荷板材</b>（{@code source_mana_plate}）——
+     * 本模组目前没有"源荷锭"这个物品，源荷线的成品材料就是板材。</p>
+     */
+    private void addChargeGatheringNecklaceRecipe(Consumer<FinishedRecipe> consumer) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, RegisterItem.CHARGE_GATHERING_NECKLACE.get())
+                .define('G', Items.GOLD_INGOT)
+                .define('I', Items.IRON_INGOT)
+                .define('S', RegisterItem.SOURCE_MANA_PLATE.get())
+                .pattern("GGG")
+                .pattern("ISI")
+                .pattern("III")
+                .unlockedBy("has_source_mana_plate", has(RegisterItem.SOURCE_MANA_PLATE.get()))
+                .unlockedBy("has_iron_ingot", has(Items.IRON_INGOT))
+                .save(consumer);
     }
 }

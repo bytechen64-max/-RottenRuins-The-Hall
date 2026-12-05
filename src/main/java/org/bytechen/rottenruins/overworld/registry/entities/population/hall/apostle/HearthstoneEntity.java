@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -28,6 +29,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.bytechen.rottenruins.api.anomaly.AnomalyDamageSource;
 import org.bytechen.rottenruins.api.infection.IInfectedEntity;
 import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
 import org.bytechen.rottenruins.gameplay.infection.difficulty.DifficultyHelper;
@@ -87,6 +89,37 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
     /** 跟随绑定目标时，超过这个距离才开始主动靠近。 */
     private static final double FOLLOW_START_DISTANCE = 6.0D;
 
+    // 冲击（后缩 → 冲锋撞击）
+
+    /**
+     * 起手后缩的时长（tick，0.6 秒）。
+     * <p>这是<b>玩家唯一的躲避窗口</b>：这段时间里冲锋方向已经锁死并画在地上，
+     * 但炉石还没有位移，横向让开 2 格就不会被撞到。</p>
+     */
+    private static final int IMPACT_WINDUP_TICKS = 12;
+
+    /** 后缩速度（格/tick）：12 tick × 0.25 ≈ 后撤 3 格。 */
+    private static final double IMPACT_PULL_SPEED = 0.25D;
+
+    /** 冲锋速度（格/tick）：0.8 ≈ 16 格/秒，比玩家疾跑快得多，但方向不再改写。 */
+    private static final double IMPACT_CHARGE_SPEED = 0.8D;
+
+    /** 冲锋最长时长（tick）：0.8 × 20 = 16 格，够不到就自然收招。 */
+    private static final int IMPACT_CHARGE_TICKS = 20;
+
+    /** 撞击/撞墙后的硬直（tick，0.8 秒）：这段不动也不放技能，是玩家的反打窗口。 */
+    private static final int IMPACT_RECOVER_TICKS = 16;
+
+    /** 冲锋的起手距离下限/上限（格）：太近来不及拉开、太远撞不到。 */
+    private static final double IMPACT_MIN_DISTANCE = 4.0D;
+    private static final double IMPACT_MAX_DISTANCE = 26.0D;
+
+    /** 撞击伤害 = 攻击力 × 它（走普通攻击伤害源，护甲与盾牌仍然生效）。 */
+    private static final float IMPACT_DAMAGE_MULTIPLIER = 1.5F;
+
+    /** 撞击把目标推出去的速度（格/tick）。 */
+    private static final double IMPACT_KNOCKBACK = 1.1D;
+
     // 同步数据（给将来的渲染/UI 用；逻辑判定一律走服务端字段）
 
     private static final EntityDataAccessor<Integer> DATA_OVERLOAD_UNTIL =
@@ -117,6 +150,8 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         COLLAPSE_BREAKDOWN(600),
         /** 幻影（难度4）：召唤 2~3 个继承本体数值的分身。 */
         PHANTOM(600),
+        /** 冲击：后缩起手 → 沿<b>锁定的方向</b>高速冲锋撞击。方向不在冲程中修正，玩家可以侧让躲开。 */
+        IMPACT(300),
         /** 空间移动：无视距离贴到目标身边。 */
         BLINK(200);
 
@@ -269,6 +304,39 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
     private boolean phantom;
     private int bindCheckTicks;
 
+    /**
+     * 冲击的四个阶段。方向只在 {@link #startImpact} 里定一次，冲程中绝不重算 ——
+     * 这就是"玩家有躲的机会"的结构保证：看见后缩之后往哪边让都是安全的。
+     */
+    private enum ImpactPhase {
+        /** 没在放冲击。 */
+        NONE,
+        /** 起手：原地后缩 + 画出冲锋线。 */
+        WINDUP,
+        /** 冲程：沿锁定的 {@link #impactDir} 高速位移，撞到就结算。 */
+        CHARGE,
+        /** 收招硬直：减速停住，不放技能。 */
+        RECOVER
+    }
+
+    private ImpactPhase impactPhase = ImpactPhase.NONE;
+
+    /** 锁定的冲锋方向（世界坐标单位向量）。{@link ImpactPhase#NONE} 时无意义。 */
+    private Vec3 impactDir = Vec3.ZERO;
+
+    /** 当前阶段的剩余 tick。 */
+    private int impactTicks;
+
+    /**
+     * 本 tick 开始时的坐标（每 tick 在 {@code super.aiStep()} 之前记录）—— 撞击扫描的体积起点。
+     *
+     * <p>不用 {@code Entity#xo/yo/zo}：那三个字段只在传送/读档时由 {@code setOldPosAndRot} 写入，
+     * {@code move()} 并不维护它们，拿来算"上一 tick 的位置"会得到过时甚至恒等的值。</p>
+     */
+    private double prevTickX;
+    private double prevTickY;
+    private double prevTickZ;
+
     public HearthstoneEntity(@NotNull EntityType<? extends Monster> type, @NotNull Level level) {
         super(type, level);
         this.xpReward = 120;
@@ -371,6 +439,14 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
 
     @Override
     public void aiStep() {
+        // 冲击相位必须在 super.aiStep 之前推进：travel 会读 impactPhase 决定本 tick 的位移，
+        // 而 travel 就发生在 super.aiStep 里面。晚一步推进，后缩/冲锋会整体慢一拍。
+        if (!this.level().isClientSide()) {
+            this.prevTickX = this.getX();
+            this.prevTickY = this.getY();
+            this.prevTickZ = this.getZ();
+            tickImpactPhase();
+        }
         super.aiStep();
         if (this.level().isClientSide()) {
             return;
@@ -383,10 +459,43 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         tickCollapse(now);
         tickBinding(now);
 
-        // 幻影只是复制体：不再召唤幻影、不绑定、不共享伤害
-        if (!isPhantom()) {
+        if (impactPhase != ImpactPhase.NONE) {
+            // 冲程中撞到了就结算；撞墙/killed 由 tickImpactPhase 的计时兜底。
+            resolveImpactContact();
+        } else if (!isPhantom()) {
+            // 幻影只是复制体：不再召唤幻影、不绑定、不共享伤害
             tryCastNextSkill(now);
         }
+    }
+
+    /**
+     * 冲击三段的位移统一在这里给：后缩 / 冲锋 / 收招减速。
+     *
+     * <p>写在 {@code travel} 而不是 {@code aiStep} 末尾，是因为只有这里能保证
+     * "本 tick 设的 delta 就是本 tick 实际消耗的那一份"：{@code MoveControl} 在 aiStep 里
+     * 已经写过 speed/zza，晚一步设置会被下一 tick 的 {@code moveRelative} 再叠一层，
+     * 冲锋距离直接翻倍。输入向量同时换成 {@link Vec3#ZERO}，防止寻路在既定方向上补偏移。</p>
+     */
+    @Override
+    public void travel(Vec3 travelVector) {
+        if (!this.level().isClientSide()) {
+            switch (impactPhase) {
+                case WINDUP -> this.setDeltaMovement(impactDir.scale(-IMPACT_PULL_SPEED));
+                case CHARGE -> this.setDeltaMovement(impactDir.scale(IMPACT_CHARGE_SPEED));
+                case RECOVER -> this.setDeltaMovement(this.getDeltaMovement().scale(0.55D));
+                default -> { }
+            }
+        }
+        super.travel(impactPhase == ImpactPhase.NONE ? travelVector : Vec3.ZERO);
+    }
+
+    /** 冲击期间不追击：位移已经由 {@link #travel} 接管，再寻路会两股力互相拉扯。 */
+    @Override
+    protected void tickChase() {
+        if (impactPhase != ImpactPhase.NONE) {
+            return;
+        }
+        super.tickChase();
     }
 
     private void tickCooldowns() {
@@ -479,6 +588,10 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         if (isPhantom()) {
             return;
         }
+        // 冲击期间不跟随：后缩/冲锋的位移不许被"往伙伴那边挪一点"打断。
+        if (impactPhase != ImpactPhase.NONE) {
+            return;
+        }
         if (this.bindCheckTicks > 0) {
             this.bindCheckTicks--;
         } else {
@@ -561,7 +674,7 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         LivingEntity target = this.getTarget();
         boolean hasEnemy = target != null && target.isAlive();
 
-        // 优先级：先保命（治疗）→ 强化 → 削弱 → 空间移动 → 坍缩系（过载时跳过）→ 幻影
+        // 优先级：先保命（治疗）→ 强化 → 削弱 → 冲击（有距离窗口就撞）→ 空间移动 → 坍缩系（过载时跳过）→ 幻影
         if (isSkillReady(Skill.HEAL, now) && hasWoundedAlly()) {
             castHeal();
             return;
@@ -572,6 +685,10 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         }
         if (isSkillReady(Skill.WEAKEN, now) && hasEnemyNearby()) {
             castWeaken(now);
+            return;
+        }
+        if (isSkillReady(Skill.IMPACT, now) && hasEnemy && canStartImpact(target)) {
+            startImpact(target);
             return;
         }
         if (isSkillReady(Skill.BLINK, now) && hasEnemy && this.distanceToSqr(target) > 64.0D) {
@@ -668,6 +785,187 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         this.getNavigation().stop();
         putOnCooldown(Skill.BLINK);
         playSoundAt(SoundEvents.ENDERMAN_TELEPORT, 1.0F, 0.7F);
+    }
+
+    // 冲击（后缩 → 冲锋撞击）
+
+    /** 距离窗口内、看得见目标才起手：隔着墙冲锋只会撞墙给玩家白送一个反打窗口。 */
+    private boolean canStartImpact(@Nullable LivingEntity target) {
+        if (target == null || !target.isAlive()) {
+            return false;
+        }
+        double distance = this.distanceToSqr(target);
+        return distance >= IMPACT_MIN_DISTANCE * IMPACT_MIN_DISTANCE
+                && distance <= IMPACT_MAX_DISTANCE * IMPACT_MAX_DISTANCE
+                && this.hasLineOfSight(target);
+    }
+
+    /**
+     * 冲击起手：<b>方向在这一行锁死</b>。
+     *
+     * <p>之后无论目标怎么跑、玩家怎么绕，冲程都沿这条线走完；加上起手 0.6 秒的原地后缩和
+     * 地面上那条瞄准粒子，玩家有足够信息横向让开。这是本技能唯一的设计约束，
+     * 不要为了"追得上人"在 {@link #tickImpactPhase()} 里重新算方向。</p>
+     */
+    private void startImpact(@NotNull LivingEntity target) {
+        Vec3 delta = target.getBoundingBox().getCenter().subtract(this.getBoundingBox().getCenter());
+        double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+        if (horizontal < 1.0E-4D) {
+            // 目标正上方/正下方：水平分量退化，atan2 会给不出朝向，退回自身视线。
+            this.impactDir = this.getLookAngle();
+        } else {
+            // 俯冲角夹到 ±45°：既保住"冲撞"的读法，也保证水平分量恒大于零（锁朝向时 yaw 才有意义）。
+            double vertical = Mth.clamp(delta.y, -horizontal, horizontal);
+            this.impactDir = new Vec3(delta.x, vertical, delta.z).normalize();
+        }
+        this.impactPhase = ImpactPhase.WINDUP;
+        this.impactTicks = IMPACT_WINDUP_TICKS;
+        this.getNavigation().stop();
+        this.setDeltaMovement(Vec3.ZERO);
+        // 冷却在起手就记，读档中途退出不会让玩家白吃一发。
+        putOnCooldown(Skill.IMPACT);
+        playSoundAt(SoundEvents.RAVAGER_ROAR, 0.9F, 0.75F);
+    }
+
+    /** 相位推进：后缩 → 冲锋 → 收招。方向字段只读，全程不改写。 */
+    private void tickImpactPhase() {
+        if (impactPhase == ImpactPhase.NONE) {
+            return;
+        }
+        // 区块被挂起（远离玩家）或已经死亡：直接收招，别把状态卡在半空。
+        if (this.isDeadOrDying() || this.isNoAi()) {
+            endImpact();
+            return;
+        }
+        if (impactTicks > 0) {
+            impactTicks--;
+        }
+        switch (impactPhase) {
+            case WINDUP -> {
+                lockImpactHeading();
+                if (impactTicks % 2 == 0) {
+                    spawnImpactAimParticles();
+                }
+                if (impactTicks <= 0) {
+                    impactPhase = ImpactPhase.CHARGE;
+                    impactTicks = IMPACT_CHARGE_TICKS;
+                    playSoundAt(SoundEvents.RAVAGER_ATTACK, 1.0F, 0.7F);
+                }
+            }
+            case CHARGE -> {
+                lockImpactHeading();
+                spawnImpactTrailParticles();
+                if (impactTicks <= 0) {
+                    enterImpactRecover();
+                }
+            }
+            case RECOVER -> {
+                if (impactTicks <= 0) {
+                    endImpact();
+                }
+            }
+            default -> { }
+        }
+    }
+
+    /**
+     * 冲程中把身体朝向按在锁定方向上，压制 {@code LookControl} 的转向。
+     * <p>坐标约定与 {@code LivingEntity#lookAt} 一致：{@code yaw = atan2(dz, dx) − 90°}。</p>
+     */
+    private void lockImpactHeading() {
+        float yaw = (float) (Mth.atan2(impactDir.z, impactDir.x) * Mth.RAD_TO_DEG) - 90.0F;
+        this.setYRot(yaw);
+        this.setYHeadRot(yaw);
+        this.setYBodyRot(yaw);
+    }
+
+    /** 起手时沿锁定方向画一条"冲锋线"：玩家看得见这一下会打哪，才谈得上躲。 */
+    private void spawnImpactAimParticles() {
+        if (!(this.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        Vec3 origin = this.getBoundingBox().getCenter();
+        for (int step = 1; step <= 6; step++) {
+            Vec3 point = origin.add(impactDir.scale(step * 2.0D));
+            serverLevel.sendParticles(ParticleTypes.END_ROD,
+                    point.x, point.y, point.z, 1, 0.05D, 0.05D, 0.05D, 0.0D);
+        }
+    }
+
+    private void spawnImpactTrailParticles() {
+        if (!(this.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
+                this.getX(), this.getY() + getBbHeight() * 0.5D, this.getZ(),
+                4, 0.3D, 0.3D, 0.3D, 0.01D);
+    }
+
+    /**
+     * 撞击判定：扫过"上一 tick 位置 → 当前位置"的整段体积，而不是只看当前碰撞箱。
+     * <p>冲锋一 tick 走 0.8 格、实体自身 1.6 格宽，只看当前箱子会在两 tick 之间漏掉贴边目标。</p>
+     */
+    private void resolveImpactContact() {
+        if (impactPhase != ImpactPhase.CHARGE) {
+            return;
+        }
+        AABB current = this.getBoundingBox();
+        AABB previous = current.move(this.prevTickX - this.getX(), this.prevTickY - this.getY(),
+                this.prevTickZ - this.getZ());
+        AABB sweep = current.minmax(previous).inflate(0.3D);
+
+        for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, sweep, this::isImpactVictim)) {
+            hitWithImpact(victim);
+            return;
+        }
+        if (this.horizontalCollision || this.verticalCollision) {
+            // 撞墙：不结算伤害，只吃硬直 —— 玩家把冲锋引到墙上是有意义的操作。
+            spawnImpactBurst(false);
+            enterImpactRecover();
+        }
+    }
+
+    /** 能撞的目标：不是自己、活着、非旁观、非王庭、不吃技能免疫。 */
+    private boolean isImpactVictim(@NotNull LivingEntity candidate) {
+        return candidate != this
+                && candidate.isAlive()
+                && !candidate.isSpectator()
+                && !isHallFaction(candidate)
+                && !isImmuneToCollapse(candidate);
+    }
+
+    private void hitWithImpact(@NotNull LivingEntity victim) {
+        float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * IMPACT_DAMAGE_MULTIPLIER;
+        // 走普通攻击伤害源：护甲、盾牌、无敌帧规则照原版走；异常声明仍按炉石的"热"口径。
+        victim.hurt(new AnomalyDamageSource(this.damageSources().mobAttack(this), getUUID(),
+                org.bytechen.rottenruins.content.anomaly.HallAnomalyAttacks.HEAT_HEAVY), damage);
+        victim.knockback(IMPACT_KNOCKBACK, -impactDir.x, -impactDir.z);
+        spawnImpactBurst(true);
+        enterImpactRecover();
+    }
+
+    private void spawnImpactBurst(boolean hitEntity) {
+        if (!(this.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
+                this.getX(), this.getY() + getBbHeight() * 0.5D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        serverLevel.sendParticles(ParticleTypes.CRIT,
+                this.getX(), this.getY() + getBbHeight() * 0.5D, this.getZ(), 16, 0.8D, 0.8D, 0.8D, 0.2D);
+        playSoundAt(hitEntity ? SoundEvents.GENERIC_EXPLODE : SoundEvents.STONE_BREAK, hitEntity ? 1.0F : 0.8F, 0.9F);
+    }
+
+    private void enterImpactRecover() {
+        this.impactPhase = ImpactPhase.RECOVER;
+        this.impactTicks = IMPACT_RECOVER_TICKS;
+        // 保留一点余速让"撞停"有惯性感，随后在 travel 里按 0.55 逐 tick 衰减。
+        this.setDeltaMovement(this.getDeltaMovement().scale(0.25D));
+    }
+
+    private void endImpact() {
+        this.impactPhase = ImpactPhase.NONE;
+        this.impactTicks = 0;
+        this.impactDir = Vec3.ZERO;
     }
 
     /** 幻影：召唤 2~3 个继承本体数值的分身。 */

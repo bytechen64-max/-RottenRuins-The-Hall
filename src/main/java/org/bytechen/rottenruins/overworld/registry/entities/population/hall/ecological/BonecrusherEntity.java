@@ -12,6 +12,7 @@ import net.minecraft.world.level.Level;
 import org.bytechen.rottenruins.overworld.difficulty.HallDifficultyAttributes;
 import org.bytechen.rottenruins.overworld.registry.entities.ai.ChaseLockGoal;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseCast;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
 import org.bytechen.rottenruins.utils.TickUtils;
 import org.bytechen.rottenruins.utils.entity.EntityBreakUtils;
@@ -29,6 +30,16 @@ public class BonecrusherEntity extends BaseEcologicalEntity {
     private int chargeCooldown = 0;      // 冷却剩余 tick
     private int chargeDuration = 0;      // 冲撞持续剩余 tick（>0 表示正在冲撞）
 
+    /**
+     * 坍缩：冲撞起手时在脚下起一颗星核（外观与 hall 玩家同款 {@code WHITE_NOVA}）。
+     * 半径 5.5、出场 1s、维持 1s（只给星核留可见时间，不结算持续伤害）、冷却交给冲撞自己的 15s；爆发带强击退。
+     * <p>维持段不能填 0：相位会从 SPAWN 直接跳到 END，星核来不及长出来，冲击波与爆发音效也不会触发。</p>
+     */
+    private final CollapseCast collapse = new CollapseCast(this,
+            CollapseCast.settings(5.5F, 20, 20, 10, 0)
+                    .burst(1.5F, 1.2F, 0.2F, 0),
+            this::canHitWithRangeAttack);
+
     public BonecrusherEntity(EntityType<? extends BaseEcologicalEntity> entityType, Level level, Consumer<AbstractRottenEntity> consumer) {
         super(entityType, level);
         consumer.accept(this);
@@ -40,8 +51,12 @@ public class BonecrusherEntity extends BaseEcologicalEntity {
 
     @Override
     public void tick() {
-        // 爆体（假死）期间只播缩放：停掉破坏方块 / 冲撞，避免爆体还在拆地形。
-        if (!this.isFakeDying()) {
+        // 爆体（假死）期间只播缩放：停掉破坏方块 / 冲撞 / 坍缩，避免爆体还在拆地形。
+        if (this.isFakeDying()) {
+            if (!this.level().isClientSide()) {
+                collapse.cancel();
+            }
+        } else {
             if (this.level().isClientSide()) {
                 clientTick();
             } else {
@@ -49,9 +64,14 @@ public class BonecrusherEntity extends BaseEcologicalEntity {
             }
         }
         super.tick();
+        // 位移结算完再让坍缩体积跟手（serverTick 跑在 super.tick 之前）
+        if (!this.level().isClientSide()) {
+            collapse.follow();
+        }
     }
 
     private void serverTick() {
+        collapse.tick();
         // 破坏方块：常态每 5 tick 扫一次；冲撞中每 3 tick 扫一次。
         //
         // 冲撞期间以前是「每 tick 扫一遍膨胀后的碰撞箱并逐块 destroyBlock」——
@@ -97,6 +117,8 @@ public class BonecrusherEntity extends BaseEcologicalEntity {
             } else if (target != null && target.isAlive()) {
                 // 冷却完毕且有目标 → 启动冲撞（持续 2 秒 = 40 tick）
                 chargeDuration = 40;
+                // 冲撞起手同时开坍缩：星核跟手 1s、冲撞撞上时正好炸开
+                collapse.tryCast();
             }
         }
     }

@@ -79,6 +79,9 @@ public class RegisterTab {
                         RegisterItem.RAMPART_SPAWN_EGG.get(),
                         RegisterItem.COLLAPSAR_SPAWN_EGG.get(),
                         RegisterItem.WINDING_COLUMN_SPAWN_EGG.get());
+                        // null 没有专属刷怪蛋贴图（走原版蛋形模板），但创造栏里要能拿到：
+                        // 它是"看不见的东西"，靠 /summon 试不太方便。
+                        items(output, RegisterItem.NULL_SPAWN_EGG.get());
                         // 腐化系（原 corruption，同化种 corruption_*）
                         items(output,
                         CorruptionItems.CORRUPTION_ZOMBIE_SPAWN_EGG.get(),
@@ -235,9 +238,10 @@ public class RegisterTab {
                         RegisterItem.DREAMLIKE_CHESTPLATE.get(),
                         RegisterItem.DREAMLIKE_LEGGINGS.get(),
                         RegisterItem.DREAMLIKE_BOOTS.get());
-                        // 饰品：铭刻之钟
+                        // 饰品：铭刻之钟 / 集荷项链
                         items(output,
-                        RegisterItem.INSCRIBED_BELL.get());
+                        RegisterItem.INSCRIBED_BELL.get(),
+                        RegisterItem.CHARGE_GATHERING_NECKLACE.get());
                         // 腐化工具与注射器
                         items(output,
                         CorruptionItems.CRUDE_SWORD.get(),

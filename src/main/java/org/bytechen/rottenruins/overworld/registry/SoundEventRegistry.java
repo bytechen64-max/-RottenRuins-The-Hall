@@ -30,4 +30,16 @@ public class SoundEventRegistry {
      * 由服务端 {@code playSound} 广播，附近所有玩家都能听到同一时刻的一声。</p>
      */
     public static final RegistryObject<SoundEvent> RIP_BODY = registerSound("rip_body");
+
+    /**
+     * 坍缩爆发音效 —— 白星核蓄力结束、坍缩爆发的那一瞬间。
+     *
+     * <p>声音文件：{@code assets/rotten_ruins/sounds/collapse_burst.ogg}
+     * （Kenney Sci-fi Sounds 的 {@code explosionCrunch_001}，未改音频）；
+     * sounds.json 条目由 datagen（{@code SoundData}）生成，带字幕键
+     * {@code subtitles.rotten_ruins.collapse_burst}；播放点在
+     * {@code CollapseEntity#onServerPhaseChange}（SPAWN → MAINTAIN 那一 tick），
+     * 服务端在坍缩中心广播，附近玩家听到的是同一声。</p>
+     */
+    public static final RegistryObject<SoundEvent> COLLAPSE_BURST = registerSound("collapse_burst");
 }

@@ -6,8 +6,11 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -16,18 +19,21 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.bytechen.rottenruins.network.NetworkHelper;
 import org.bytechen.rottenruins.overworld.difficulty.HallDifficultyAttributes;
 import org.bytechen.rottenruins.overworld.registry.entities.ai.ChaseLockGoal;
 import org.bytechen.rottenruins.overworld.registry.entities.ai.FaceTargetGoal;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
 import org.bytechen.rottenruins.utils.TickUtils;
 import org.bytechen.rottenruins.utils.combat.RangeAttackCallback;
 import org.bytechen.rottenruins.utils.combat.RangeAttackUtils;
 import org.bytechen.rottenruins.utils.entity.EntityBreakUtils;
 import org.bytechen.rottenruins.utils.entity.EntityParticleUtils;
+import org.bytechen.rottenruins.utils.entity.SetHealthDieUnti;
 import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.core.animation.AnimatableManager;
@@ -54,6 +60,28 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
     private static final float LEAP_RANGE = 8.0f;
     private static final float LEAP_UPWARD = 0.7f;
     private static final float LEAP_H_SPEED = 0.18f;
+
+    // 坍缩（白色星核）—— 独立于近战/剑气：不占攻击动画，也不吃 doHurtCooldown
+
+    /** 坍缩冷却 15s：和大跳同档，玩家在近身战里稳定能见到。 */
+    private static final int COLLAPSE_COOLDOWN_MAX = 300;
+    /** 起手距离：改成原地蓄力后，必须等目标进到爆炸圈边缘附近才开，否则远处开读条等于白放。 */
+    private static final float COLLAPSE_TRIGGER_RANGE = 9.0F;
+    /** 坍缩满径（格）：与特效里那颗白色二十面体、以及伤害球半径同源。 */
+    private static final float COLLAPSE_RADIUS = 6.0F;
+    /** 出场 4s（80 tick）：前 3s 末地烛在 8 格内向心汇聚，最后 1s 是过渡段（白核高频脉动）。 */
+    private static final int COLLAPSE_SPAWN_TICKS = 80;
+    /** 持续 4s：白色填充二十面体保持，范围内每 tick 结算一次真伤。 */
+    private static final int COLLAPSE_MAINTAIN_TICKS = 80;
+    /** 结束 1s。 */
+    private static final int COLLAPSE_END_TICKS = 20;
+    /** 爆发伤害倍率（乘 effectiveAttackDamage）。 */
+    private static final float COLLAPSE_DAMAGE_MULT = 3.0F;
+    /** 维持阶段每 tick 的范围真伤（点）。 */
+    private static final float COLLAPSE_MAINTAIN_DAMAGE = 2.0F;
+    /** 爆发冲击波的击退：水平强度 / 抬升。 */
+    private static final float COLLAPSE_KNOCKBACK = 1.6F;
+    private static final float COLLAPSE_KNOCKBACK_UP = 0.35F;
 
     private int getMadnessCooldown()  { return entityData.get(MADNESS_COOLDOWN); }
     private void setMadnessCooldown(int v) { entityData.set(MADNESS_COOLDOWN, v); }
@@ -169,6 +197,19 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
     private Vec3 pendingAttackDirection;
     /** 起手时锁定的扇形全角（度），与 {@link #pendingAttackDirection} 配套。仅服务端使用、不同步。 */
     private float pendingAttackAngleDegrees;
+
+    /** 坍缩冷却剩余 tick。仅服务端使用，不同步。 */
+    private int collapseCooldown;
+    /** 爆发倒计时：>0 表示正在起手，减到 0 那一刻结算伤害。仅服务端使用。 */
+    private int collapseBurstTimer;
+    /** 维持阶段的剩余 tick：>0 时每 tick 对范围内生物结算一次真伤。仅服务端使用。 */
+    private int collapseMaintainTicks;
+    /** 起手时锁定的坍缩中心（目标脚下）。仅服务端使用。 */
+    @Nullable
+    private Vec3 collapseCenter;
+    /** 正在播放的坍缩体积（假死/死亡/重放时提前收掉）。仅服务端使用。 */
+    @Nullable
+    private CollapseEntity collapseVolume;
 
 
     @Override
@@ -292,6 +333,10 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
         super.tick();
         // AI、寻路和原版身体转向都在 super.tick 中运行；最后覆盖，双方保持同一刀的起手朝向。
         if (!isFakeDying() && !isDeadOrDying()) applyAttackFacing();
+        // 坍缩蓄力期间让领域跟着本体走：位移在 super.tick 里结算，必须在它之后刷新
+        if (!this.level().isClientSide() && collapseBurstTimer > 0) {
+            followCollapse();
+        }
     }
 
     private void applyAttackFacing() {
@@ -317,6 +362,8 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
         // 攻击倒计时必须在 super.tick()（基类 tickChase → doHurtGoal 的触发点）之前推进，
         // 这样命中恰好落在 triggerAnim + ATTACK_HIT_DELAY_TICKS tick，不会被基类先后顺序多拖一 tick。
         tickAttack();
+        // 坍缩与近战互不阻塞：先推进它自己的时间轴（起手 → 爆发），再走后面的常规 AI。
+        tickCollapseSkill();
         // 爆体（假死）期间只播缩放：tickAttack 已在假死分支清掉残留出手状态，这里直接停手。
         if (isFakeDying()) return;
         if (TickUtils.tickCountTimer(tickCount, 20)) {
@@ -428,6 +475,170 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
         }
     }
 
+
+    // ── 坍缩技能（白色星核） ─────────────────────────────────────────────
+
+    /**
+     * 坍缩时间轴：冷却 → 蓄力（3s，末地烛在 8 格内向心汇聚）→ 爆发（结算一次 6 格球形真伤，
+     * 白色星核长出）→ 体积自己走完「持续 2s / 结束 1s」。
+     * <p><b>蓄力期间照常行动</b>：坍缩中心钉在<b>本体脚下</b>并每 tick 跟着走（见 {@link #followCollapse()}），
+     * 所以它是一个边跑边读条的移动式领域。玩家要躲的是"它脚下那 6 格"，而不是某个固定坐标。
+     * 整条轴与近战/剑气/大跳互不阻塞 —— 只共用冷却字段，不占 {@code doHurtCooldown}。</p>
+     */
+    private void tickCollapseSkill() {
+        if (collapseCooldown > 0) collapseCooldown--;
+
+        if (collapseBurstTimer > 0 && --collapseBurstTimer == 0) {
+            burstCollapse();
+        }
+
+        // 维持阶段：星核在爆发点常驻，范围内每 tick 2 点真伤
+        if (collapseMaintainTicks > 0) {
+            tickMaintainDamage();
+        }
+
+        // 假死（爆体）/ 真死亡 / AI 关闭：残留状态清干净，否则复活或重进世界后会在很远的地方隔空炸一发。
+        if (isFakeDying() || isDeadOrDying() || isNoAi()) {
+            collapseBurstTimer = 0;
+            collapseMaintainTicks = 0;
+            collapseCenter = null;
+            discardCollapseVolume();
+            return;
+        }
+
+        // 蓄力中不重新起手；位移与结算的跟手由 tick() 末尾的 followCollapse 负责。
+        if (collapseBurstTimer > 0) return;
+
+        LivingEntity target = getTarget();
+        if (target == null || !target.isAlive()) return;
+        if (collapseCooldown > 0) return;
+        if (this.distanceToSqr(target) > COLLAPSE_TRIGGER_RANGE * COLLAPSE_TRIGGER_RANGE) return;
+        castCollapse();
+    }
+
+    /** 起手：坍缩中心锁在<b>本体脚下</b>，之后每 tick 跟随本体（见 {@link #followCollapse()}），3s 后爆发。 */
+    private void castCollapse() {
+        Vec3 center = this.position();
+        collapseCenter = center;
+        collapseBurstTimer = COLLAPSE_SPAWN_TICKS;
+        collapseCooldown = COLLAPSE_COOLDOWN_MAX;
+
+        playSound(SoundEvents.RESPAWN_ANCHOR_CHARGE, 1.2F, 0.7F);
+
+        if (!(level() instanceof ServerLevel serverLevel)) return;
+        discardCollapseVolume();
+        // spawn 的第 9 个参数是「回调半径」；几何满径必须显式 setRadius，
+        // 不写就退回实体默认 4 格（指令那侧也有同样的坑，见 CollapseCommand）。
+        CollapseEntity volume = CollapseEntity.spawn(serverLevel, center,
+                CollapseEntity.CollapseType.WHITE_NOVA,
+                COLLAPSE_SPAWN_TICKS, COLLAPSE_MAINTAIN_TICKS, COLLAPSE_END_TICKS,
+                0xFFFFFF, 0xFFFFFF, COLLAPSE_RADIUS, this, null);
+        volume.setRadius(COLLAPSE_RADIUS);
+        collapseVolume = volume;
+    }
+
+    /**
+     * 蓄力期间让坍缩体积跟着本体走：把爆发中心刷成当前脚下位置，并把体积实体挪过去。
+     * <p>必须在 {@code super.tick()} <b>之后</b>调用 —— 位移在那一层里结算，
+     * 提前刷位置会让体积永远落后本体一 tick。客户端的平滑由渲染侧的 partialTick 插值补上。</p>
+     */
+    private void followCollapse() {
+        this.collapseCenter = this.position();
+        if (collapseVolume == null) return;
+        if (collapseVolume.isRemoved()) {
+            collapseVolume = null;
+            return;
+        }
+        collapseVolume.setPos(this.getX(), this.getY(), this.getZ());
+    }
+
+    /**
+     * 爆发结算：中心 {@link #COLLAPSE_RADIUS} 格内的非王庭单位吃一次异常伤害
+     * （{@code AnomalyDamageSource} + {@code COLD_HEAVY}，护甲/抗性/无敌帧都不参与），并附带减速。
+     * <p>过滤口径与近战扇形完全一致（{@link #canHitWithRangeAttack}）：创造 / 旁观 / 同阵营都不吃。</p>
+     */
+    private void burstCollapse() {
+        Vec3 center = collapseCenter;
+        if (center == null || !(level() instanceof ServerLevel serverLevel)) {
+            collapseCenter = null;
+            return;
+        }
+
+        float damage = HallDifficultyAttributes.effectiveAttackDamage(this, 15.0F) * COLLAPSE_DAMAGE_MULT;
+        DamageSource source = new org.bytechen.rottenruins.api.anomaly.AnomalyDamageSource(
+                this.damageSources().indirectMagic(this, this), getUUID(),
+                org.bytechen.rottenruins.content.anomaly.HallAnomalyAttacks.COLD_HEAVY);
+
+        AABB box = new AABB(center, center).inflate(COLLAPSE_RADIUS);
+        double radiusSqr = (double) COLLAPSE_RADIUS * COLLAPSE_RADIUS;
+        for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, box, this::canHitWithRangeAttack)) {
+            if (victim.getBoundingBox().distanceToSqr(center) > radiusSqr) continue;
+            victim.invulnerableTime = 0;
+            victim.hurt(source, damage);
+            victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1));
+            // 冲击波：先伤害后击退（与 RangeAttackUtils 的顺序一致，免得击退改 deltaMovement 影响命中）
+            applyShockwavePush(victim, center);
+        }
+
+        // 爆发音效（collapse_burst）由 CollapseEntity 在同一个阶段切换 tick 于坍缩中心广播。
+        // 原来这里的 WARDEN_SONIC_BOOM 已去掉：两声叠在一起会把爆炸 crunch 糊掉。
+        serverLevel.sendParticles(ParticleTypes.END_ROD,
+                center.x, center.y + 0.6D, center.z,
+                40, COLLAPSE_RADIUS * 0.4D, 0.8D, COLLAPSE_RADIUS * 0.4D, 0.06D);
+
+        // 开启维持阶段的持续伤害窗口：中心留在爆发点（星核不再跟随本体）
+        collapseMaintainTicks = COLLAPSE_MAINTAIN_TICKS;
+    }
+
+    /**
+     * 维持阶段的持续伤害：范围内每 tick {@link #COLLAPSE_MAINTAIN_DAMAGE} 点，
+     * <b>护甲、抗性药水、伤害吸收、无敌帧全部不参与</b> —— 直接改血。
+     * <p>走 {@link SetHealthDieUnti#damage}：该方法自带创造/旁观豁免 + 0 伤害受击表现，
+     * 掉血会进直接伤害记账（吸血等效果能吃到），血量归零时补一次原版死亡流程，
+     * 所以掉落、死亡事件、Boss 血条都照常走。</p>
+     */
+    private void tickMaintainDamage() {
+        Vec3 center = collapseCenter;
+        if (--collapseMaintainTicks <= 0) {
+            collapseMaintainTicks = 0;
+            collapseCenter = null;
+        }
+        if (center == null) return;
+
+        AABB box = new AABB(center, center).inflate(COLLAPSE_RADIUS);
+        double radiusSqr = (double) COLLAPSE_RADIUS * COLLAPSE_RADIUS;
+        for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, box, this::canHitWithRangeAttack)) {
+            if (victim.getBoundingBox().distanceToSqr(center) > radiusSqr) continue;
+            SetHealthDieUnti.damage(victim, this, COLLAPSE_MAINTAIN_DAMAGE);
+        }
+    }
+
+    /**
+     * 冲击波推人：从坍缩中心向外的水平方向 + 一点抬升。
+     * <p>{@code knockback} 会自己按"攻击者→受害者"算方向，这里要的是"中心→受害者"，
+     * 所以直接给归一化方向；目标正好压在中心上时退回 +Z，避免零向量。</p>
+     */
+    private static void applyShockwavePush(LivingEntity victim, Vec3 center) {
+        double dx = victim.getX() - center.x;
+        double dz = victim.getZ() - center.z;
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        if (horizontal < 1.0E-4D) {
+            dx = 0.0D;
+            dz = 1.0D;
+        } else {
+            dx /= horizontal;
+            dz /= horizontal;
+        }
+        victim.knockback(COLLAPSE_KNOCKBACK, dx, dz);
+        victim.push(0.0D, COLLAPSE_KNOCKBACK_UP, 0.0D);
+    }
+
+    private void discardCollapseVolume() {
+        if (collapseVolume != null) {
+            collapseVolume.discard();
+            collapseVolume = null;
+        }
+    }
 
     @Override
     public boolean hurt(DamageSource source, float amount) {

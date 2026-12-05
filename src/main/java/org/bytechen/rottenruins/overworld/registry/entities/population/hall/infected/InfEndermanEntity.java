@@ -14,6 +14,7 @@ import org.bytechen.rottenruins.overworld.difficulty.HallDifficultyAttributes;
 import org.bytechen.rottenruins.overworld.registry.entities.ai.ChaseLockGoal;
 import org.bytechen.rottenruins.overworld.registry.entities.ai.FaceTargetGoal;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseCast;
 import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
 import software.bernie.geckolib.core.animation.AnimatableManager;
 import software.bernie.geckolib.core.animation.AnimationController;
@@ -33,6 +34,19 @@ public class InfEndermanEntity extends BaseInfectedEntity {
     private static final float CRAWL_HP_THRESHOLD = 0.3f;    // 生命值低于 30% 进入爬行
     private static final float CRAWL_HP_RECOVER = 0.8f;      // 生命值恢复到 80% 退出爬行
     private int noTargetTime = 0;
+
+    /** 坍缩触发距离（格）。 */
+    private static final double COLLAPSE_TRIGGER_RANGE = 12.0D;
+
+    /**
+     * 坍缩：外观与 hall 玩家同款（{@code WHITE_NOVA}），这里只是一组不同的数值 ——
+     * 半径 4、出场 1.5s、维持 1s（只给星核留出可见时间，不结算持续伤害）、10s 冷却、带 2s 缓慢。
+     * <p>维持段不能填 0：相位会从 SPAWN 直接跳到 END，星核来不及长出来，冲击波与爆发音效也不会触发。</p>
+     */
+    private final CollapseCast collapse = new CollapseCast(this,
+            CollapseCast.settings(4.0F, 30, 20, 10, 200)
+                    .burst(1.2F, 0.0F, 0.0F, 40),
+            this::canHitWithRangeAttack);
 
     private static final RawAnimation ANIM_ATTACK = RawAnimation.begin().thenPlay("attack");
     private static final RawAnimation ANIM_CRAWL  = RawAnimation.begin().thenLoop("crawl");
@@ -135,7 +149,22 @@ public class InfEndermanEntity extends BaseInfectedEntity {
 
         if (this.level().isClientSide()) return;
         // 爆体（假死）期间不再结算延迟攻击 / 爬行状态，只播缩放与 idle。
-        if (this.isFakeDying()) return;
+        if (this.isFakeDying()) {
+            collapse.cancel();
+            return;
+        }
+
+        // 坍缩：蓄力期间体积跟着走，冷却到且目标在触发距离内就起手。
+        // super.tick() 已在最上面跑过，这里的位移就是本 tick 的最终值。
+        collapse.tick();
+        if (collapse.isReady()) {
+            LivingEntity collapseTarget = this.getTarget();
+            if (collapseTarget != null && collapseTarget.isAlive()
+                    && this.distanceToSqr(collapseTarget) <= COLLAPSE_TRIGGER_RANGE * COLLAPSE_TRIGGER_RANGE) {
+                collapse.tryCast();
+            }
+        }
+        collapse.follow();
 
         if (attackKeyTimer > 0) {
             attackKeyTimer--;

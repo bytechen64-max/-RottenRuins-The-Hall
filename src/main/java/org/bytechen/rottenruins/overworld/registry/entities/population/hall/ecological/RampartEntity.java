@@ -366,11 +366,13 @@ public class RampartEntity extends BaseEcologicalEntity {
         if (countCollapseVolumes(server) >= COLLAPSE_VOLUMES_PER_CHUNK) return;
         // 半径完全由自身碰撞箱决定（城墙 3×7 → 约 7 格），技能只加一个很小的固定量。
         collapseRadius = CollapseEntity.summonRadiusFor(this, COLLAPSE_RADIUS_BONUS);
-        Vec3 collapseCenter = position().add(0.0D, getBbHeight() * 0.5D, 0.0D);
+        // 外观统一走 WHITE_NOVA：所有生物的坍缩共用同一套星核，这里只把中心压到脚下
+        // （星核几何中心由渲染器再抬 0.5R 贴地，放在半身处会整体浮空）。
+        Vec3 collapseCenter = position();
         CollapseEntity volume = CollapseEntity.spawn(server, collapseCenter,
-                CollapseEntity.CollapseType.DODECAHEDRON, COLLAPSE_GROW_TICKS,
+                CollapseEntity.CollapseType.WHITE_NOVA, COLLAPSE_GROW_TICKS,
                 Math.max(20, COLLAPSE_DURATION_TICKS - COLLAPSE_GROW_TICKS - 12), 12,
-                0x9FD8FF, 0x9FD8FF, collapseRadius, this, null);
+                0xFFFFFF, 0xFFFFFF, collapseRadius, this, null);
         volume.setRadius(collapseRadius);
         collapseVolume = volume;
         collapseTicks = COLLAPSE_DURATION_TICKS;
@@ -379,7 +381,7 @@ public class RampartEntity extends BaseEcologicalEntity {
     }
 
     private void pulseCollapseDamage() {
-        Vec3 center = position().add(0.0D, getBbHeight() * 0.5D, 0.0D);
+        Vec3 center = position();
         AABB box = new AABB(center, center).inflate(collapseRadius);
         float damage = HallDifficultyAttributes.effectiveAttackDamage(this, COLLAPSE_DAMAGE);
         double radiusSqr = (double) collapseRadius * collapseRadius;
@@ -408,7 +410,7 @@ public class RampartEntity extends BaseEcologicalEntity {
                 chunk.getMaxBlockX() + 1, level().getMaxBuildHeight(), chunk.getMaxBlockZ() + 1);
         int count = 0;
         for (CollapseEntity volume : server.getEntitiesOfClass(CollapseEntity.class, box)) {
-            if (volume.getCollapseType() == CollapseEntity.CollapseType.DODECAHEDRON) count++;
+            if (volume.getCollapseType() == CollapseEntity.CollapseType.WHITE_NOVA) count++;
         }
         return count;
     }

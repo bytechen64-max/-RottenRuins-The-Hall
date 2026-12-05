@@ -46,9 +46,11 @@ __pycache__/
 *.rar
 *.bak
 
-# LWJGL natives cache (�ϲ�ǰ���ߺ���)
+# LWJGL natives cache
 .lwjgl/
 .dsh-vision-toolkit/
+# DSH 会话期间的临时文件（删除片段备份等），不入库
+.dsh-tmp-*
 
 # Jade 可选集成的编译期 jar（第三方模组，不入库）
 libs/jade/

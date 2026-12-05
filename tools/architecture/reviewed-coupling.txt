@@ -198,6 +198,12 @@ client-forge | client/rend/MeteorScreenEffect.java -> net.minecraftforge.api.dis
 client-forge | client/rend/MeteorScreenEffect.java -> net.minecraftforge.client.event.RenderLevelStageEvent
 client-forge | client/rend/MeteorScreenEffect.java -> net.minecraftforge.eventbus.api.SubscribeEvent
 client-forge | client/rend/MeteorScreenEffect.java -> net.minecraftforge.fml.common.Mod
+# null 的屏幕黑块：和 MeteorScreenEffect 同一类入口 —— 客户端专属的全屏后处理，挂在 Forge 的
+# RenderLevelStageEvent.AFTER_LEVEL 上，用自定义着色器在屏幕空间画矩形；不涉及服务端与数据包。
+client-forge | client/rend/NullScreenCover.java -> net.minecraftforge.api.distmarker.Dist
+client-forge | client/rend/NullScreenCover.java -> net.minecraftforge.client.event.RenderLevelStageEvent
+client-forge | client/rend/NullScreenCover.java -> net.minecraftforge.eventbus.api.SubscribeEvent
+client-forge | client/rend/NullScreenCover.java -> net.minecraftforge.fml.common.Mod
 client-forge | client/rend/SplendidingShaders.java -> net.minecraftforge.api.distmarker.Dist
 client-forge | client/rend/SplendidingShaders.java -> net.minecraftforge.client.event.RegisterShadersEvent
 client-forge | client/rend/SplendidingShaders.java -> net.minecraftforge.eventbus.api.SubscribeEvent
@@ -315,6 +321,9 @@ common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.cli
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.ShockwaveRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.SpearOfJudgmentRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.GraveWarblerRenderer
+# null：渲染器必须在客户端事件里显式注册（它要拿"本帧被渲染了"的信号去登记屏幕黑块），
+# 所以走和骸莺 / 其它实体渲染器同一个入口，而不是 HallEntityManager 的自动渲染器名单。
+common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.NullEntityRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.StormMantaRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.StormWhirlpoolRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.SwordAuraRenderer

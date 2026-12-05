@@ -360,6 +360,11 @@ public class RegisterItem {
     public static final RegistryObject<Item> INSCRIBED_BELL =
             ITEMS.register("inscribed_bell", org.bytechen.rottenruins.content.item.InscribedBell::new);
 
+    /** 集荷项链：饰品（项链槽），戴着让法力恢复速度 +10%，不改变玩家外观。 */
+    public static final RegistryObject<Item> CHARGE_GATHERING_NECKLACE =
+            ITEMS.register("charge_gathering_necklace",
+                    org.bytechen.rottenruins.content.item.ChargeGatheringNecklace::new);
+
     public static final RegistryObject<Item> KNOWLEDGE_MORTAL = knowledge("knowledge_mortal",
             org.bytechen.rottenruins.content.item.KnowledgeTome.Branch.MORTAL);
     public static final RegistryObject<Item> KNOWLEDGE_INFERNAL = knowledge("knowledge_infernal",
@@ -443,5 +448,14 @@ public class RegisterItem {
     public static final RegistryObject<Item> RAMPART_SPAWN_EGG = registerSpawnEgg("rampart",EntityTypeRegistry.RAMPART);
     public static final RegistryObject<Item> COLLAPSAR_SPAWN_EGG = registerSpawnEgg("collapsar",EntityTypeRegistry.COLLAPSAR);
     public static final RegistryObject<Item> WINDING_COLUMN_SPAWN_EGG = registerSpawnEgg("winding_column",EntityTypeRegistry.WINDING_COLUMN);
+
+    /**
+     * null 的刷怪蛋。
+     *
+     * <p>没有专属贴图，走原版蛋形模板（见 {@code ItemGenData.TEMPLATE_SPAWN_EGGS}），
+     * 只用两色染色：近黑的蛋体 + 惨白的斑点。</p>
+     */
+    public static final RegistryObject<Item> NULL_SPAWN_EGG =
+            registerSpawnEgg("null", EntityTypeRegistry.NULL, 0x050608, 0xD8E0E8);
 
 }

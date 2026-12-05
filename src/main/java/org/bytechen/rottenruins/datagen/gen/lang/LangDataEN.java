@@ -480,6 +480,9 @@ public class LangDataEN extends LanguageProvider {
         add("entity.rotten_ruins.acid_bolt", "Acid Bolt");
         add("item.rotten_ruins.grave_warbler_spawn_egg", "Grave Warbler Spawn Egg");
         add("item.rotten_ruins.hearthstone_spawn_egg", "Hearthstone Spawn Egg");
+        // Null: stands still, silent, shows up on screen as a black rectangle
+        add("entity.rotten_ruins.null", "Null");
+        add("item.rotten_ruins.null_spawn_egg", "Null Spawn Egg");
         add(RegisterItem.VOID_ESSENCE.get(), "Void Essence");
         add(RegisterItem.RAMPART_SHIELD_SHARD.get(), "Wall Shield Shard");
         add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]Mortal Knowledge§[/]");
@@ -496,6 +499,9 @@ public class LangDataEN extends LanguageProvider {
         add(RegisterItem.INSCRIBED_BELL.get(), "Inscribed Bell");
         add("tooltip.rotten_ruins.inscribed_bell.cooldown", "Cooldown Reduction %s");
         add("item.rotten_ruins.inscribed_bell.desc", "Cherish the beauty of this moment...");
+        add(RegisterItem.CHARGE_GATHERING_NECKLACE.get(), "Charge Gathering Necklace");
+        add("tooltip.rotten_ruins.charge_gathering_necklace.mana_recovery", "Mana Recovery Speed %s");
+        add("item.rotten_ruins.charge_gathering_necklace.desc", "Gathers drifting mana back, thread by thread.");
         add("item.rotten_ruins.shield_ward.desc", "Raise a shield that absorbs a few hits before shattering");
         add("item.rotten_ruins.bark_armor.desc", "Wear bark armor: immune to all but lightning and fire, yet weak to fire");
         add("item.rotten_ruins.freezing_rain.desc", "Hold to summon freezing rain, chilling and slowing targets in range");
@@ -675,6 +681,8 @@ public class LangDataEN extends LanguageProvider {
         add("rotten_ruins.gui.markdown.invalid", "Invalid document ID %s");
 
         // ---- Sound subtitles (see SoundData) ----
+        // White Nova detonation (collapse skill), played by CollapseEntity on SPAWN -> MAINTAIN.
+        add("subtitles." + HallMod.MODID + ".collapse_burst", "Collapse detonates");
         // Body-explosion sound: same subtitle text as corruption's rip_body, hall namespace.
         add("subtitles." + HallMod.MODID + ".rip_body", "Body rips apart");
 

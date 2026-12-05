@@ -65,8 +65,8 @@ public class ItemGenData extends ItemModelProvider {
             "inscribed_bell"
     );
 
-    /** 没有专属贴图的刷怪蛋：用原版蛋形模板，并且在创造栏里不显示。 */
-    private static final Set<String> TEMPLATE_SPAWN_EGGS = Set.of("hearthstone_spawn_egg");
+    /** 没有专属贴图的刷怪蛋：用原版蛋形模板；进不进创造栏由 {@code RegisterTab} 决定。 */
+    private static final Set<String> TEMPLATE_SPAWN_EGGS = Set.of("hearthstone_spawn_egg", "null_spawn_egg");
 
     @Override
     protected void registerModels() {

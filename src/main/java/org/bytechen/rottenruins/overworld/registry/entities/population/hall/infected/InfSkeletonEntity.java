@@ -19,6 +19,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseCast;
 import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
 import org.bytechen.rottenruins.core.anomaly.SkeletonShotCycle;
 import software.bernie.geckolib.core.animation.AnimatableManager;
@@ -53,6 +54,18 @@ public class InfSkeletonEntity extends BaseInfectedEntity {
     /** 无目标时，只有水平速度大于这个值才按速度方向转向（避免悬停时的速度噪声）。 */
     private static final double FACING_VELOCITY_EPSILON = 5.0E-3D;
 
+    /**
+     * 坍缩：每次放箭的瞬间在目标脚下起一颗小星核（外观与 hall 玩家同款 {@code WHITE_NOVA}）。
+     * 半径 3.5、出场 1s、维持 1s（1 点/tick 真伤）、8s 冷却、不跟手 —— 远程单位的"地面锚点"。
+     */
+    private final CollapseCast collapse = new CollapseCast(this,
+            CollapseCast.settings(3.5F, 20, 20, 10, 160)
+                    .burst(1.0F, 0.0F, 0.0F, 0)
+                    .tick(1.0F)
+                    .follow(false)
+                    .chargeSound(false),
+            this::canHitWithRangeAttack);
+
     public InfSkeletonEntity(EntityType<? extends BaseInfectedEntity> entityType, Level level,
                              Consumer<AbstractRottenEntity> consumer) {
         super(entityType, level);
@@ -70,10 +83,14 @@ public class InfSkeletonEntity extends BaseInfectedEntity {
     @Override
     public void tick() {
         super.tick();
+        if (level().isClientSide()) return;
         // 爆体期间只播缩放与 idle，不再走飞行调度。
-        if (!level().isClientSide() && !isFakeDying() && !isNoAi()) {
-            tickFlightBehavior();
+        if (isFakeDying() || isNoAi()) {
+            collapse.cancel();
+            return;
         }
+        tickFlightBehavior();
+        collapse.tick();
     }
 
     @Override
@@ -218,6 +235,8 @@ public class InfSkeletonEntity extends BaseInfectedEntity {
             Vec3 dir = target.getBoundingBox().getCenter().subtract(eyePos).normalize();
             Vec3 spawnPos = eyePos.add(dir.scale(0.8D));
             InfSkeletonArrowEntity.spawn(level(), this, target, spawnPos, shotCycle.nextIsGhost());
+            // 坍缩钉在目标脚下的落点：箭可以擦过去，但地面上那颗星核会留在原地读条
+            collapse.tryCast(new Vec3(target.getX(), target.getY(), target.getZ()));
         }
         return true;
     }

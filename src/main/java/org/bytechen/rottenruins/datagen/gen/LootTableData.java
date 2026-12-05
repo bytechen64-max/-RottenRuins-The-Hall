@@ -102,13 +102,12 @@ public class LootTableData extends LootTableProvider {
                     .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 0, 2))
                     .withPool(coldMaterialDrop()));
             this.add(EntityTypeRegistry.WINDING_COLUMN.get(), hallDrops()
-                    .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 0, 2))
-                    .withPool(acidMaterialDrop()));
+                    .withPool(acidMaterialDrop())
+                    .withPool(materialDrop(RegisterItem.HALL_ACID_CARAPACE.get(), 0, 2))
+                    .withPool(materialDrop(RegisterItem.HALL_BONE_FRAGMENTS.get(), 0, 2)));
             this.add(EntityTypeRegistry.GRAVE_WARBLER.get(),
                     LootTable.lootTable()
-                            .withPool(materialDrop(RegisterItem.HALL_BONE_FRAGMENTS.get(), 1, 2))
-                            .withPool(materialDrop(CorruptionItems.HOST_TOOTH.get(), 0, 2))
-                            .withPool(materialDrop(CorruptionItems.ACID_SAC.get(), 0, 1)));
+                            .withPool(materialDrop(RegisterItem.HALL_BONE_FRAGMENTS.get(), 1, 2)));
 
             // —— 使徒级：王庭材料 + 虚空产物 ——
             this.add(EntityTypeRegistry.COLLAPSAR.get(), hallDrops()
@@ -116,32 +115,23 @@ public class LootTableData extends LootTableProvider {
                     .withPool(rareDrop(RegisterItem.VOID_RUNE.get()))
                     .withPool(coldMaterialDrop()));
             this.add(EntityTypeRegistry.HEARTHSTONE.get(), hallDrops()
-                    .withPool(materialDrop(RegisterItem.RAMPART_SHIELD_SHARD.get(), 1, 2))
-                    .withPool(rareDrop(RegisterItem.VOID_SHARD.get(), 0.5F, 0.1F))
-                    .withPool(rareDrop(RegisterItem.VOID_RUNE.get(), 0.25F, 0.05F))
                     .withPool(heatMaterialDrop()));
 
             // —— 溃烂种：感染骨 + 活肉，体型越大越厚；纳酸系的额外给酸腐甲 ——
             this.add(EntityTypeRegistry.SCOUT.get(), ulceratedDrops()
-                    .withPool(rareDrop(RegisterItem.HALL_BOOMERANG.get()))
                     .withPool(acidMaterialDrop()));
             this.add(EntityTypeRegistry.ABNORMAL_SQUID.get(), ulceratedDrops()
-                    .withPool(materialDrop(CorruptionItems.ACID_SAC.get(), 1, 2))
                     .withPool(acidMaterialDrop()));
             this.add(EntityTypeRegistry.PURSUER.get(), ulceratedDrops()
                     .withPool(materialDrop(RegisterItem.HALL_TENDON.get(), 0, 2))
                     .withPool(acidMaterialDrop()));
             this.add(EntityTypeRegistry.MONOLITH.get(), ulceratedDrops()
-                    .withPool(materialDrop(CorruptionItems.HARD_FRAGMENTS.get(), 1, 3))
-                    .withPool(materialDrop(RegisterItem.DOMITE_CRYSTAL.get(), 0, 2))
-                    .withPool(rareDrop(RegisterItem.SOURCE_CHARGE_SAND.get()))
                     .withPool(coldMaterialDrop()));
 
             // —— 联结种：站桩单位，掉源荷与甲壳，召唤柱额外给芯片 ——
             this.add(CorruptionEntityTypes.HUMUS_COLUMN.get(),
                     LootTable.lootTable()
                             .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 1, 2))
-                            .withPool(materialDrop(RegisterItem.SOURCE_CHARGE_SAND.get(), 0, 2))
                             .withPool(rareDrop(CorruptionItems.HARD_FRAGMENTS.get())));
             // —— 畸变种：地底伏击者，肉块与骨为主 ——
             this.add(CorruptionEntityTypes.GROVELER.get(),
@@ -222,8 +212,7 @@ public class LootTableData extends LootTableProvider {
         private static LootTable.Builder refactoredDrops() {
             return degenerateDrops()
                     .withPool(materialDrop(CorruptionItems.CHITIN_POLYMER.get(), 0, 2))
-                    .withPool(materialDrop(CorruptionItems.HARD_FRAGMENTS.get(), 1, 3))
-                    .withPool(rareDrop(RegisterItem.CHIP_NULL.get()));
+                    .withPool(materialDrop(CorruptionItems.HARD_FRAGMENTS.get(), 1, 3));
         }
 
         private static Stream<EntityType<?>> hostTypes() {
@@ -246,6 +235,15 @@ public class LootTableData extends LootTableProvider {
                     CorruptionEntityTypes.SHOCKER.get());
         }
 
+        /**
+         * 只列出真正参与掉落校验的生物。
+         *
+         * <p><b>null（{@code EntityTypeRegistry.NULL}）刻意不在这个名单里</b>：
+         * 它没有掉落表，也不该被 datagen 要求补一张。如果以后把它加进来，
+         * 必须同时 {@code this.add(EntityTypeRegistry.NULL.get(), LootTable.lootTable())}
+         * 加一张空表，否则 {@code EntityLootSubProvider} 会抛
+         * {@code IllegalStateException: Missing loottable ...}。</p>
+         */
         @Override
         protected Stream<EntityType<?>> getKnownEntityTypes() {
             return Stream.concat(

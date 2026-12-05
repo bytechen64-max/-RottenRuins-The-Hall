@@ -23,7 +23,7 @@ import static net.minecraft.commands.Commands.literal;
  *
  * <pre>
  * /collapse spawn &lt;type&gt; [spawnDur] [maintainDur] [endDur] [color1] [color2] [radius]
- *   type: ender_dragon | hypercube | icosahedron | prism
+ *   type: ender_dragon | hypercube | icosahedron | prism | dodecahedron | nova
  *   在玩家位置生成坍缩实体
  *
  * /collapse types  — 列出所有坍缩类型
@@ -39,7 +39,8 @@ public final class CollapseCommand {
         var typeArg = argument("type", StringArgumentType.word())
                 .suggests((ctx, builder) ->
                         SharedSuggestionProvider.suggest(
-                                new String[]{"ender_dragon", "hypercube", "icosahedron", "prism"}, builder));
+                                new String[]{"ender_dragon", "hypercube", "icosahedron", "prism",
+                                        "dodecahedron", "nova"}, builder));
 
         dispatcher.register(literal("collapse")
                 .requires(src -> src.hasPermission(2))
@@ -101,8 +102,9 @@ public final class CollapseCommand {
             case "icosahedron", "icosa", "ico" -> CollapseType.ICOSAHEDRON;
             case "prism", "transforming_prism", "poly" -> CollapseType.TRANSFORMING_PRISM;
             case "dodecahedron", "dodeca", "d12" -> CollapseType.DODECAHEDRON;
+            case "nova", "white_nova", "star" -> CollapseType.WHITE_NOVA;
             default -> throw new IllegalArgumentException(
-                    "未知坍缩类型: " + raw + "。可选: ender_dragon, hypercube, icosahedron, prism, dodecahedron");
+                    "未知坍缩类型: " + raw + "。可选: ender_dragon, hypercube, icosahedron, prism, dodecahedron, nova");
         };
     }
 
@@ -121,6 +123,8 @@ public final class CollapseCommand {
                 player.level(), pos, type,
                 spawnDur, maintainDur, endDur,
                 color1, color2, radius, player, null);
+        // radius 同时是几何满径（nova / dodecahedron 直接用它当外接球半径），不写就退回实体默认 4 格。
+        entity.setRadius(radius);
 
         String typeName = type.name().toLowerCase();
         ctx.getSource().sendSuccess(
@@ -146,7 +150,8 @@ public final class CollapseCommand {
                                 + "§e1 §fhypercube     §7- 四维超立方体在三维空间的投影\n"
                                 + "§e2 §ficosahedron   §7- 二十面体（线框+半透明面片）\n"
                                 + "§e3 §fprism         §7- 变换多棱柱（3棱→20棱连续变换）\n"
-                                + "§e4 §fdodecahedron  §7- 正十二面体（12 个半透明浅蓝面）"
+                                + "§e4 §fdodecahedron  §7- 正十二面体（12 个半透明浅蓝面）\n"
+                                + "§e5 §fnova          §7- 白色星核（8 格末地烛汇聚 → 半径 6 填充二十面体 → 白色光束）"
                 ), false);
         return 1;
     }

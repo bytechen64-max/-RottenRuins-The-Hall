@@ -158,6 +158,11 @@ public class ClientModEventHandler {
         // 骸莺本体：渲染器负责"空中翻滚"的整体旋转（模型只有 idle 动画）
         event.registerEntityRenderer(EntityTypeRegistry.GRAVE_WARBLER.get(),
                 org.bytechen.rottenruins.client.entity.render.impl.GraveWarblerRenderer::new);
+
+        // null：渲染器画完模型后会通知 NullScreenCover 登记屏幕矩形，
+        // 由 AFTER_LEVEL 的 rendertype_null_cover 把它盖成一块黑块。
+        event.registerEntityRenderer(EntityTypeRegistry.NULL.get(),
+                org.bytechen.rottenruins.client.entity.render.impl.NullEntityRenderer::new);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

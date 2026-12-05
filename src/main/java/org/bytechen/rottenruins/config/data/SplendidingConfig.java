@@ -112,6 +112,15 @@ public class SplendidingConfig implements ConfigData {
     @ConfigEntry.Gui.Tooltip
     public float shockwaveRefraction = 1.0f;
 
+    /** 客户端每区块坍缩星核渲染上限的默认值：-1 = 不限制。 */
+    public static final int DEFAULT_COLLAPSE_RENDER_PER_CHUNK = -1;
+
+    @Comment("客户端每区块最多渲染几个坍缩星核（White Nova）。"
+            + "-1（默认）= 无限；正数 = 按距离由近到远保留这么多个，超出的按“离相机更远”淘汰。"
+            + "纯客户端表现开关，不影响服务端伤害结算。")
+    @ConfigEntry.Gui.Tooltip
+    public int collapseRenderPerChunk = DEFAULT_COLLAPSE_RENDER_PER_CHUNK;
+
     @Comment("物品描边宽度全局倍率。1.0 = 各物品自己的 outlinePixelWidth（默认 2.5 像素）；"
             + "想整体加厚就调大（如 1.5、2.0），想变细就调小。改这个不用重新编译。")
     @ConfigEntry.Gui.Tooltip

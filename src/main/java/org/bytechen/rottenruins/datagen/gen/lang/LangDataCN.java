@@ -87,7 +87,7 @@ public class LangDataCN extends LanguageProvider {
         add("rotten_ruins.fleshbed.hall_started", "王庭正在降临……");
         add("rotten_ruins.fleshbed.hall_running", "王庭召唤仪式进行中……");
         add("rotten_ruins.fleshbed.hall_complete", "王庭已在此扎根。");
-        add("rotten_ruins.story.opening", "你好呀，欢迎来到这个时间\n你可能会比较迷惑...\n不过我会带你了解这个世界！去挖点沙砾试试？");
+        add("rotten_ruins.story.opening", "你好呀，欢迎来到这个世界\n你可能会比较迷惑...\n不过我会带你了解这里的！去挖点沙砾试试？");
         add(RegisterItem.TRUE_COPPER.get(), "§[rrs:grad:#B87333:#FFD1A3]真铜短剑§[/]");
         add(RegisterItem.DEATH_DAGGER.get(), "死亡匕首");
         add(RegisterEffect.APOPTOSIS.get(), "凋亡");
@@ -463,6 +463,9 @@ public class LangDataCN extends LanguageProvider {
         add("entity.rotten_ruins.acid_bolt", "酸弹");
         add("item.rotten_ruins.grave_warbler_spawn_egg", "骸莺刷怪蛋");
         add("item.rotten_ruins.hearthstone_spawn_egg", "炉石刷怪蛋");
+        // null：站桩、静默，屏幕上只会显示一块黑色矩形（占位名，可随时改）
+        add("entity.rotten_ruins.null", "空无");
+        add("item.rotten_ruins.null_spawn_egg", "空无刷怪蛋");
         add(RegisterItem.VOID_ESSENCE.get(), "虚空精粹");
         add(RegisterItem.RAMPART_SHIELD_SHARD.get(), "城墙碎盾");
         add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]凡界之学识§[/]");
@@ -479,6 +482,9 @@ public class LangDataCN extends LanguageProvider {
         add(RegisterItem.INSCRIBED_BELL.get(), "铭刻之钟");
         add("tooltip.rotten_ruins.inscribed_bell.cooldown", "冷却缩减 %s");
         add("item.rotten_ruins.inscribed_bell.desc", "珍惜此刻的美好......");
+        add(RegisterItem.CHARGE_GATHERING_NECKLACE.get(), "集荷项链");
+        add("tooltip.rotten_ruins.charge_gathering_necklace.mana_recovery", "法力恢复速度 %s");
+        add("item.rotten_ruins.charge_gathering_necklace.desc", "把散逸的法力一缕缕收回来。");
         add("item.rotten_ruins.shield_ward.desc", "蓄力后架起护盾，抵挡数次伤害后破碎");
         add("item.rotten_ruins.bark_armor.desc", "披上藤甲：免疫雷电与火焰之外的伤害，但怕火");
         add("item.rotten_ruins.freezing_rain.desc", "按住召来冻雨，持续冻伤并减速范围内的目标");
@@ -658,6 +664,8 @@ public class LangDataCN extends LanguageProvider {
         add("rotten_ruins.gui.markdown.invalid", "无效的文档 ID %s");
 
         // ---- 音效字幕（见 SoundData）----
+        // 白星核爆发（坍缩技能），由 CollapseEntity 在 SPAWN → MAINTAIN 那一 tick 播放。
+        add("subtitles." + HallMod.MODID + ".collapse_burst", "坍缩爆发");
         // 爆体音效：与 corruption 的 rip_body 同一条字幕文案，只是命名空间换成 hall。
         add("subtitles." + HallMod.MODID + ".rip_body", "躯体爆裂");
 
