@@ -761,10 +761,16 @@ public class CollapsarEntity extends BaseApostleEntity {
         if (DamageImmunity.isImmune(victim)) {
             return;
         }
-        float value = Math.max(0.0F, victim.getHealth() - amount);
+        float before = victim.getHealth();
+        float value = Math.max(0.0F, before - amount);
         victim.setHealth(value);
-        if (value <= 0.0F && !victim.isDeadOrDying()) {
-            victim.die(skillDamageSource());
+        // 注意不能用 isDeadOrDying() 做判据：血量刚写成 0 时它已经是 true（dead || health <= 0），
+        // 那样 die() 永远不会被调用——目标会停在 0 血、不掉落也不结算死亡。
+        if (victim.getHealth() <= 0.0F && !victim.isRemoved() && !victim.dead) {
+            DamageSource source = skillDamageSource();
+            victim.setLastHurtByMob(this);
+            victim.getCombatTracker().recordDamage(source, amount);
+            victim.die(source);
         }
     }
 

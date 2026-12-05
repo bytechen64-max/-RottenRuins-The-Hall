@@ -48,6 +48,16 @@ public final class CommonPacketHandlers {
         }
     }
 
+    /** ?????????? */
+    public static void applySilentBell(int mask, int rings, int pity, int lastActivated) {
+        org.bytechen.rottenruins.client.gui.SilentBellClientState.applySync(mask, rings, pity, lastActivated);
+    }
+
+    /** ???????????? */
+    public static void beginSilentBellDraw(int entryIndex, int maskAfter, int spinTicks, boolean owner) {
+        org.bytechen.rottenruins.client.gui.SilentBellClientState.beginDraw(entryIndex, maskAfter, spinTicks, owner);
+    }
+
     public static void openDifficulty() {
         Minecraft.getInstance().setScreen(new DifficultySelectScreen());
     }

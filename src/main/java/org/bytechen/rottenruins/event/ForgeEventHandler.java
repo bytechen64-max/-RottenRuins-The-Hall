@@ -9,6 +9,7 @@ import org.bytechen.rottenruins.command.CrimsonVowCommand;
 import org.bytechen.rottenruins.command.CustomEffectCommand;
 import org.bytechen.rottenruins.command.HighPotentialCommand;
 import org.bytechen.rottenruins.command.MagicStatsCommand;
+import org.bytechen.rottenruins.command.SilentBellCommand;
 import org.bytechen.rottenruins.command.MeteorEventCommand;
 import org.bytechen.rottenruins.command.SpreadCommand;
 import org.bytechen.rottenruins.command.ThreatCommand;
@@ -112,5 +113,6 @@ public class ForgeEventHandler {
         CrimsonVowCommand.register(event);
         MeteorEventCommand.register(event);
         MagicStatsCommand.register(event);
+        SilentBellCommand.register(event);
     }
 }
