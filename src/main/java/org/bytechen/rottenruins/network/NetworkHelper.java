@@ -80,6 +80,18 @@ public class NetworkHelper {
                 org.bytechen.rottenruins.network.s2c.CustomEffectSyncPacket::decode,
                 org.bytechen.rottenruins.network.s2c.CustomEffectSyncPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+
+        // 缄默之钟：状态快照 + 抽取动画播报（都是服务端 → 客户端，单向）
+        NETWORK.registerMessage(packetId++, org.bytechen.rottenruins.network.s2c.SilentBellSyncPacket.class,
+                org.bytechen.rottenruins.network.s2c.SilentBellSyncPacket::encode,
+                org.bytechen.rottenruins.network.s2c.SilentBellSyncPacket::decode,
+                org.bytechen.rottenruins.network.s2c.SilentBellSyncPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        NETWORK.registerMessage(packetId++, org.bytechen.rottenruins.network.s2c.SilentBellDrawPacket.class,
+                org.bytechen.rottenruins.network.s2c.SilentBellDrawPacket::encode,
+                org.bytechen.rottenruins.network.s2c.SilentBellDrawPacket::decode,
+                org.bytechen.rottenruins.network.s2c.SilentBellDrawPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static <MSG> void sendToPlayer(ServerPlayer player, MSG msg) { NETWORK.send(PacketDistributor.PLAYER.with(() -> player), msg); }

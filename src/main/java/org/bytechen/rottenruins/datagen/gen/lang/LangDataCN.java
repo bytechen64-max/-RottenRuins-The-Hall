@@ -855,5 +855,8 @@ public class LangDataCN extends LanguageProvider {
         String path=AdvancementProviderData.sourcePath(name);
         add(AdvancementProviderData.titleKey(path),title);
         add(AdvancementProviderData.descriptionKey(path),description);
+        add("command.rotten_ruins.bell.empty", "§8%1$s 的钟声空响 §7（第 %2$s 响，已激活 %3$s 个，本档上限 %4$s）");
+        add("command.rotten_ruins.bell.activated", "§b%2$s §7被钟声点亮 §8（%1$s，已激活 §b%3$s§8/8）");
+        add("command.rotten_ruins.bell.reset", "§7已重置 §f%1$s §7的缄默之钟");
     }
 }

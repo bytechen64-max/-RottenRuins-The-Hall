@@ -875,5 +875,8 @@ public class LangDataEN extends LanguageProvider {
         String path=AdvancementProviderData.sourcePath(name);
         add(AdvancementProviderData.titleKey(path),title);
         add(AdvancementProviderData.descriptionKey(path),description);
+        add("command.rotten_ruins.bell.empty", "§8%1$s's bell rang hollow §7(ring %2$s, %3$s active, cap %4$s)");
+        add("command.rotten_ruins.bell.activated", "§b%2$s §7was lit by the bell §8(%1$s, §b%3$s§8/8 active)");
+        add("command.rotten_ruins.bell.reset", "§7Reset the Silent Bell of §f%1$s");
     }
 }

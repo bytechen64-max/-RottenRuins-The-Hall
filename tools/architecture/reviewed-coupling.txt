@@ -567,3 +567,19 @@ common-client | mixin/LivingEntityRendererEtherealMixin.java -> net.minecraft.cl
 common-client | mixin/LivingEntityRendererEtherealMixin.java -> net.minecraft.client.renderer.entity.LivingEntityRenderer
 common-client | mixin/LivingEntityRendererEtherealMixin.java -> net.minecraft.client.Minecraft
 common-client | mixin/LivingEntityRendererEtherealMixin.java -> net.minecraft.client.renderer.entity.EntityRenderer
+
+# ?????HUD/??????????????????? client/network/CommonPacketHandlers ???
+# ???????????????????? client ???? Forge ????????
+common-client | network/s2c/SilentBellDrawPacket.java -> org.bytechen.rottenruins.client.network.CommonPacketHandlers
+common-client | network/s2c/SilentBellSyncPacket.java -> org.bytechen.rottenruins.client.network.CommonPacketHandlers
+client-forge | client/gui/SilentBellClientState.java -> net.minecraftforge.api.distmarker.Dist
+client-forge | client/gui/SilentBellClientState.java -> net.minecraftforge.api.distmarker.OnlyIn
+client-forge | client/gui/SilentBellClientState.java -> net.minecraftforge.event.TickEvent
+client-forge | client/gui/SilentBellClientState.java -> net.minecraftforge.eventbus.api.SubscribeEvent
+client-forge | client/gui/SilentBellClientState.java -> net.minecraftforge.fml.common.Mod
+client-forge | client/gui/SilentBellHud.java -> net.minecraftforge.api.distmarker.Dist
+client-forge | client/gui/SilentBellHud.java -> net.minecraftforge.api.distmarker.OnlyIn
+client-forge | client/gui/SilentBellHud.java -> net.minecraftforge.client.event.RegisterGuiOverlaysEvent
+client-forge | client/gui/SilentBellHud.java -> net.minecraftforge.client.gui.overlay.VanillaGuiOverlay
+client-forge | client/gui/SilentBellHud.java -> net.minecraftforge.eventbus.api.SubscribeEvent
+client-forge | client/gui/SilentBellHud.java -> net.minecraftforge.fml.common.Mod
