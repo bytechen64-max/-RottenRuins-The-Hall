@@ -512,6 +512,12 @@ public class LangDataEN extends LanguageProvider {
         // Null: stands still, silent, shows up on screen as a black rectangle
         add("entity.rotten_ruins.null", "Null");
         add("item.rotten_ruins.null_spawn_egg", "Null Spawn Egg");
+        add("block.rotten_ruins.cold_anomaly_crystal", "Cold Unstable Crystal Ore");
+        add("block.rotten_ruins.heat_anomaly_crystal", "Heat Unstable Crystal Ore");
+        add("block.rotten_ruins.acid_anomaly_crystal", "Acid Unstable Crystal Ore");
+        add("item.rotten_ruins.cold_unstable_crystal", "Cold Unstable Solid Crystal");
+        add("item.rotten_ruins.heat_unstable_crystal", "Heat Unstable Solid Crystal");
+        add("item.rotten_ruins.acid_unstable_crystal", "Acid Unstable Solid Crystal");
         add(RegisterItem.VOID_ESSENCE.get(), "Void Essence");
         add(RegisterItem.RAMPART_SHIELD_SHARD.get(), "Wall Shield Shard");
         add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]Mortal Knowledge§[/]");

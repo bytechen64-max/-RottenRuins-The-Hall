@@ -325,6 +325,7 @@ common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.cli
 # 所以走和骸莺 / 其它实体渲染器同一个入口，而不是 HallEntityManager 的自动渲染器名单。
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.NullEntityRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.StormMantaRenderer
+common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.CrystalDomeRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.StormWhirlpoolRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.SwordAuraRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.VerdictBeamRenderer

@@ -1,6 +1,9 @@
 package org.bytechen.rottenruins.overworld.registry;
+import net.minecraft.util.valueproviders.UniformInt;
+import net.minecraft.world.level.block.DropExperienceBlock;
 
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.blocks.base.HallBaseBlock;
@@ -47,7 +50,8 @@ public class RegisterBlock {
         RegistryObject<T> toReturn = BLOCKS.register(name, block);
         RegisterItem.ITEMS.register(name, () -> new BlockItem(toReturn.get(), itemProperties));
         return toReturn;
-    }
+    
+}
 
     public static <T extends Block> RegistryObject<T> registerBlockNoItem(String name, Supplier<T> block) {
         return BLOCKS.register(name, block);
@@ -302,4 +306,52 @@ public class RegisterBlock {
             DeathCoreBlock::new,
             block -> new DeathCoreBlockItem(block, new Item.Properties()));
 
+    // ---- 异常晶体 ----
+
+    public static RegistryObject<Block> COLD_ANOMALY_CRYSTAL = registerBlockWithItem("cold_anomaly_crystal",
+            () -> new org.bytechen.rottenruins.overworld.registry.blocks.impl.AnomalyCrystalBlock(
+                    org.bytechen.rottenruins.api.anomaly.AnomalyType.COLD));
+
+    public static RegistryObject<Block> HEAT_ANOMALY_CRYSTAL = registerBlockWithItem("heat_anomaly_crystal",
+            () -> new org.bytechen.rottenruins.overworld.registry.blocks.impl.AnomalyCrystalBlock(
+                    org.bytechen.rottenruins.api.anomaly.AnomalyType.HEAT));
+
+    public static RegistryObject<Block> ACID_ANOMALY_CRYSTAL = registerBlockWithItem("acid_anomaly_crystal",
+            () -> new org.bytechen.rottenruins.overworld.registry.blocks.impl.AnomalyCrystalBlock(
+                    org.bytechen.rottenruins.api.anomaly.AnomalyType.ACID));
+
+
+    // ---- 王庭腐质矿脉 ----
+    public static final RegistryObject<Block> CORRUPTED_COAL_ORE = registerBlockWithItem("corrupted_coal_ore",
+            () -> new DropExperienceBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE).strength(3.0F, 3.0F)
+                    .requiresCorrectToolForDrops(), UniformInt.of(1, 1)));
+    public static final RegistryObject<Block> CORRUPTED_IRON_ORE = registerBlockWithItem("corrupted_iron_ore",
+            () -> new DropExperienceBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE).strength(3.0F, 3.0F)
+                    .requiresCorrectToolForDrops(), UniformInt.of(0, 0)));
+    public static final RegistryObject<Block> CORRUPTED_COPPER_ORE = registerBlockWithItem("corrupted_copper_ore",
+            () -> new DropExperienceBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE).strength(3.0F, 3.0F)
+                    .requiresCorrectToolForDrops(), UniformInt.of(0, 0)));
+    public static final RegistryObject<Block> CORRUPTED_GOLD_ORE = registerBlockWithItem("corrupted_gold_ore",
+            () -> new DropExperienceBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE).strength(3.0F, 3.0F)
+                    .requiresCorrectToolForDrops(), UniformInt.of(0, 0)));
+    public static final RegistryObject<Block> CORRUPTED_EMERALD_ORE = registerBlockWithItem("corrupted_emerald_ore",
+            () -> new DropExperienceBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE).strength(3.0F, 3.0F)
+                    .requiresCorrectToolForDrops(), UniformInt.of(5, 5)));
+    public static final RegistryObject<Block> CORRUPTED_LAPIS_ORE = registerBlockWithItem("corrupted_lapis_ore",
+            () -> new DropExperienceBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE).strength(3.0F, 3.0F)
+                    .requiresCorrectToolForDrops(), UniformInt.of(3, 3)));
+    public static final RegistryObject<Block> COLLAPSE_DIAMOND_ORE = registerBlockWithItem("collapse_diamond_ore",
+            () -> new DropExperienceBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE).strength(3.0F, 3.0F)
+                    .requiresCorrectToolForDrops(), UniformInt.of(5, 5)));
+    public static final RegistryObject<Block> COMPILED_DUST_ORE = registerBlockWithItem("compiled_dust_ore",
+            () -> new DropExperienceBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE).strength(3.0F, 3.0F)
+                    .requiresCorrectToolForDrops(), UniformInt.of(1, 1)));
 }

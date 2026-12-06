@@ -156,6 +156,8 @@ public class ClientModEventHandler {
         // 骸莺的酸弹：GeckoLib 投射物渲染（billboard，始终面向相机）
         registerGeoProjectileRenderer(event, EntityTypeRegistry.ACID_BOLT.get());
         // 骸莺本体：渲染器负责"空中翻滚"的整体旋转（模型只有 idle 动画）
+        event.registerEntityRenderer(EntityTypeRegistry.CRYSTAL_DOME.get(),
+                org.bytechen.rottenruins.client.entity.render.impl.CrystalDomeRenderer::new);
         event.registerEntityRenderer(EntityTypeRegistry.GRAVE_WARBLER.get(),
                 org.bytechen.rottenruins.client.entity.render.impl.GraveWarblerRenderer::new);
 
@@ -270,6 +272,16 @@ public class ClientModEventHandler {
                 org.bytechen.rottenruins.overworld.registry.SourceMenus.INDEX_QUERY.get(),
                 org.bytechen.rottenruins.client.gui.IndexQueryScreen::new));
         event.enqueueWork(() -> ItemBlockRenderTypes.setRenderLayer(RegisterBlock.SOURCE_WIRE.get(), RenderType.cutout()));
+
+        net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                org.bytechen.rottenruins.overworld.registry.RegisterBlock.COLD_ANOMALY_CRYSTAL.get(),
+                net.minecraft.client.renderer.RenderType.cutout());
+        net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                org.bytechen.rottenruins.overworld.registry.RegisterBlock.HEAT_ANOMALY_CRYSTAL.get(),
+                net.minecraft.client.renderer.RenderType.cutout());
+        net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
+                org.bytechen.rottenruins.overworld.registry.RegisterBlock.ACID_ANOMALY_CRYSTAL.get(),
+                net.minecraft.client.renderer.RenderType.cutout());
         event.enqueueWork(() -> ItemProperties.register(RegisterItem.SIMPLE_FIELD_METER.get(),
                 ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "field_potential"),
                 (stack, level, entity, seed) -> SimpleFieldMeterItem.getReading(stack) / 2.0F));

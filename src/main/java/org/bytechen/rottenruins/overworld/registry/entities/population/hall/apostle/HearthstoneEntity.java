@@ -691,10 +691,6 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
             startImpact(target);
             return;
         }
-        if (isSkillReady(Skill.BLINK, now) && hasEnemy && this.distanceToSqr(target) > 64.0D) {
-            castBlink(target);
-            return;
-        }
         if (!isOverloaded()) {
             if (isSkillReady(Skill.COLLAPSE_BREAKDOWN, now) && hasEnemyNearby()
                     && scaling().hasUltimateSkills()) {
@@ -779,13 +775,6 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
     }
 
     /** 空间移动：无视距离贴到目标身边。 */
-    private void castBlink(@NotNull LivingEntity target) {
-        Vec3 behind = target.position().subtract(target.getLookAngle().scale(2.0D));
-        this.teleportTo(behind.x, target.getY(), behind.z);
-        this.getNavigation().stop();
-        putOnCooldown(Skill.BLINK);
-        playSoundAt(SoundEvents.ENDERMAN_TELEPORT, 1.0F, 0.7F);
-    }
 
     // 冲击（后缩 → 冲锋撞击）
 

@@ -17,6 +17,8 @@ import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecol
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.GraveWarblerEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.HeavyBombEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.HeavyBombTntEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.HeavyCrystalGuardianEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CrystalDomeEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.RampartEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.infected.InfEndermanEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.infected.InfPlayerEntity;
@@ -236,6 +238,14 @@ public class EntityTypeRegistry {
             registerMob("bonecrusher", 5f, 5f,
                     (type, level) -> new BonecrusherEntity(type, level, defaultResources("bonecrusher")),
                     BonecrusherEntity::createAttributes);
+
+    public static final RegistryObject<EntityType<HeavyCrystalGuardianEntity>> HEAVY_CRYSTAL_GUARDIAN =
+            registerMob("heavy_crystal_guardian", 2.4f, 3.9f,
+                    (type, level) -> new HeavyCrystalGuardianEntity(type, level, defaultResources("heavy_crystal_guardian")),
+                    HeavyCrystalGuardianEntity::createAttributes);
+
+    public static final RegistryObject<EntityType<CrystalDomeEntity>> CRYSTAL_DOME =
+            registerNoopEntity("crystal_dome", 14.0f, 8.0f, 1, 10, CrystalDomeEntity::new);
 
     public static final RegistryObject<EntityType<RampartEntity>> RAMPART =
             registerMob("rampart", 3.0f, 7.0f,

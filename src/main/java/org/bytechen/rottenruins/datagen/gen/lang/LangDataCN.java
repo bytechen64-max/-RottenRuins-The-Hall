@@ -497,6 +497,12 @@ public class LangDataCN extends LanguageProvider {
         // null：站桩、静默，屏幕上只会显示一块黑色矩形（占位名，可随时改）
         add("entity.rotten_ruins.null", "空无");
         add("item.rotten_ruins.null_spawn_egg", "空无刷怪蛋");
+        add("block.rotten_ruins.cold_anomaly_crystal", "冷异常不稳定晶矿");
+        add("block.rotten_ruins.heat_anomaly_crystal", "热异常不稳定晶矿");
+        add("block.rotten_ruins.acid_anomaly_crystal", "酸异常不稳定晶矿");
+        add("item.rotten_ruins.cold_unstable_crystal", "冷异常不稳定固态晶体");
+        add("item.rotten_ruins.heat_unstable_crystal", "热异常不稳定固态晶体");
+        add("item.rotten_ruins.acid_unstable_crystal", "酸异常不稳定固态晶体");
         add(RegisterItem.VOID_ESSENCE.get(), "虚空精粹");
         add(RegisterItem.RAMPART_SHIELD_SHARD.get(), "城墙碎盾");
         add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]凡界之学识§[/]");

@@ -42,7 +42,8 @@ public class RegisterItem {
 
     public static RegistryObject<Item> registerSimpleItem(String name) {
         return ITEMS.register(name, () -> new Item(new Item.Properties().stacksTo(64)));
-    }
+    
+}
 
     private static RegistryObject<Item> registerFilledManaBottle(String name) {
         return ITEMS.register(name,()->new Item(new Item.Properties().stacksTo(64).craftRemainder(MANA_BOTTLE.get())));
@@ -455,6 +456,9 @@ public class RegisterItem {
     public static final RegistryObject<Item> HEAVY_BOMB_SPAWN_EGG = registerSpawnEgg("heavy_bomb",EntityTypeRegistry.HEAVY_BOMB);
     public static final RegistryObject<Item> GRAVE_WARBLER_SPAWN_EGG = registerSpawnEgg("grave_warbler",EntityTypeRegistry.GRAVE_WARBLER);
     /** 炉石的刷怪蛋：不额外做贴图，直接用原版蛋形 + 两色染色。 */
+    public static final RegistryObject<Item> HEAVY_CRYSTAL_GUARDIAN_SPAWN_EGG =
+            registerSpawnEgg("heavy_crystal_guardian", EntityTypeRegistry.HEAVY_CRYSTAL_GUARDIAN);
+
     public static final RegistryObject<Item> HEARTHSTONE_SPAWN_EGG = registerSpawnEgg("hearthstone", EntityTypeRegistry.HEARTHSTONE, 0x2A1B2E, 0x9A7BB0);
     public static final RegistryObject<Item> RAMPART_SPAWN_EGG = registerSpawnEgg("rampart",EntityTypeRegistry.RAMPART);
     public static final RegistryObject<Item> COLLAPSAR_SPAWN_EGG = registerSpawnEgg("collapsar",EntityTypeRegistry.COLLAPSAR);
@@ -469,4 +473,26 @@ public class RegisterItem {
     public static final RegistryObject<Item> NULL_SPAWN_EGG =
             registerSpawnEgg("null", EntityTypeRegistry.NULL, 0x050608, 0xD8E0E8);
 
+    public static final RegistryObject<Item> HEAT_UNSTABLE_CRYSTAL = ITEMS.register("heat_unstable_crystal",
+            () -> new Item(new Item.Properties()));
+
+    public static final RegistryObject<Item> ACID_UNSTABLE_CRYSTAL = ITEMS.register("acid_unstable_crystal",
+            () -> new Item(new Item.Properties()));
+
+    public static final RegistryObject<Item> COLD_UNSTABLE_CRYSTAL = ITEMS.register("cold_unstable_crystal",
+            () -> new Item(new Item.Properties()));
+
+
+    // ---- 王庭腐质矿脉产物 ----
+    public static final RegistryObject<Item> CORRUPTED_COAL = registerSimpleItem("corrupted_coal");
+    public static final RegistryObject<Item> CORRUPTED_RAW_IRON = registerSimpleItem("corrupted_raw_iron");
+    public static final RegistryObject<Item> CORRUPTED_RAW_COPPER = registerSimpleItem("corrupted_raw_copper");
+    public static final RegistryObject<Item> CORRUPTED_RAW_GOLD = registerSimpleItem("corrupted_raw_gold");
+    public static final RegistryObject<Item> CORRUPTED_EMERALD = registerSimpleItem("corrupted_emerald");
+    public static final RegistryObject<Item> CORRUPTED_LAPIS = registerSimpleItem("corrupted_lapis");
+    public static final RegistryObject<Item> COLLAPSE_DIAMOND = registerSimpleItem("collapse_diamond");
+    public static final RegistryObject<Item> COMPILED_REDSTONE_DUST = registerSimpleItem("compiled_redstone_dust");
+    public static final RegistryObject<Item> CORRUPTED_IRON_INGOT = registerSimpleItem("corrupted_iron_ingot");
+    public static final RegistryObject<Item> CORRUPTED_COPPER_INGOT = registerSimpleItem("corrupted_copper_ingot");
+    public static final RegistryObject<Item> CORRUPTED_GOLD_INGOT = registerSimpleItem("corrupted_gold_ingot");
 }

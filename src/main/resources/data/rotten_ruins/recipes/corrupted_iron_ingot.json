@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "rotten_ruins:corrupted_raw_iron"
+  },
+  "result": "rotten_ruins:corrupted_iron_ingot",
+  "experience": 0.35,
+  "cookingtime": 200
+}

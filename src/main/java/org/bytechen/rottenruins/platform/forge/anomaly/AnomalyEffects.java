@@ -13,6 +13,7 @@ public final class AnomalyEffects {
             case HEAT -> HeatAnomalyAdaptationEffect.INSTANCE;
             case COLD -> ColdAnomalyAdaptationEffect.INSTANCE;
             case ACID -> AcidAnomalyAdaptationEffect.INSTANCE;
+            case COLLAPSE -> null;
         };
     }
 }

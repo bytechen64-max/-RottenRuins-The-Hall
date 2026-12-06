@@ -24,6 +24,11 @@ public class ModArmorItem extends ArmorItem {
         this.extras = List.of(extras);
     }
 
+    /** 该件盔甲附带的额外修饰器（供外部记账/清理）。 */
+    public List<Extra> extras() {
+        return extras;
+    }
+
     @Override
     public Multimap<Attribute, AttributeModifier> getDefaultAttributeModifiers(EquipmentSlot slot) {
         Multimap<Attribute, AttributeModifier> base = super.getDefaultAttributeModifiers(slot);
