@@ -16,6 +16,7 @@
 | 调整血肉庭园与王庭海洋的矿脉 | [庭园矿脉生成](garden-ores.md) |
 | 查看运行时接入、内容与平台边界 | [运行时与内容分层](runtime-boundaries.md) |
 | 编写本地化 Markdown 文档或在 GUI 中嵌入阅读器 | [Markdown 阅读器](markdown-gui.md) |
+| 调整索引查询阵列的开机校验动画与查询列表 | [索引查询阵列界面](index-query-array.md) |
 | 接入武器挥砍、范围命中、回调和刀光 | [武器挥砍接口](../slash-api.md) |
 | 准备升级版本、了解剩余耦合 | [版本迁移清单](migration-checklist.md) |
 | 新增法术、设置基础值、组合多个流派 | [法术定义与物品接入](spell-definition.md) |

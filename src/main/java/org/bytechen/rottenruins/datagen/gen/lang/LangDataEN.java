@@ -58,6 +58,33 @@ public class LangDataEN extends LanguageProvider {
                 "§9The knowledge of §[rrs:grad:#B26BFF:#341040:speed=0.4]the End§[/]§9 will carry you onward");
         add("gui.rotten_ruins.jade.crafting", "Crafting %s%% · ~%s s");
 
+        // ── Index Query Array / Silent Index System ──
+        add("gui.rotten_ruins.index_query.title", "Silent Index System");
+        add("gui.rotten_ruins.index_query.boot.booting", "Verifying");
+        add("gui.rotten_ruins.index_query.boot.success", "Verification passed — welcome to the Silent Index System");
+        add("gui.rotten_ruins.index_query.boot.line.1", "Linking index core");
+        add("gui.rotten_ruins.index_query.boot.line.2", "Reading entry signatures");
+        add("gui.rotten_ruins.index_query.boot.line.3", "Opening query channel");
+        add("gui.rotten_ruins.index_query.boot.skip", "Click to skip verification");
+        add("gui.rotten_ruins.index_query.boot.loading", "Loading index");
+        add("gui.rotten_ruins.index_query.progress", "Verification");
+        add("gui.rotten_ruins.index_query.ack.state", "Status: passed");
+        add("gui.rotten_ruins.index_query.list.title", "Query Index");
+        add("gui.rotten_ruins.index_query.org", "Gewuyuan");
+        add("gui.rotten_ruins.index_query.list.count", "Entries %s / %s");
+        add("gui.rotten_ruins.index_query.list.col.id", "ID");
+        add("gui.rotten_ruins.index_query.list.col.entry", "Entry");
+        add("gui.rotten_ruins.index_query.list.col.state", "State");
+        add("gui.rotten_ruins.index_query.list.empty", "Index empty — no entries recorded");
+        add("gui.rotten_ruins.index_query.list.empty.hint", "Query entries arrive in a later build");
+        add("gui.rotten_ruins.index_query.footer.esc", "ESC · Disconnect");
+        add("gui.rotten_ruins.index_query.footer.state", "Status: passed");
+
+        // ── Entry: Source Charge (body lives in assets/rotten_ruins/markdown/en_us/index/source_charge.md) ──
+        add("gui.rotten_ruins.index_query.detail.back", "ESC · Back to index");
+        add("gui.rotten_ruins.index_query.entry.source_charge.title", "Source Charge");
+        add("gui.rotten_ruins.index_query.entry.source_charge.state", "Filed");
+
         add("rotten_ruins.story.unknown", "Unknown story: %s");
         add("rotten_ruins.story.missing_ritual", "Ritual story unavailable. Check the fleshbed_start rule and its clocked story in the data pack.");
         add("rotten_ruins.story.respawn.first.0", "...You're back.\nDon't worry. See what's missing.");
@@ -94,6 +121,7 @@ public class LangDataEN extends LanguageProvider {
         add(RegisterItem.DEATH_DAGGER.get(), "Death Dagger");
         add(RegisterEffect.APOPTOSIS.get(), "Apoptosis");
         add("tooltip.rotten_ruins.death_dagger", "25% chance on hit to inflict Apoptosis I for 8 seconds");
+        add("tooltip.rotten_ruins.index_query_array.use", "Right-click to open the Silent Index System");
         add("death.attack.apoptosis", "%1$s died of apoptosis");
         add("death.attack.apoptosis.player", "%1$s died of apoptosis while fighting %2$s");
 
@@ -376,6 +404,7 @@ public class LangDataEN extends LanguageProvider {
         add(RegisterItem.CHIP_ENHANCED.get(), "Enhanced Chip");
         add(RegisterItem.CHIP_SCAN.get(), "Scanning Chip");
         add(RegisterItem.CHIP_EXTRACT.get(), "Extraction Chip");
+        add(RegisterItem.INDEX_QUERY_ARRAY.get(), "Index Query Array");
         add(RegisterBlock.GROUNDING_STAKE.get(), "Grounding Stake");
         add(RegisterBlock.SOURCE_WIRE.get(), "Source Wire");
         add(RegisterBlock.SOURCE_FILTER.get(), "Source Charge Filter");

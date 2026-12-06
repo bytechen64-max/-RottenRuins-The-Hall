@@ -265,6 +265,10 @@ public class ClientModEventHandler {
         event.enqueueWork(()->net.minecraft.client.gui.screens.MenuScreens.register(
                 org.bytechen.rottenruins.overworld.registry.SourceMenus.POTENTIAL_CRAFTING.get(),
                 org.bytechen.rottenruins.client.gui.PotentialCraftingScreen::new));
+        // 索引查询阵列：开机校验动画 + 查询列表（无槽位，纯几何绘制）
+        event.enqueueWork(()->net.minecraft.client.gui.screens.MenuScreens.register(
+                org.bytechen.rottenruins.overworld.registry.SourceMenus.INDEX_QUERY.get(),
+                org.bytechen.rottenruins.client.gui.IndexQueryScreen::new));
         event.enqueueWork(() -> ItemBlockRenderTypes.setRenderLayer(RegisterBlock.SOURCE_WIRE.get(), RenderType.cutout()));
         event.enqueueWork(() -> ItemProperties.register(RegisterItem.SIMPLE_FIELD_METER.get(),
                 ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "field_potential"),

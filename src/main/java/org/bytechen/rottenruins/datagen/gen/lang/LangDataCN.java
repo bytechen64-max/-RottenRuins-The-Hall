@@ -56,6 +56,35 @@ public class LangDataCN extends LanguageProvider {
                 "§9来自§[rrs:grad:#B26BFF:#341040:speed=0.4]终末§[/]§9的知识将祝你向前");
         add("gui.rotten_ruins.jade.crafting", "合成中 %s%% · 约 %s 秒");
 
+        // ── 索引查询阵列 / 缄默索引系统 ──
+        // 校验段的进度条上方只有一行字：正在进行校验；满格后才换成欢迎语。
+        add("gui.rotten_ruins.index_query.title", "缄默索引系统");
+        add("gui.rotten_ruins.index_query.boot.booting", "正在进行校验");
+        add("gui.rotten_ruins.index_query.boot.success", "校验成功，欢迎进入缄默索引系统");
+        add("gui.rotten_ruins.index_query.boot.line.1", "接入索引核心");
+        add("gui.rotten_ruins.index_query.boot.line.2", "读取条目签名");
+        add("gui.rotten_ruins.index_query.boot.line.3", "建立查询通道");
+        add("gui.rotten_ruins.index_query.boot.skip", "点击跳过校验");
+        add("gui.rotten_ruins.index_query.boot.loading", "正在载入索引");
+        add("gui.rotten_ruins.index_query.progress", "校验进度");
+        add("gui.rotten_ruins.index_query.ack.state", "校验状态：通过");
+        add("gui.rotten_ruins.index_query.list.title", "查询索引");
+        // 徽记标题里的组织名（矢量稿 <title> 为「格物院 · 六分」），界面只放组织名
+        add("gui.rotten_ruins.index_query.org", "格物院");
+        add("gui.rotten_ruins.index_query.list.count", "条目 %s / %s");
+        add("gui.rotten_ruins.index_query.list.col.id", "编号");
+        add("gui.rotten_ruins.index_query.list.col.entry", "条目");
+        add("gui.rotten_ruins.index_query.list.col.state", "状态");
+        add("gui.rotten_ruins.index_query.list.empty", "索引为空 —— 条目尚未录入");
+        add("gui.rotten_ruins.index_query.list.empty.hint", "查询条目将在后续写入");
+        add("gui.rotten_ruins.index_query.footer.esc", "ESC · 断开连接");
+        add("gui.rotten_ruins.index_query.footer.state", "校验状态：通过");
+
+        // ── 条目：源荷（正文在 assets/rotten_ruins/markdown/zh_cn/index/source_charge.md）──
+        add("gui.rotten_ruins.index_query.detail.back", "ESC · 返回索引");
+        add("gui.rotten_ruins.index_query.entry.source_charge.title", "源荷");
+        add("gui.rotten_ruins.index_query.entry.source_charge.state", "已归档");
+
         add("rotten_ruins.story.unknown", "未知剧情：%s");
         add("rotten_ruins.story.missing_ritual", "仪式剧情不可用，请检查剧情数据包中的 fleshbed_start 规则与固定时间剧情。");
         add("rotten_ruins.story.respawn.first.0", "……你回来了。\n别紧张。先看看自己有没有缺少什么吧。");
@@ -92,6 +121,7 @@ public class LangDataCN extends LanguageProvider {
         add(RegisterItem.DEATH_DAGGER.get(), "死亡匕首");
         add(RegisterEffect.APOPTOSIS.get(), "凋亡");
         add("tooltip.rotten_ruins.death_dagger", "攻击有25%概率施加凋亡 I，持续8秒");
+        add("tooltip.rotten_ruins.index_query_array.use", "右键打开缄默索引系统");
         add("death.attack.apoptosis", "%1$s因凋亡而死");
         add("death.attack.apoptosis.player", "%1$s在与%2$s战斗时因凋亡而死");
 
@@ -359,6 +389,7 @@ public class LangDataCN extends LanguageProvider {
         add(RegisterItem.CHIP_ENHANCED.get(), "增强芯片");
         add(RegisterItem.CHIP_SCAN.get(), "扫描芯片");
         add(RegisterItem.CHIP_EXTRACT.get(), "提取芯片");
+        add(RegisterItem.INDEX_QUERY_ARRAY.get(), "索引查询阵列");
         add(RegisterBlock.GROUNDING_STAKE.get(), "接地桩");
         add(RegisterBlock.SOURCE_WIRE.get(), "源导线");
         add(RegisterBlock.SOURCE_FILTER.get(), "源荷滤波器");

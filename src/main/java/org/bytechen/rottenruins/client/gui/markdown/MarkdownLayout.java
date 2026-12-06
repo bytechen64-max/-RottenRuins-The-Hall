@@ -43,25 +43,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-import static org.bytechen.rottenruins.client.gui.markdown.MarkdownTheme.BODY;
-import static org.bytechen.rottenruins.client.gui.markdown.MarkdownTheme.BORDER;
-import static org.bytechen.rottenruins.client.gui.markdown.MarkdownTheme.CANVAS;
-import static org.bytechen.rottenruins.client.gui.markdown.MarkdownTheme.MUTED;
-import static org.bytechen.rottenruins.client.gui.markdown.MarkdownTheme.SURFACE;
-import static org.bytechen.rottenruins.client.gui.markdown.MarkdownTheme.TEXT;
-
 /** A measured document in viewport-relative GUI pixels. Rebuilt only when its bounds change. */
 record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<String, Integer> anchors) {
     // Vanilla's synthetic bold draws an offset second copy of the WenKai strokes.
-    private static final Style HEADING = BODY.withColor(MarkdownTheme.EMPHASIS);
-    private static final Style MARKER = BODY.withColor(MUTED);
-    private static final Style CODE = Style.EMPTY.withColor(TEXT)
-            .withFont(ResourceLocation.fromNamespaceAndPath("minecraft", "uniform"));
     private static final int LINE_GAP = 3;
     private static final Pattern ANCHOR_PUNCTUATION = Pattern.compile("[^\\p{L}\\p{M}\\p{N}_ -]");
 
-    static MarkdownLayout measure(Font font, Node root, MarkdownResources resources, int width, int viewportHeight) {
-        Builder builder = new Builder(font, resources, viewportHeight);
+    static MarkdownLayout measure(Font font, Node root, MarkdownResources resources,
+                                  int width, int viewportHeight, MarkdownPalette palette) {
+        Builder builder = new Builder(font, resources, viewportHeight, palette);
         int height = builder.blocks(root, new Column(0, width), 0, 8);
         return new MarkdownLayout(height, List.copyOf(builder.elements), Map.copyOf(builder.anchors));
     }
@@ -78,14 +68,14 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
         }
     }
 
-    private record Line(int x, int y, int width, int height, float scale, FormattedCharSequence text)
-            implements Element {
+    private record Line(int x, int y, int width, int height, float scale, FormattedCharSequence text,
+                        int color) implements Element {
         @Override
         public void draw(GuiGraphics graphics, Font font, int offsetX, int offsetY) {
             graphics.pose().pushPose();
             graphics.pose().translate(offsetX + x, offsetY + y, 0);
             graphics.pose().scale(scale, scale, 1);
-            graphics.drawString(font, text, 0, MarkdownTheme.TEXT_ORIGIN_Y, TEXT, false);
+            graphics.drawString(font, text, 0, MarkdownTheme.TEXT_ORIGIN_Y, color, false);
             graphics.pose().popPose();
         }
 
@@ -138,14 +128,23 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
         private final Font font;
         private final MarkdownResources resources;
         private final int viewportHeight;
+        private final MarkdownPalette palette;
+        private final Style headingStyle;
+        private final Style markerStyle;
+        private final Style codeStyle;
         private final List<Element> elements = new ArrayList<>();
         private final Map<String, Integer> anchors = new HashMap<>();
         private final Map<String, Integer> nextAnchorSuffix = new HashMap<>();
 
-        private Builder(Font font, MarkdownResources resources, int viewportHeight) {
+        private Builder(Font font, MarkdownResources resources, int viewportHeight, MarkdownPalette palette) {
             this.font = font;
             this.resources = resources;
             this.viewportHeight = viewportHeight;
+            this.palette = palette;
+            this.headingStyle = palette.body().withColor(palette.emphasis());
+            this.markerStyle = palette.body().withColor(palette.muted());
+            this.codeStyle = Style.EMPTY.withColor(palette.text())
+                    .withFont(ResourceLocation.fromNamespaceAndPath("minecraft", "uniform"));
         }
 
         private int blocks(Node parent, Column column, int y, int gap) {
@@ -170,21 +169,21 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                     case 3 -> 1.25F;
                     default -> 1.0F;
                 };
-                int end = inline(node, column, y, HEADING, scale, Alignment.LEFT);
+                int end = inline(node, column, y, headingStyle, scale, Alignment.LEFT);
                 if (heading.getLevel() <= 2) {
-                    elements.add(new Rect(column.x(), end + 1, column.width(), 1, BORDER));
+                    elements.add(new Rect(column.x(), end + 1, column.width(), 1, palette.border()));
                     end += 4;
                 }
                 return end;
             }
             if (node instanceof Paragraph) {
-                return inline(node, column, y, BODY, 1, Alignment.LEFT);
+                return inline(node, column, y, palette.body(), 1, Alignment.LEFT);
             }
             if (node instanceof BlockQuote) {
                 int indent = Math.min(9, Math.max(0, column.width() - 24));
                 int end = blocks(node, column.inset(indent, 0), y + 2, 5) + 2;
                 if (indent >= 3) {
-                    elements.add(new Rect(column.x(), y, 2, end - y, BORDER));
+                    elements.add(new Rect(column.x(), y, 2, end - y, palette.border()));
                 }
                 return end;
             }
@@ -192,7 +191,7 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                 return list(list, column, y);
             }
             if (node instanceof ThematicBreak) {
-                elements.add(new Rect(column.x(), y + 3, column.width(), 1, BORDER));
+                elements.add(new Rect(column.x(), y + 3, column.width(), 1, palette.border()));
                 return y + 7;
             }
             if (node instanceof FencedCodeBlock code) {
@@ -231,7 +230,7 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                 if (item.getFirstChild() instanceof TaskListItemMarker task) {
                     marker = task.isChecked() ? "[x]" : "[ ]";
                 }
-                FormattedText markerText = FormattedText.of(marker, MARKER);
+                FormattedText markerText = FormattedText.of(marker, markerStyle);
                 int indent = font.width(markerText) + 6;
                 int markerEnd = text(markerText, column, y, 1, Alignment.LEFT);
                 int contentEnd = column.width() >= indent + 24
@@ -250,11 +249,11 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
             int end = y + 4;
             String code = source.endsWith("\n") ? source.substring(0, source.length() - 1) : source;
             for (String line : code.split("\n", -1)) {
-                end = text(FormattedText.of(line.replace("\t", "    "), CODE),
+                end = text(FormattedText.of(line.replace("\t", "    "), codeStyle),
                         column.inset(5, 5), end, 1, Alignment.LEFT);
             }
             end += 3;
-            elements.add(background, new Rect(column.x(), y, column.width(), end - y, SURFACE));
+            elements.add(background, new Rect(column.x(), y, column.width(), end - y, palette.surface()));
             return end;
         }
 
@@ -291,16 +290,16 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                 Column cellColumn = new Column(column.x() + left, right - left).inset(4, 4);
                 TableCell cell = cells.get(i);
                 if (stacked && row > 0) {
-                    end = inline(headers.get(i), cellColumn, end, HEADING, 1, Alignment.LEFT);
+                    end = inline(headers.get(i), cellColumn, end, headingStyle, 1, Alignment.LEFT);
                 }
                 int cellY = stacked ? end : y + 4;
-                Style style = cell.isHeader() ? HEADING : BODY;
+                Style style = cell.isHeader() ? headingStyle : palette.body();
                 Alignment alignment = stacked || cell.getAlignment() == null ? Alignment.LEFT : cell.getAlignment();
                 end = Math.max(end, inline(cell, cellColumn, cellY, style, 1, alignment) + 4);
             }
-            int color = row % 2 == 0 ? SURFACE : CANVAS;
+            int color = row % 2 == 0 ? palette.surface() : palette.canvas();
             elements.add(background, new Rect(column.x(), y, column.width(), end - y, color));
-            elements.add(new Rect(column.x(), end - 1, column.width(), 1, BORDER));
+            elements.add(new Rect(column.x(), end - 1, column.width(), 1, palette.border()));
             return end;
         }
 
@@ -323,7 +322,8 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                     case CENTER -> free / 2;
                     case LEFT -> 0;
                 };
-                elements.add(new Line(column.x() + margin, y, lineWidth, lineHeight - LINE_GAP, scale, line));
+                elements.add(new Line(column.x() + margin, y, lineWidth, lineHeight - LINE_GAP, scale, line,
+                        palette.text()));
                 y += lineHeight;
             }
             return lines.isEmpty() ? y + lineHeight : y;
@@ -352,18 +352,18 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
                     if (child instanceof Text text) {
                         append(text.getLiteral(), style);
                     } else if (child instanceof Code code) {
-                        append(code.getLiteral(), style.withColor(CODE.getColor()).withFont(CODE.getFont()));
+                        append(code.getLiteral(), style.withColor(codeStyle.getColor()).withFont(codeStyle.getFont()));
                     } else if (child instanceof HtmlInline html) {
                         append(html.getLiteral(), style);
                     } else if (child instanceof StrongEmphasis) {
                         visitChildren(child, style.getClickEvent() == null
-                                ? style.withColor(MarkdownTheme.EMPHASIS) : style);
+                                ? style.withColor(palette.emphasis()) : style);
                     } else if (child instanceof Emphasis) {
                         visitChildren(child, style.withItalic(true));
                     } else if (child instanceof Strikethrough) {
                         visitChildren(child, style.withStrikethrough(true));
                     } else if (child instanceof Link link) {
-                        visitChildren(child, linkStyle(link.getDestination(), style));
+                        visitChildren(child, linkStyle(link.getDestination(), style, palette));
                     } else if (child instanceof Image image) {
                         picture(image, style);
                     } else if (child instanceof SoftLineBreak) {
@@ -392,7 +392,7 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
             private void picture(Image image, Style style) {
                 var loaded = resources.image(image.getDestination());
                 if (loaded.isEmpty()) {
-                    append(plainText(image), style.withColor(MUTED).withItalic(true));
+                    append(plainText(image), style.withColor(palette.muted()).withItalic(true));
                     return;
                 }
                 flush();
@@ -407,7 +407,7 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
         }
     }
 
-    private static Style linkStyle(String destination, Style style) {
+    private static Style linkStyle(String destination, Style style, MarkdownPalette palette) {
         try {
             URI uri = new URI(destination);
             ClickEvent click;
@@ -419,7 +419,7 @@ record MarkdownLayout(int height, List<MarkdownLayout.Element> elements, Map<Str
             } else {
                 return style;
             }
-            return style.withColor(MarkdownTheme.LINK).withUnderlined(true).withClickEvent(click);
+            return style.withColor(palette.link()).withUnderlined(true).withClickEvent(click);
         } catch (URISyntaxException ignored) {
             return style;
         }

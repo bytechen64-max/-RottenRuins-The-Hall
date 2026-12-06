@@ -330,6 +330,10 @@ common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.cli
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.VerdictBeamRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.VerdictFieldRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.VerdictSwordDropRenderer
+# 索引查询阵列界面（client/gui/IndexQueryScreen）：和下面两个界面一样，只在 ClientModEventHandler
+# 的客户端屏幕注册里构造；菜单（content/item/IndexQueryMenu）里没有任何客户端类型，
+# 所以这条边只是"注册处认识屏幕类"，不是 gameplay / api / core 依赖。
+common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.gui.IndexQueryScreen
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.gui.PotentialCraftingScreen
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.gui.SourceMachineScreen
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.mask.block.DeathCoreRenderer

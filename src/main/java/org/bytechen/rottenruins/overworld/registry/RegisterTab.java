@@ -329,6 +329,7 @@ public class RegisterTab {
                         RegisterItem.CHIP_ENHANCED.get(),
                         RegisterItem.CHIP_SCAN.get(),
                         RegisterItem.CHIP_EXTRACT.get(),
+                        RegisterItem.INDEX_QUERY_ARRAY.get(),
                         RegisterItem.INF_ENDER_PEAR.get());
                         // 再兜底收本命名空间里尚未归类的物品（example_item 是占位图标，不展示）
                         Set<Item> claimed = new LinkedHashSet<>();

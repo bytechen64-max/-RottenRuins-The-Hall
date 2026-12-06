@@ -14,6 +14,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import org.bytechen.rottenruins.overworld.registry.items.*;
+import org.bytechen.rottenruins.content.item.IndexQueryArrayItem;
 import org.bytechen.rottenruins.content.magic.ManaPlateItem;
 import org.bytechen.rottenruins.content.magic.WandItem;
 import org.bytechen.rottenruins.core.magic.model.MagicType;
@@ -264,6 +265,16 @@ public class RegisterItem {
     public static final RegistryObject<Item> CHIP_ENHANCED = registerSimpleItem("chip_enhanced");
     public static final RegistryObject<Item> CHIP_SCAN = registerSimpleItem("chip_scan");
     public static final RegistryObject<Item> CHIP_EXTRACT = registerSimpleItem("chip_extract");
+
+    /**
+     * 索引查询阵列 —— 右键打开「缄默索引系统」。
+     *
+     * <p>行为只有一条：右键让服务端开菜单。开机校验动画（进度条 + 校验日志）、
+     * 「校验成功，欢迎进入缄默索引系统」和后面的查询列表都在
+     * {@code client/gui/IndexQueryScreen}；查询条目目前是空的，等数据源定下来再接。</p>
+     */
+    public static final RegistryObject<Item> INDEX_QUERY_ARRAY =
+            ITEMS.register("index_query_array", IndexQueryArrayItem::new);
 
 
     //死亡

@@ -7,16 +7,16 @@
       }
     ]
   },
-  "rip_body": {
-    "sounds": [
-      "rotten_ruins:rip_body"
-    ],
-    "subtitle": "subtitles.rotten_ruins.rip_body"
-  },
   "collapse_burst": {
     "sounds": [
       "rotten_ruins:collapse_burst"
     ],
     "subtitle": "subtitles.rotten_ruins.collapse_burst"
+  },
+  "rip_body": {
+    "sounds": [
+      "rotten_ruins:rip_body"
+    ],
+    "subtitle": "subtitles.rotten_ruins.rip_body"
   }
 }

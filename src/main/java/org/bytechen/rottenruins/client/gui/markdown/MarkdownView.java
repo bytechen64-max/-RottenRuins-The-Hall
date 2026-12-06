@@ -42,6 +42,7 @@ public final class MarkdownView extends AbstractWidget {
     private final Node document;
     private final MarkdownResources resources;
     private final Predicate<Style> linkHandler;
+    private final MarkdownPalette palette;
     private MarkdownLayout layout;
     private int layoutHeightLimit;
     private double scroll;
@@ -49,22 +50,30 @@ public final class MarkdownView extends AbstractWidget {
     private ContentPress contentPress;
     private boolean contentDragging;
 
-    private MarkdownView(Font font, Node document, MarkdownResources resources, Predicate<Style> linkHandler) {
+    private MarkdownView(Font font, Node document, MarkdownResources resources, Predicate<Style> linkHandler,
+                         MarkdownPalette palette) {
         super(0, 0, 0, 0, Component.translatable("rotten_ruins.gui.markdown.title"));
         this.font = font;
         this.document = document;
         this.resources = resources;
         this.linkHandler = linkHandler;
+        this.palette = palette;
     }
 
     /** The identifier has no language prefix or .md suffix. Set the viewport with {@link #setBounds}. */
     public static MarkdownView load(Minecraft minecraft, ResourceLocation id, Predicate<Style> linkHandler)
             throws IOException {
+        return load(minecraft, id, linkHandler, MarkdownPalette.DEFAULT);
+    }
+
+    /** 同上，但换一套配色：黑白界面里的内嵌视图用 {@link MarkdownPalette#MONOCHROME}。 */
+    public static MarkdownView load(Minecraft minecraft, ResourceLocation id, Predicate<Style> linkHandler,
+                                    MarkdownPalette palette) throws IOException {
         var resources = new MarkdownResources(minecraft.getResourceManager(), id,
                 minecraft.getLanguageManager().getSelected());
         String source = resources.read();
         try {
-            return new MarkdownView(minecraft.font, PARSER.parse(source), resources, linkHandler);
+            return new MarkdownView(minecraft.font, PARSER.parse(source), resources, linkHandler, palette);
         } catch (IllegalArgumentException failure) {
             throw new IOException("Cannot parse Markdown document " + id, failure);
         }
@@ -86,7 +95,8 @@ public final class MarkdownView extends AbstractWidget {
         int oldMax = maxScroll();
         double progress = oldMax == 0 ? 0 : scroll / oldMax;
         if (layout == null || width != getWidth() || heightLimit != layoutHeightLimit) {
-            layout = MarkdownLayout.measure(font, document, resources, width - SCROLLBAR_SPACE, heightLimit);
+            layout = MarkdownLayout.measure(font, document, resources, width - SCROLLBAR_SPACE, heightLimit,
+                    palette);
             layoutHeightLimit = heightLimit;
         }
         setWidth(width);
@@ -114,9 +124,9 @@ public final class MarkdownView extends AbstractWidget {
         if (maxScroll() > 0) {
             int x = scrollbarX();
             int thumbTop = thumbTop();
-            graphics.fill(x, getY(), x + SCROLLBAR_WIDTH, getY() + getHeight(), MarkdownTheme.SURFACE);
+            graphics.fill(x, getY(), x + SCROLLBAR_WIDTH, getY() + getHeight(), palette.surface());
             int color = thumbGrab >= 0 || (isHovered() && mouseX >= contentRight())
-                    ? 0xFF8B949E : 0xFF484F58;
+                    ? palette.scrollThumbHover() : palette.scrollThumb();
             graphics.fill(x, thumbTop, x + SCROLLBAR_WIDTH, thumbTop + thumbHeight(), color);
         }
     }
