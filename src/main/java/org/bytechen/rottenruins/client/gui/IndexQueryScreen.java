@@ -420,8 +420,8 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
     private void renderList(GuiGraphics graphics, long elapsed, int mouseX, int mouseY) {
         float alpha = Mth.clamp(elapsed / (float) (FADE_MS + 120L), 0F, 1F);
         if (this.listFadeAt != 0L) {
-            // 阅读态收回结束后，列表别直接"砰"地出现
-            alpha = Math.min(alpha, Mth.clamp((Util.getMillis() - this.listFadeAt) / 180F, 0F, 1F));
+            // 阅读态收回结束后列表直接接上：不再淡入一次，否则「查询索引」会再闪一下
+            alpha = 1F;
         }
         drawEmblem(graphics, 1F, 1F + 0.03F * Mth.sin(elapsed / 420F), 1F);
         int x = this.leftPos, y = this.topPos;
@@ -472,7 +472,7 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
         // 底栏
         graphics.fill(x + 16, y + 172, x + this.imageWidth - 16, y + 173, fade(RULE, alpha));
         graphics.drawString(this.font, Component.translatable("gui.rotten_ruins.index_query.footer.esc"),
-                x + 16, y + 180, fade(TEXT_FAINT, alpha), false);
+                x + 16, y + 178, fade(TEXT_FAINT, alpha), false);
         String state = Component.translatable("gui.rotten_ruins.index_query.footer.state").getString();
         graphics.drawString(this.font, state, x + this.imageWidth - 16 - this.font.width(state), y + 180,
                 fade(SUCCESS_DIM, alpha), false);
@@ -513,8 +513,9 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
      * 阅读态的边框：只在正文区外画东西（编号 / 标题 / 状态一行、分隔线、底栏）。
      * 正文本身由嵌入的 {@link MarkdownView} 在控件绘制阶段画，这里不碰那块矩形。
      *
-     * <p>打开时面板会先长大、正文区随之从上往下扫开：未扫到的部分用面板色盖住，
-     * 扫描边缘留一条白线；顶栏文字与底栏跟着进度淡入。收回时同一套进度倒放。</p>
+     * <p>顶栏第一格故意和列表页画同一行「查询索引」（同位置、同颜色）：切页时这行字不动，
+     * 编号 / 标题 / 状态挂在它后面，所以进入和返回时都不会出现"文字淡出再淡入"的闪。
+     * 只有正文区做展开遮罩——未扫到的部分用面板色盖住，扫描边缘留一条白线。</p>
      */
     private void renderEntryChrome(GuiGraphics graphics) {
         float reveal = this.readingScale;
@@ -522,14 +523,17 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
         int x = this.leftPos, y = this.topPos;
         drawHeader(graphics, 1F);
 
-        graphics.drawString(this.font, this.openEntry.code(), x + 16, y + 62,
-                fade(TEXT_FAINT, reveal), false);
-        graphics.drawString(this.font, Component.translatable(this.openEntry.titleKey()), x + 68, y + 62,
-                fade(ACCENT, reveal), false);
+        Component section = Component.translatable("gui.rotten_ruins.index_query.list.title");
+        graphics.drawString(this.font, section, x + 16, y + 62, ACCENT, false);
+        int codeX = x + 16 + this.font.width(section) + 14;
+        graphics.drawString(this.font, this.openEntry.code(), codeX, y + 62, TEXT_FAINT, false);
+        int titleX = codeX + this.font.width(this.openEntry.code()) + 12;
+        graphics.drawString(this.font, Component.translatable(this.openEntry.titleKey()), titleX, y + 62,
+                ACCENT, false);
         Component state = Component.translatable(this.openEntry.stateKey());
         graphics.drawString(this.font, state, x + this.imageWidth - 16 - this.font.width(state), y + 62,
-                fade(SUCCESS_DIM, reveal), false);
-        graphics.fill(x + 16, y + 74, x + this.imageWidth - 16, y + 75, fade(RULE, reveal));
+                SUCCESS_DIM, false);
+        graphics.fill(x + 16, y + 74, x + this.imageWidth - 16, y + 75, RULE);
 
         int shown = Math.round(this.viewH * reveal);
         if (shown < this.viewH) {
@@ -544,12 +548,12 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
         }
 
         int footerY = y + this.imageHeight - ENTRY_VIEW_BOTTOM_PAD + 6;
-        graphics.fill(x + 16, footerY - 6, x + this.imageWidth - 16, footerY - 5, fade(RULE, reveal));
+        graphics.fill(x + 16, footerY - 6, x + this.imageWidth - 16, footerY - 5, RULE);
         graphics.drawString(this.font, Component.translatable("gui.rotten_ruins.index_query.detail.back"),
-                x + 16, footerY, fade(TEXT_FAINT, reveal), false);
+                x + 16, footerY, TEXT_FAINT, false);
         String tag = "RRS // IX-01";
         graphics.drawString(this.font, tag, x + this.imageWidth - 16 - this.font.width(tag), footerY,
-                fade(SUCCESS_DIM, reveal), false);
+                SUCCESS_DIM, false);
     }
 
     // ══════════════════════════════════════════════════════════════

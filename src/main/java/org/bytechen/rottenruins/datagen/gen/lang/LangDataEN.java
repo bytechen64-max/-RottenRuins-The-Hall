@@ -121,6 +121,23 @@ public class LangDataEN extends LanguageProvider {
         add(RegisterItem.DEATH_DAGGER.get(), "Death Dagger");
         add(RegisterEffect.APOPTOSIS.get(), "Apoptosis");
         add("tooltip.rotten_ruins.death_dagger", "25% chance on hit to inflict Apoptosis I for 8 seconds");
+        add(RegisterItem.WITHERED_BLADE.get(), "Withered Blade");
+        add("tooltip.rotten_ruins.withered_blade", "30% chance on hit to inflict Wither I for 3 seconds");
+        add("tooltip.rotten_ruins.withered_blade.skulls", "Every 5th swing hurls a blue wither skull forward");
+        // Anomaly long gun: two chambers, right-click to load, left-click to fire
+        add(RegisterItem.ANOMALY_LONG_GUN.get(), "Anomaly Long Gun");
+        add(EntityTypeRegistry.ANOMALY_LONG_GUN_PROJECTILE.get(), "Anomaly Slug");
+        add("tooltip.rotten_ruins.anomaly_long_gun.usage",
+                "Right-click with an anomaly extract in the off hand to load one round (mixing is allowed)");
+        add("tooltip.rotten_ruins.anomaly_long_gun.fire",
+                "Left-click to fire; the slug applies the anomaly loaded into it");
+        add("tooltip.rotten_ruins.anomaly_long_gun.chamber", "Chamber %s: %s");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.empty", "Empty");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.heat", "Heat anomaly");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.cold", "Cold anomaly");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.acid", "Acid anomaly");
+        add("message.rotten_ruins.anomaly_long_gun.empty", "Both chambers are empty");
+        add("message.rotten_ruins.anomaly_long_gun.full", "Both chambers are full");
         add("tooltip.rotten_ruins.index_query_array.use", "Right-click to open the Silent Index System");
         add("death.attack.apoptosis", "%1$s died of apoptosis");
         add("death.attack.apoptosis.player", "%1$s died of apoptosis while fighting %2$s");

@@ -18,9 +18,11 @@
 | `content/combat/slash/verdict` | 天穹裁决参数：淡蓝白着色器刀光与独立裁决伤害回调 |
 | `content/combat/slash/axe` | 斧类劈砍参数与粗制斧物品类 |
 | `content/combat/slash/dagger` | 匕首突刺参数 |
+| `content/combat/slash/withered` | 凋零之刃参数：粒子刀光（客户端渲染器 `rotten_ruins:withered_particles`），命中挂凋零、每五刀甩一颗蓝色凋零头颅 |
 
 接入武器为 `rotten_ruins:true_copper`、`rotten_ruins:domerite_sword`、天穹裁决 `rotten_ruins:domerite_longsword`、
-`rotten_ruins:domerite_axe`、`rotten_ruins:crude_axe` 与 `rotten_ruins:death_dagger`。其他特殊武器保持各自现有攻击行为。
+`rotten_ruins:domerite_axe`、`rotten_ruins:crude_axe`、`rotten_ruins:death_dagger` 与凋零之刃 `rotten_ruins:withered_blade`。
+其他特殊武器保持各自现有攻击行为。
 
 通用挥砍通过玩家攻击力属性取得力量加成。天穹裁决保留独立伤害模型：普通伤害为 25 + 力量加成 + 附魔，力量每级增加 3 点并随基础部分参与暴击；额外 5 点直伤保持固定。右键技能数值不受此调整影响。
 

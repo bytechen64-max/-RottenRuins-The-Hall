@@ -84,3 +84,41 @@ S2C 的 `syncData`／`applySyncData` 仍只传进度，与持久化字段分开�
 
 实机／视觉仍由用户验收：对照不同 hall 攻击累积、盾牌与吸收排除、适应与衰减、死亡／重进存档，
 并检查骷髅第 6 发的半透明贴图、穿墙追踪、连续接触伤害、100 tick 消失时喷射粒子和普通弹体爆炸。
+
+## 异常长铳（玩家武器）
+
+### 分层与入口
+
+- `core/anomaly/AnomalyMagazine`：双弹槽的装填／取弹顺序（槽 0 先于槽 1），不可变快照，不引用游戏类型。
+- `gameplay/anomaly/AnomalyGunImpact`：一发命中的异常结算。玩家只挂 `AnomalyDamageSource`，交给既有
+  `AnomalyDamageInbox → AnomalyEngine → AnomalyCapability` 链路累积进度；非玩家生物没有异常能力，
+  改为即时残留（热点燃、冷缓慢＋冻结、纳酸腐蚀随机护甲）。
+- `content/anomaly/AnomalyLongGunProjectile`：弹丸实体，无重力、2.6 格/tick、40 tick 自灭，
+  同步一个 byte 的弹药类型。
+- `overworld/registry/items/AnomalyLongGunItem`：物品本身只声明参数与读写 ItemStack NBT，不保存玩家状态。
+- 客户端入口 `client/gun/AnomalyLongGunClientHandler` 挂 `InputEvent.InteractionKeyMappingTriggered`：
+  持枪时取消那一刀近战并发送 `AnomalyLongGunFirePacket`（走既有 `UniversalPacket` + `PacketActionRegistry`，
+  不新增包序号）。服务端在 `AnomalyLongGunItem#tryFire` 里自行校验主手、弹槽与冷却。
+- 渲染入口：1.20.1 的物品 ISTER 只能从 `Item#initializeClient` 取得，`client/entity/render/impl/AnomalyLongGunItemRenderer`
+  只负责按 NBT 隐藏骨骼，不含玩法判断；这两条耦合已登记在 `tools/architecture/reviewed-coupling.txt`。
+
+### 状态与模型骨骼
+
+两个弹槽写在 ItemStack NBT：`ChamberA` / `ChamberB`，值为 `heat` / `cold` / `acid`，缺省即空槽。
+两组骨骼同一时刻只显示一个：A2／B2 空槽、A3／B3 热、A4／B4 纳酸、A5／B5 冷，由渲染器在
+`preRender` 里对 `BakedGeoModel#getBone` 逐个 `setHidden`。模型缓存为该物品独占，不跨物品泄漏。
+
+右键（副手持 `heat/cold/acid_anomaly_extract`）装入第一个空槽并消耗 1 个，允许两槽混装；
+左键按「A → B」顺序发射并扣掉该槽。左键与右键分别有 10 / 8 tick 冷却（走原版 `ItemCooldowns`）。
+单发基础伤害 6，每次命中累积 2 点对应异常，同一攻击者／目标／类型间隔 10 tick。
+
+### 资源与验证
+
+资源为 `geo/anomaly_long_gun*.geo.json`（`format_version` 必须落在 GeckoLib 4.8.4 已知枚举内，
+Blockbench 的 `1.21.110` 需改写为 `1.21.20`）、`animations/anomaly_long_gun*.animation.json`
+（`attack` 后坐、`reload` 装填，均为触发式动画）、`textures/item/anomaly_long_gun*.png` 与
+`models/item/anomaly_long_gun.json`（手写模型，已在 `ItemGenData` 白名单内）。
+
+构建层验证：`checkArchitectureDependencies`、核心空 classpath 编译与 `build -x test` 全部通过。
+实机／视觉仍由用户验收：装填混装、两组骨骼显隐切换、左键发射与命中三系异常、两种冷却、
+第三人称的 `attack` / `reload` 动画以及弹丸飞行与命中粒子。

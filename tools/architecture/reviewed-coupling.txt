@@ -39,6 +39,11 @@ client-forge | client/combat/slash/trail/SlashTrailShaders.java -> net.minecraft
 client-forge | client/combat/slash/trail/SlashTrailShaders.java -> net.minecraftforge.client.event.RegisterShadersEvent
 client-forge | client/combat/slash/trail/SlashTrailShaders.java -> net.minecraftforge.eventbus.api.SubscribeEvent
 client-forge | client/combat/slash/trail/SlashTrailShaders.java -> net.minecraftforge.fml.common.Mod
+# 凋零之刃的粒子刀光：客户端 MOD 总线注册一个 SlashTrail 渲染器 key，纯表现、不进服务端。
+client-forge | client/combat/slash/trail/WitheredParticleTrail.java -> net.minecraftforge.api.distmarker.Dist
+client-forge | client/combat/slash/trail/WitheredParticleTrail.java -> net.minecraftforge.eventbus.api.SubscribeEvent
+client-forge | client/combat/slash/trail/WitheredParticleTrail.java -> net.minecraftforge.fml.common.Mod
+client-forge | client/combat/slash/trail/WitheredParticleTrail.java -> net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent
 client-forge | client/combat/slash/trail/anchors/AnchorProfiles.java -> net.minecraftforge.api.distmarker.Dist
 client-forge | client/combat/slash/trail/anchors/AnchorProfiles.java -> net.minecraftforge.client.event.RegisterClientReloadListenersEvent
 client-forge | client/combat/slash/trail/anchors/AnchorProfiles.java -> net.minecraftforge.eventbus.api.SubscribeEvent
@@ -164,6 +169,14 @@ client-forge | client/gui/wheel/WheelI18n.java -> net.minecraftforge.api.distmar
 client-forge | client/gui/wheel/WheelI18n.java -> net.minecraftforge.api.distmarker.OnlyIn
 client-forge | client/gui/wheel/WheelRenderer.java -> net.minecraftforge.api.distmarker.Dist
 client-forge | client/gui/wheel/WheelRenderer.java -> net.minecraftforge.api.distmarker.OnlyIn
+# 异常长铳的左键入口：Forge 1.20.1 没有 RegisterClientExtensionsEvent，左键只能用
+# InputEvent.InteractionKeyMappingTriggered 拦；与 VoidSwordClientHandler 同一条侧入口
+# （ClientPacketHandlers#register 里挂总线），只发 C2S 申请、不进服务端。
+client-forge | client/gun/AnomalyLongGunClientHandler.java -> net.minecraftforge.api.distmarker.Dist
+client-forge | client/gun/AnomalyLongGunClientHandler.java -> net.minecraftforge.api.distmarker.OnlyIn
+client-forge | client/gun/AnomalyLongGunClientHandler.java -> net.minecraftforge.client.event.InputEvent
+client-forge | client/gun/AnomalyLongGunClientHandler.java -> net.minecraftforge.common.MinecraftForge
+client-forge | client/gun/AnomalyLongGunClientHandler.java -> net.minecraftforge.eventbus.api.EventPriority
 client-forge | client/infection/ClientPacketHandlers.java -> net.minecraftforge.api.distmarker.Dist
 client-forge | client/infection/ClientPacketHandlers.java -> net.minecraftforge.api.distmarker.OnlyIn
 client-forge | client/infection/ClientPacketHandlers.java -> net.minecraftforge.common.capabilities.Capability
@@ -309,6 +322,7 @@ common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.cli
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.GeoEntityRender
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.GeoProjectileRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.SkillProjectileRenderer
+common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.AnomalyLongGunProjectileRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.BlackHoleRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.CollapseRenderer
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.CrimsonVowChargeRenderer
@@ -486,6 +500,12 @@ common-client | network/s2c/EffectSyncPacket.java -> org.bytechen.rottenruins.cl
 common-client | network/s2c/S2COpenDifficultySelectPacket.java -> org.bytechen.rottenruins.client.network.CommonPacketHandlers
 common-client | overworld/registry/ClientRenderRegistry.java -> org.bytechen.rottenruins.client.entity.IGeoLayerProvider
 common-client | overworld/registry/ClientRenderRegistry.java -> org.bytechen.rottenruins.client.entity.IGeoModelBehavior
+# 异常长铳：1.20.1 的物品 ISTER 只能从 Item#initializeClient 挂出去（没有客户端侧
+# 注册事件），与 BaseGlowingGeoItem 同一条既有债务；渲染器只做 A/B 骨骼显隐，不承载逻辑。
+common-client | overworld/registry/items/AnomalyLongGunItem.java -> net.minecraft.client.model.HumanoidModel
+common-client | overworld/registry/items/AnomalyLongGunItem.java -> net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer
+common-client | overworld/registry/items/AnomalyLongGunItem.java -> net.minecraftforge.client.extensions.common.IClientItemExtensions
+common-client | overworld/registry/items/AnomalyLongGunItem.java -> org.bytechen.rottenruins.client.entity.render.impl.AnomalyLongGunItemRenderer
 common-client | overworld/registry/items/BaseGlowingGeoItem.java -> net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer
 common-client | overworld/registry/items/BaseGlowingGeoItem.java -> net.minecraftforge.client.extensions.common.IClientItemExtensions
 common-client | overworld/registry/items/CrimsonVow.java -> org.bytechen.rottenruins.client.fx.effects.FlameFxEffect

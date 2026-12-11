@@ -36,6 +36,9 @@ public class NetworkHelper {
         // UniversalPacket 只需要一个 action 处理器注册，不用新增 registerMessage
         org.bytechen.rottenruins.network.c2s.VoidSwordStrikePacket.register();
 
+        // 异常长铳的左键发射：客户端只报"我按了左键"，弹槽 / 冷却 / 是否空枪由服务端判定。
+        org.bytechen.rottenruins.network.c2s.AnomalyLongGunFirePacket.register();
+
         // 魔法星图 GUI 的槽位操作（放入 / 取出 / 槽间移动 / 选中 / 请求同步）。
         // 走同一套 UniversalPacket + action 分发，不新增包序号。
         MagicPoolActionPacket.register();

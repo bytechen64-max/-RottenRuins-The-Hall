@@ -11,6 +11,7 @@ import net.minecraftforge.fml.common.Mod;
 import org.bytechen.rottenruins.api.combat.slash.ISlashWeapon;
 import org.bytechen.rottenruins.gameplay.combat.slash.SlashElementInfusion;
 import org.bytechen.rottenruins.gameplay.combat.slash.SlashEngine;
+import org.bytechen.rottenruins.gameplay.combat.slash.WitheredBladeVolley;
 
 /** Forge event entry only; combat state and settlement belong to SlashEngine. */
 @Mod.EventBusSubscriber(modid = "rotten_ruins", bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -28,7 +29,14 @@ public final class SlashServer {
         if (event.getEntity() != null && !event.getEntity().level().isClientSide) SlashElementInfusion.tick(event.getEntity());
     }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) SlashEngine.logout(player);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            SlashEngine.logout(player);
+            // 凋零之刃的挥砍计数同样按会话存活：登出即丢弃，避免 UUID 账本无限增长。
+            WitheredBladeVolley.clear(player);
+        }
     }
-    @SubscribeEvent public static void stop(ServerStoppedEvent event) { SlashEngine.clearAll(); }
+    @SubscribeEvent public static void stop(ServerStoppedEvent event) {
+        SlashEngine.clearAll();
+        WitheredBladeVolley.clearAll();
+    }
 }

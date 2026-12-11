@@ -62,7 +62,9 @@ public class ItemGenData extends ItemModelProvider {
             "crude_living_helmet", "crude_living_chestplate", "crude_living_leggings", "crude_living_boots",
             "dreamlike_helmet", "dreamlike_chestplate", "dreamlike_leggings", "dreamlike_boots",
             // 铭刻之钟：暂无专属贴图，模型借原版时钟
-            "inscribed_bell"
+            "inscribed_bell",
+            // 异常长铳：GeckoLib 模型 + builtin/entity + 自定义 display，模型手写
+            "anomaly_long_gun"
     );
 
     /** 没有专属贴图的刷怪蛋：用原版蛋形模板；进不进创造栏由 {@code RegisterTab} 决定。 */

@@ -29,6 +29,7 @@ import net.minecraft.world.level.levelgen.placement.CaveSurface;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
 import org.bytechen.rottenruins.overworld.registry.HallDimensions;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
+import org.bytechen.rottenruins.platform.minecraft.worldgen.RadialFalloffDensity;
 
 import java.util.List;
 import java.util.OptionalLong;
@@ -140,8 +141,11 @@ public final class FleshDimensionData {
         HolderGetter<NormalNoise.NoiseParameters> noises = context.lookup(Registries.NOISE);
 
         // 大陆噪声同时驱动海盆深度与生物群系，yScale=0 防止群系随高度漂移。
-        DensityFunction continents = DensityFunctions.flatCache(
-                DensityFunctions.noise(noises.getOrThrow(HallNoiseData.CONTINENTS), 1.0D, 0.0D));
+        // 再套一层径向重映射（RadialFalloff）：世界中心陆地密集、向外单调稀疏、
+        // 外圈收敛成连续外海；同一个节点同时进入气候与地形，两者不会脱钩。
+        DensityFunction continents = new RadialFalloffDensity(
+                DensityFunctions.flatCache(
+                        DensityFunctions.noise(noises.getOrThrow(HallNoiseData.CONTINENTS), 1.0D, 0.0D)));
         DensityFunction terrainNoise = DensityFunctions.noise(noises.getOrThrow(TERRAIN_NOISE), 1.0D, 0.0D);
         DensityFunction detailNoise = DensityFunctions.noise(noises.getOrThrow(DETAIL_NOISE), 1.0D, 0.0D);
         // c <= -0.1 为深海，c >= 0.15 为内陆，中间连续过渡为海岸。

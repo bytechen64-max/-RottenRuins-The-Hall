@@ -81,6 +81,9 @@ public final class ClientPacketHandlers {
         // 挂在同一个 Forge 总线上，所以和上面的 tooltip 钩子一样走 addListener。
         org.bytechen.rottenruins.client.VoidSwordClientHandler.register();
 
+        // 异常长铳：持枪时左键取消近战、改发发射请求（同一根 Forge 总线）。
+        org.bytechen.rottenruins.client.gun.AnomalyLongGunClientHandler.register();
+
         // 魔法星图：M 键打开界面（按键映射在 ClientModEventHandler 里注册）。
         org.bytechen.rottenruins.client.MagicClientHandler.register();
 

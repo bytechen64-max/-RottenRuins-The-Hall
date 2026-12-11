@@ -227,7 +227,9 @@ public class RegisterTab {
                         RegisterItem.DEATH_DAGGER.get(),
                         RegisterItem.TRUE_COPPER.get(),
                         RegisterItem.CRIMSON_VOW.get(),
-                        RegisterItem.SILENT_DAYLIGHT.get());
+                        RegisterItem.SILENT_DAYLIGHT.get(),
+                        RegisterItem.WITHERED_BLADE.get(),
+                        RegisterItem.ANOMALY_LONG_GUN.get());
                         // 两套盔甲：粗制活体 / 如梦
                         items(output,
                         RegisterItem.CRUDE_LIVING_HELMET.get(),

@@ -69,6 +69,8 @@ public class RecipeProviderData extends RecipeProvider {
         // domerite 工具：domerite_ingot 为刃材，domite_crystal 为柄材
         addDomeriteToolRecipes(consumer);
 
+        addWitheredBladeRecipe(consumer);
+
         addSandstoneVariantRecipes(consumer);
 
         addFleshRiftRecipe(consumer);
@@ -556,6 +558,30 @@ public class RecipeProviderData extends RecipeProvider {
                 .define('S', stick)
 
                 .unlockedBy("has_domerite_ingot", has(ingot))
+                .save(consumer);
+    }
+
+    /**
+     * 凋零之刃：正中一把钻石剑，上下各一颗凋零头颅，左右两列共 6 个灵魂土。
+     *
+     * <pre>
+     * 土 头 土
+     * 土 剑 土
+     * 土 头 土
+     * </pre>
+     *
+     * <p>用钻石剑当合成基材而不是钻石 + 木棍：这把剑的属性与钻石剑完全同级，
+     * 从既有武器"喂"出来比重新拼一遍更贴合"把凋零灌进现成的剑"的设定。</p>
+     */
+    private void addWitheredBladeRecipe(Consumer<FinishedRecipe> consumer) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, RegisterItem.WITHERED_BLADE.get())
+                .pattern("SWS")
+                .pattern("SDS")
+                .pattern("SWS")
+                .define('S', Items.SOUL_SOIL)
+                .define('W', Items.WITHER_SKELETON_SKULL)
+                .define('D', Items.DIAMOND_SWORD)
+                .unlockedBy("has_wither_skeleton_skull", has(Items.WITHER_SKELETON_SKULL))
                 .save(consumer);
     }
 

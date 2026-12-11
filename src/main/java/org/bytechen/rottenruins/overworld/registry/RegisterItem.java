@@ -154,6 +154,12 @@ public class RegisterItem {
                     () -> new BaseGlowingGeoItem(
                             new Item.Properties().stacksTo(64), "heat_anomaly_extract", true));
 
+    // ---- 异常长铳 ----
+    // 左键发射异常弹丸，副手持上面三种提取物右键装填；两个弹槽的显示由模型骨骼
+    // A2~A5 / B2~B5 决定，不走 GeoItemRenderManager 的通用渲染器（见 AnomalyLongGunItemRenderer）。
+    public static final RegistryObject<Item> ANOMALY_LONG_GUN = ITEMS.register("anomaly_long_gun",
+            AnomalyLongGunItem::new);
+
     // ---- 王庭异常素材 ----
     // 三件王庭物质，各自承载一种异常损失：冰晶 → 冷、虚火 → 热、酸腐甲 → 纳酸。
     // 工作台里「左右两列铁锭 + 上下金锭」换成本系的异常提取物（见 RecipeProviderData）。
@@ -191,6 +197,15 @@ public class RegisterItem {
             () -> new DomeriteHoe(new Item.Properties()));
     public static final RegistryObject<Item> DOMERITE_LONGSWORD = ITEMS.register("domerite_longsword",
             () -> new DomeriteLongsword(new Item.Properties()));
+
+    /**
+     * 凋零之刃 —— 钻石剑同级属性、双倍耐久，接挥砍体系。
+     *
+     * <p>命中 30% 概率挂凋零 3 秒；每挥砍 5 刀朝面向方向甩一颗蓝色凋零头颅。
+     * 配方：正中钻石剑、上下各一颗凋零头颅、左右两列共 6 个灵魂土。</p>
+     */
+    public static final RegistryObject<Item> WITHERED_BLADE = ITEMS.register("withered_blade",
+            WitheredBlade::new);
 
     // ══════════════════════════════════════════════════════════════
     // 魔法体系 · 物品

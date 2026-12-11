@@ -23,6 +23,27 @@
 `surreal_cells` 提供岛体／空洞布局的世界种子变化。几何以绝对世界坐标计算，负坐标
 使用 floorDiv；不按区块随机拼装，不依赖邻块生成顺序，不保存玩家、世界或服务器对象。
 
+## 径向大陆分布
+
+大陆值不再是全局均匀的：`RadialFalloff` 按到世界原点 (0,0) 的水平半径做一次重映射
+（规则在 `core/worldgen/RadialFalloff`，平台节点 `rotten_ruins:radial_falloff`）。
+
+| 半径 | 结果 |
+| --- | --- |
+| ≤ 1500（`INNER_RADIUS`） | 大陆值 +0.22（`CENTER_BOOST`），陆地成片、浮岛密集 |
+| 1500 – 5600（`OUTER_RADIUS`） | 向常量 −0.55（`OCEAN_VALUE`）平滑过渡，陆地比例单调下降 |
+| ≥ 5600 | 每个半径上的噪声都被压成同一个常量，方差归零 → 连续外海 |
+
+重映射后的值同时进入 `NoiseRouter.continents`（气候 continentalness 轴）和
+`SurrealTerrainDensity` 的 `continents` 入参（地貌与海盆深度），所以群系、海岸线、
+浮岛强度一起向外衰减，不会各自漂移。`land` 仍按 `(c-0.05)/0.13` 平滑，
+因此过渡带上的浮岛是逐渐变矮变稀，而不是一刀切。
+
+`tools/preview` 按环平均的读数（预览种子）：r≈1500 约 76%、r≈2450 约 55%、
+r≈3250 约 18%、r≥4050 为 0。要改世界尺度只调这三个常量，不必碰密度节点。
+`src/generated/.../noise_settings/flesh_marrow.json` 由 datagen 产出，
+本次因既有 lang 重复键阻塞 `runData`，是按 codec 格式等价手改的。
+
 ## 分层与入口
 
 - `core/worldgen/SurrealTerrain`：纯 Java 的区域混合、旋转盒体、折返厚层、球形减法。
@@ -57,6 +78,23 @@
 常规构建执行全部依赖门禁。数据生成验证 codec 可编码和资源引用能解析；编译和
 剖面检查不能验证实际世界种子注入、植被效果、运行内存与生成速度。
 按协作约定不启动客户端／GameTest，实际生成与视觉交由用户验收。
+
+## 鸟瞰预览
+
+`tools/preview/surreal_overview.py`（numpy + Pillow，不启动客户端、不读存档）按同一套规则在
+CPU 上重建密度场：群系气候、`shaped` 地形骨架、三层旋转盒体、折面厚层与球洞减法全部照
+`SurrealTerrain` 实现，方块取色直接来自 `assets/rotten_ruins/textures/block` 与其群系
+`grassColor`。输出 `docs/preview/`：
+
+| 文件 | 内容 |
+| --- | --- |
+| `overview.png` | 合成海报：鸟瞰 + 群系气候分区 + 垂直剖面 |
+| `birdview.png` | 破碎之地三维鸟瞰（密度场光线步进） |
+| `regionmap.png` | 约 8000×8000 格俯视：四个群系区域、海洋与视点/剖面线 |
+| `section.png` | 与鸟瞰同一点位的 x–y 垂直剖面 |
+
+噪声为等价近似实现（相同首八度、幅度、波长与归一化），不是游戏种子采样：地貌结构可信，
+岛屿位置不对应任何真实存档。脚本用于快速核对生成规则与大尺度观感，不替代实机验收。
 
 在庭园内定位：
 

@@ -121,6 +121,21 @@ public class LangDataCN extends LanguageProvider {
         add(RegisterItem.DEATH_DAGGER.get(), "死亡匕首");
         add(RegisterEffect.APOPTOSIS.get(), "凋亡");
         add("tooltip.rotten_ruins.death_dagger", "攻击有25%概率施加凋亡 I，持续8秒");
+        add(RegisterItem.WITHERED_BLADE.get(), "凋零之刃");
+        add("tooltip.rotten_ruins.withered_blade", "攻击有30%概率施加凋零 I，持续3秒");
+        add("tooltip.rotten_ruins.withered_blade.skulls", "每挥砍5次，朝面向方向甩出一颗蓝色凋零头颅");
+        // 异常长铳：双弹槽、右键装填、左键发射
+        add(RegisterItem.ANOMALY_LONG_GUN.get(), "异常长铳");
+        add(EntityTypeRegistry.ANOMALY_LONG_GUN_PROJECTILE.get(), "异常弹丸");
+        add("tooltip.rotten_ruins.anomaly_long_gun.usage", "副手持异常提取物右键装填（一次 1 个，可混装）");
+        add("tooltip.rotten_ruins.anomaly_long_gun.fire", "左键发射，弹丸会按装填的异常造成对应损伤");
+        add("tooltip.rotten_ruins.anomaly_long_gun.chamber", "弹槽 %s：%s");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.empty", "空");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.heat", "热异常");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.cold", "冷异常");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.acid", "酸异常");
+        add("message.rotten_ruins.anomaly_long_gun.empty", "两个弹槽都是空的");
+        add("message.rotten_ruins.anomaly_long_gun.full", "两个弹槽都满了");
         add("tooltip.rotten_ruins.index_query_array.use", "右键打开缄默索引系统");
         add("death.attack.apoptosis", "%1$s因凋亡而死");
         add("death.attack.apoptosis.player", "%1$s在与%2$s战斗时因凋亡而死");

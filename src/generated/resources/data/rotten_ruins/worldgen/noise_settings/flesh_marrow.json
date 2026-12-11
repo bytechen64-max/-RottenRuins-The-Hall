@@ -20,12 +20,15 @@
   "noise_router": {
     "barrier": 0.0,
     "continents": {
-      "type": "minecraft:flat_cache",
-      "argument": {
-        "type": "minecraft:noise",
-        "noise": "rotten_ruins:hall_continents",
-        "xz_scale": 1.0,
-        "y_scale": 0.0
+      "type": "rotten_ruins:radial_falloff",
+      "original": {
+        "type": "minecraft:flat_cache",
+        "argument": {
+          "type": "minecraft:noise",
+          "noise": "rotten_ruins:hall_continents",
+          "xz_scale": 1.0,
+          "y_scale": 0.0
+        }
       }
     },
     "depth": 0.0,
@@ -38,12 +41,15 @@
           "type": "rotten_ruins:surreal_terrain",
           "cells": "rotten_ruins:surreal_cells",
           "continents": {
-            "type": "minecraft:flat_cache",
-            "argument": {
-              "type": "minecraft:noise",
-              "noise": "rotten_ruins:hall_continents",
-              "xz_scale": 1.0,
-              "y_scale": 0.0
+            "type": "rotten_ruins:radial_falloff",
+            "original": {
+              "type": "minecraft:flat_cache",
+              "argument": {
+                "type": "minecraft:noise",
+                "noise": "rotten_ruins:hall_continents",
+                "xz_scale": 1.0,
+                "y_scale": 0.0
+              }
             }
           },
           "original": {
@@ -72,12 +78,15 @@
                         "type": "minecraft:add",
                         "argument1": 0.1,
                         "argument2": {
-                          "type": "minecraft:flat_cache",
-                          "argument": {
-                            "type": "minecraft:noise",
-                            "noise": "rotten_ruins:hall_continents",
-                            "xz_scale": 1.0,
-                            "y_scale": 0.0
+                          "type": "rotten_ruins:radial_falloff",
+                          "original": {
+                            "type": "minecraft:flat_cache",
+                            "argument": {
+                              "type": "minecraft:noise",
+                              "noise": "rotten_ruins:hall_continents",
+                              "xz_scale": 1.0,
+                              "y_scale": 0.0
+                            }
                           }
                         }
                       }
@@ -107,12 +116,15 @@
                           "type": "minecraft:add",
                           "argument1": 0.1,
                           "argument2": {
-                            "type": "minecraft:flat_cache",
-                            "argument": {
-                              "type": "minecraft:noise",
-                              "noise": "rotten_ruins:hall_continents",
-                              "xz_scale": 1.0,
-                              "y_scale": 0.0
+                            "type": "rotten_ruins:radial_falloff",
+                            "original": {
+                              "type": "minecraft:flat_cache",
+                              "argument": {
+                                "type": "minecraft:noise",
+                                "noise": "rotten_ruins:hall_continents",
+                                "xz_scale": 1.0,
+                                "y_scale": 0.0
+                              }
                             }
                           }
                         }

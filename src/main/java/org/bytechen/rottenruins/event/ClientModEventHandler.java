@@ -155,6 +155,9 @@ public class ClientModEventHandler {
                 org.bytechen.rottenruins.client.entity.render.impl.StormWhirlpoolRenderer::new);
         // 骸莺的酸弹：GeckoLib 投射物渲染（billboard，始终面向相机）
         registerGeoProjectileRenderer(event, EntityTypeRegistry.ACID_BOLT.get());
+        // 异常长铳的弹丸：按同步的发射方向对齐模型，而不是直接吃实体 yaw（见渲染器注释）
+        event.registerEntityRenderer(EntityTypeRegistry.ANOMALY_LONG_GUN_PROJECTILE.get(),
+                org.bytechen.rottenruins.client.entity.render.impl.AnomalyLongGunProjectileRenderer::new);
         // 骸莺本体：渲染器负责"空中翻滚"的整体旋转（模型只有 idle 动画）
         event.registerEntityRenderer(EntityTypeRegistry.GRAVE_WARBLER.get(),
                 org.bytechen.rottenruins.client.entity.render.impl.GraveWarblerRenderer::new);

@@ -4,6 +4,7 @@ import org.bytechen.rottenruins.utils.ModUtils;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.api.render.IAutoRenderableEntity;
 import org.bytechen.rottenruins.api.render.IAutoRenderableProjectile;
+import org.bytechen.rottenruins.content.anomaly.AnomalyLongGunProjectile;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.base.EntityManager;
 import org.bytechen.rottenruins.overworld.registry.entities.base.HallEntityManager;
@@ -259,6 +260,14 @@ public class EntityTypeRegistry {
     public static final RegistryObject<EntityType<AcidBoltProjectile>> ACID_BOLT =
             registerNoopEntity("acid_bolt", 0.35f, 0.35f, 1, 8,
                     AcidBoltProjectile::new);
+
+    // ────────── 玩家武器 —— 异常长铳的弹丸 ──────────
+    //  2.6 格/tick、无重力、40 tick 自灭；每 tick 同步一次（1）与 8 区块追踪范围，
+    //  否则高速弹丸按默认 3 tick 同步会看到明显的跳格。渲染器在 ClientModEventHandler
+    //  里显式注册成 GeoProjectileRenderer。
+    public static final RegistryObject<EntityType<AnomalyLongGunProjectile>> ANOMALY_LONG_GUN_PROJECTILE =
+            registerNoopEntity("anomaly_long_gun_projectile", 0.3f, 0.3f, 1, 8,
+                    AnomalyLongGunProjectile::new);
 
     // ────────── 防御 —— 缠绕之柱 ──────────
     //  不会移动的柱子：2 格内抓人、每秒抽 5 点血、身上挂着人时按 40/30/30 分摊伤害，

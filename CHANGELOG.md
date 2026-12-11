@@ -327,3 +327,20 @@
 - 主网络协议为 **4**，客户端与服务端必须同版本。
 - 从旧版本升级：删除 `mods` 目录里的 `infcore-*.jar`；开发存档不要求兼容
   （维度目录与数据命名空间已迁移）。
+
+## [未发布]
+> 兼容 Minecraft 版本: 1.20.1 | 模组加载器: Forge 47.4.20+
+
+### 变更 (Changed)
+- **血肉庭园改为径向大陆分布**：大陆值按到世界原点 (0,0) 的水平半径重映射——内圈 ≤1500 满加成、
+  1500–5600 平滑过渡、之外压成常量外海（噪声方差归零）。中心陆地密集、外缘单调稀疏、最外圈几乎全是海洋。
+  群系气候（`NoiseRouter.continents`）与地形密度共用同一个 `rotten_ruins:radial_falloff` 节点，
+  海岸线与浮岛强度同步外稀。常量见 `core/worldgen/RadialFalloff`；改世界尺度只调
+  `INNER_RADIUS` / `OUTER_RADIUS` / `CENTER_BOOST` / `OCEAN_VALUE`。
+- 预览：`docs/preview/` 增加径向分布图与「陆地占比随半径衰减」曲线，
+  `tools/preview/surreal_overview.py` 同步支持该重映射（含 `RadialFalloff` 的等价实现）。
+
+### 已知问题 (Known Issues)
+- `runData` 因既有 lang 重复键 `command.rotten_ruins.bell.empty` 失败，本次
+  `src/generated/.../noise_settings/flesh_marrow.json` 按 codec 格式等价手改；
+  修掉重复键后应重新执行 `runData` 覆盖。
