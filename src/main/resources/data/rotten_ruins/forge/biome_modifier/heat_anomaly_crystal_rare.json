@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "rotten_ruins:heat_anomaly_crystal_rare",
+  "step": "vegetal_decoration"
+}

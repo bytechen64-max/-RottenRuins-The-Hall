@@ -79,6 +79,7 @@ public final class AnomalyEngine {
                 EntityBuffUtils.addOrStackEffect(entity, MobEffects.WEAKNESS, 1, 200);
             }
             case ACID -> entity.hurt(entity.damageSources().magic(), damage);
+            case COLLAPSE -> entity.hurt(entity.damageSources().magic(), damage);
         }
     }
 

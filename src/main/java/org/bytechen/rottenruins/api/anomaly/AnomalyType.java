@@ -7,7 +7,8 @@ package org.bytechen.rottenruins.api.anomaly;
 public enum AnomalyType {
     HEAT("heat", 10),
     COLD("cold", 10),
-    ACID("acid", 10);
+    ACID("acid", 10),
+    COLLAPSE("collapse", 10);
 
     private final String id;
     private final int maxProgress;

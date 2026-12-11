@@ -130,6 +130,22 @@ public class RegisterTab {
                         RegisterItem.COLD_ANOMALY_EXTRACT.get(),
                         RegisterItem.ACID_ANOMALY_EXTRACT.get(),
                         RegisterItem.RAMPART_SHIELD_SHARD.get());
+
+                items(output,
+                        RegisterBlock.COLD_ANOMALY_CRYSTAL.get().asItem(),
+                        RegisterBlock.HEAT_ANOMALY_CRYSTAL.get().asItem(),
+                        RegisterBlock.ACID_ANOMALY_CRYSTAL.get().asItem(),
+                        RegisterItem.COLD_UNSTABLE_CRYSTAL.get(),
+                        RegisterItem.HEAT_UNSTABLE_CRYSTAL.get(),
+                        RegisterItem.ACID_UNSTABLE_CRYSTAL.get(),
+                        RegisterBlock.CORRUPTED_COAL_ORE.get().asItem(),
+                        RegisterBlock.CORRUPTED_IRON_ORE.get().asItem(),
+                        RegisterBlock.CORRUPTED_COPPER_ORE.get().asItem(),
+                        RegisterBlock.CORRUPTED_GOLD_ORE.get().asItem(),
+                        RegisterBlock.CORRUPTED_EMERALD_ORE.get().asItem(),
+                        RegisterBlock.CORRUPTED_LAPIS_ORE.get().asItem(),
+                        RegisterBlock.COLLAPSE_DIAMOND_ORE.get().asItem(),
+                        RegisterBlock.COMPILED_DUST_ORE.get().asItem());
                         // 腐化材料
                         items(output,
                         CorruptionItems.INFECTION_BONE.get(),

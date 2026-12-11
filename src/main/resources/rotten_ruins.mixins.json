@@ -6,11 +6,13 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "rotten_ruins.refmap.json",
   "mixins": [
-    "MixinAnimationController",
-    "PlayerElytraMixin", "PlayerBlockPoseMixin",
-    "SilentDaylightCooldownMixin",
+    "AbstractFurnaceBlockEntityMixin",
     "FoodDataMixin",
-    "PlayerNaturalHealingMixin"
+    "MixinAnimationController",
+    "PlayerBlockPoseMixin",
+    "PlayerElytraMixin",
+    "PlayerNaturalHealingMixin",
+    "SilentDaylightCooldownMixin"
   ],
   "client": [
     "CosmicAfterLevelMixin",

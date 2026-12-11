@@ -152,6 +152,7 @@ public final class AnomalyCommand {
             case HEAT -> "§c热异常";
             case COLD -> "§b冷异常";
             case ACID -> "§a纳酸异常";
+            case COLLAPSE -> "????";
         };
     }
 
