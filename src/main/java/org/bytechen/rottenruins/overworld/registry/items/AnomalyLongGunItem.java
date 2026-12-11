@@ -218,6 +218,8 @@ public class AnomalyLongGunItem extends Item implements IAutoRenderableItem {
             case HEAT -> SoundEvents.BLAZE_SHOOT;
             case COLD -> SoundEvents.GLASS_BREAK;
             case ACID -> SoundEvents.SLIME_ATTACK;
+            // 坍缩弹暂无专属音效（也没有可获得的坍缩提物），借石破声占位
+            case COLLAPSE -> SoundEvents.STONE_BREAK;
         };
     }
 
@@ -226,6 +228,7 @@ public class AnomalyLongGunItem extends Item implements IAutoRenderableItem {
             case HEAT -> 1.1F;
             case COLD -> 1.8F;
             case ACID -> 0.7F;
+            case COLLAPSE -> 0.5F;
         };
     }
 
@@ -326,6 +329,7 @@ public class AnomalyLongGunItem extends Item implements IAutoRenderableItem {
             case HEAT -> ChatFormatting.GOLD;
             case COLD -> ChatFormatting.AQUA;
             case ACID -> ChatFormatting.GREEN;
+            case COLLAPSE -> ChatFormatting.DARK_PURPLE;
         };
     }
 }

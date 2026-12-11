@@ -72,13 +72,19 @@ public final class AnomalyLongGunItemRenderer extends GeoItemRenderer<AnomalyLon
         }
     }
 
-    /** 空槽 → 0（x2）；热 → 1（x3）；酸 → 2（x4）；冷 → 3（x5）。 */
+    /**
+     * 空槽 → 0（x2）；热 → 1（x3）；酸 → 2（x4）；冷 → 3（x5）。
+     *
+     * <p>上游新增的 {@link AnomalyType#COLLAPSE} 目前没有对应骨骼（也没有可获得的坍缩弹），
+     * 回落空槽骨态，与 {@code AnomalyCommand} 里 {@code "????"} 的占位一致。</p>
+     */
     private static int boneIndex(AnomalyType type) {
         if (type == null) return 0;
         return switch (type) {
             case HEAT -> 1;
             case ACID -> 2;
             case COLD -> 3;
+            case COLLAPSE -> 0;
         };
     }
 }

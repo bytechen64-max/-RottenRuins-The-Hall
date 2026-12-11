@@ -160,6 +160,8 @@ public class AnomalyLongGunProjectile extends ThrowableProjectile implements IAu
             case HEAT -> ParticleTypes.FLAME;
             case COLD -> ParticleTypes.SNOWFLAKE;
             case ACID -> ParticleTypes.WITCH;
+            // 坍缩弹暂无专属粒子，先用烟尘占位
+            case COLLAPSE -> ParticleTypes.ASH;
         };
     }
 
