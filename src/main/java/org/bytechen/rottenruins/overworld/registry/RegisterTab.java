@@ -110,8 +110,17 @@ public class RegisterTab {
                         CorruptionItems.ORIGINAL_BUG_SPAWN_EGG.get());
                     })
 
-                    // ─────────────────────────── 材料（23） ───────────────────────────
+                    // ─────────────────────────── 材料（70） ───────────────────────────
                     .section(section("materials"), (params, output) -> {
+
+                        items(output,
+                                RegisterItem.CHIP_NULL.get(),
+                                RegisterItem.CHIP_ENHANCED.get(),
+                                RegisterItem.CHIP_SCAN.get(),
+                                RegisterItem.CHIP_EXTRACT.get(),
+                                RegisterItem.INDEX_QUERY_ARRAY.get(),
+                                RegisterItem.INF_ENDER_PEAR.get());
+
                         // 王庭材料
                         items(output,
                         RegisterItem.HALL_TENDON.get(),
@@ -131,21 +140,29 @@ public class RegisterTab {
                         RegisterItem.ACID_ANOMALY_EXTRACT.get(),
                         RegisterItem.RAMPART_SHIELD_SHARD.get());
 
-                items(output,
+                        // 异常水晶矿 / 不稳定固态晶体
+                        items(output,
                         RegisterBlock.COLD_ANOMALY_CRYSTAL.get().asItem(),
                         RegisterBlock.HEAT_ANOMALY_CRYSTAL.get().asItem(),
                         RegisterBlock.ACID_ANOMALY_CRYSTAL.get().asItem(),
                         RegisterItem.COLD_UNSTABLE_CRYSTAL.get(),
                         RegisterItem.HEAT_UNSTABLE_CRYSTAL.get(),
-                        RegisterItem.ACID_UNSTABLE_CRYSTAL.get(),
-                        RegisterBlock.CORRUPTED_COAL_ORE.get().asItem(),
-                        RegisterBlock.CORRUPTED_IRON_ORE.get().asItem(),
-                        RegisterBlock.CORRUPTED_COPPER_ORE.get().asItem(),
-                        RegisterBlock.CORRUPTED_GOLD_ORE.get().asItem(),
-                        RegisterBlock.CORRUPTED_EMERALD_ORE.get().asItem(),
-                        RegisterBlock.CORRUPTED_LAPIS_ORE.get().asItem(),
-                        RegisterBlock.COLLAPSE_DIAMOND_ORE.get().asItem(),
-                        RegisterBlock.COMPILED_DUST_ORE.get().asItem());
+                        RegisterItem.ACID_UNSTABLE_CRYSTAL.get());
+
+                        // 王庭腐质矿脉产物（矿石本体在「方块」分区）
+                        items(output,
+                        RegisterItem.CORRUPTED_COAL.get(),
+                        RegisterItem.CORRUPTED_RAW_IRON.get(),
+                        RegisterItem.CORRUPTED_RAW_COPPER.get(),
+                        RegisterItem.CORRUPTED_RAW_GOLD.get(),
+                        RegisterItem.CORRUPTED_EMERALD.get(),
+                        RegisterItem.CORRUPTED_LAPIS.get(),
+                        RegisterItem.COLLAPSE_DIAMOND.get(),
+                        RegisterItem.COMPILED_REDSTONE_DUST.get(),
+                        RegisterItem.CORRUPTED_IRON_INGOT.get(),
+                        RegisterItem.CORRUPTED_COPPER_INGOT.get(),
+                        RegisterItem.CORRUPTED_GOLD_INGOT.get());
+
                         // 腐化材料
                         items(output,
                         CorruptionItems.INFECTION_BONE.get(),
@@ -161,6 +178,31 @@ public class RegisterTab {
                         CorruptionItems.ACID_SAC.get(),
                         CorruptionItems.ACID_BALL.get());
 
+                        // 储魔瓶与魔法材料
+                        items(output,
+                                RegisterItem.MAGIC_CATA.get(),
+                                RegisterItem.VOID_RUNE.get(),
+                                RegisterItem.MANA_BOTTLE.get(),
+                                RegisterItem.LIGHT_MANA_BOTTLE.get(),
+                                RegisterItem.FIRE_MANA_BOTTLE.get(),
+                                RegisterItem.WATER_MANA_BOTTLE.get(),
+                                RegisterItem.NATURE_MANA_BOTTLE.get(),
+                                RegisterItem.VOID_MANA_BOTTLE.get(),
+                                RegisterItem.DEATH_MANA_BOTTLE.get(),
+                                RegisterItem.MYSTERIOUS_MANA_BOTTLE.get(),
+                                RegisterItem.SOURCE_CHARGE_SAND.get());
+
+                        // 基础板材与七系法力板
+                        items(output,
+                                RegisterItem.SOURCE_MANA_PLATE.get(),
+                                RegisterItem.LIGHT_MANA_PLATE.get(),
+                                RegisterItem.FIRE_MANA_PLATE.get(),
+                                RegisterItem.WATER_MANA_PLATE.get(),
+                                RegisterItem.NATURE_MANA_PLATE.get(),
+                                RegisterItem.VOID_MANA_PLATE.get(),
+                                RegisterItem.DEATH_MANA_PLATE.get(),
+                                RegisterItem.MYSTERIOUS_MANA_PLATE.get());
+
                     })
 
                     // ─────────────────────────── 魔法（13） ───────────────────────────
@@ -168,40 +210,8 @@ public class RegisterTab {
                         items(output,RegisterBlock.SOURCE_FILTER.get().asItem(),RegisterBlock.SOURCE_COLLECTOR.get().asItem(),RegisterBlock.ANALYZER.get().asItem());
                         items(output, RegisterBlock.GROUNDING_STAKE.get().asItem(), RegisterBlock.SOURCE_WIRE.get().asItem());
                         items(output, RegisterBlock.POTENTIAL_CRAFTING_TABLE.get().asItem());
-                        // 储魔瓶与魔法材料
-                        items(output,
-                        RegisterItem.MANA_BOTTLE.get(),
-                        RegisterItem.LIGHT_MANA_BOTTLE.get(),
-                        RegisterItem.FIRE_MANA_BOTTLE.get(),
-                        RegisterItem.WATER_MANA_BOTTLE.get(),
-                        RegisterItem.NATURE_MANA_BOTTLE.get(),
-                        RegisterItem.VOID_MANA_BOTTLE.get(),
-                        RegisterItem.DEATH_MANA_BOTTLE.get(),
-                        RegisterItem.MYSTERIOUS_MANA_BOTTLE.get(),
-                        RegisterItem.SOURCE_CHARGE_SAND.get());
-                        // 基础板材与七系法力板
-                        items(output,
-                        RegisterItem.SOURCE_MANA_PLATE.get(),
-                        RegisterItem.LIGHT_MANA_PLATE.get(),
-                        RegisterItem.FIRE_MANA_PLATE.get(),
-                        RegisterItem.WATER_MANA_PLATE.get(),
-                        RegisterItem.NATURE_MANA_PLATE.get(),
-                        RegisterItem.VOID_MANA_PLATE.get(),
-                        RegisterItem.DEATH_MANA_PLATE.get(),
-                        RegisterItem.MYSTERIOUS_MANA_PLATE.get());
-                        // 施法媒介 / 催化剂
-                        items(output,
-                        RegisterItem.MAGIC_CATA.get(),
-                        RegisterItem.VOID_RUNE.get(),
-                        RegisterItem.WAND.get(),
-                        RegisterItem.WAND_NATURE.get(),
-                        RegisterItem.WAND_FIRE.get(),
-                        RegisterItem.WAND_DEATH.get(),
-                        RegisterItem.WAND_LIGHT.get(),
-                        RegisterItem.WAND_VOID.get(),
-                        RegisterItem.WAND_WATER.get(),
-                        RegisterItem.WAND_MYSTERIOUS.get(),
-                        RegisterItem.WAND_COMMON.get());
+
+
                         // 每种魔法类型至少一个主动法术
                         items(output,
                         RegisterItem.FIRE_BALL.get(),
@@ -269,6 +279,17 @@ public class RegisterTab {
                         CorruptionItems.CRUDE_HOE.get(),
                         CorruptionItems.SYRINGE.get(),
                         CorruptionItems.SYRINGE_BLOODY_CONCENTRATE.get());
+                        // 施法媒介 / 催化剂
+                        items(output,
+                                RegisterItem.WAND.get(),
+                                RegisterItem.WAND_NATURE.get(),
+                                RegisterItem.WAND_FIRE.get(),
+                                RegisterItem.WAND_DEATH.get(),
+                                RegisterItem.WAND_LIGHT.get(),
+                                RegisterItem.WAND_VOID.get(),
+                                RegisterItem.WAND_WATER.get(),
+                                RegisterItem.WAND_MYSTERIOUS.get(),
+                                RegisterItem.WAND_COMMON.get());
                     })
 
                     // ─────────────────────── 方块（54） ───────────────────────
@@ -336,19 +357,23 @@ public class RegisterTab {
                         Item.byBlock(CorruptionBlocks.REFACTORED_REMAINS_SMALL.get()),
                         Item.byBlock(CorruptionBlocks.REFACTORED_REMAINS_MEDIUM.get()),
                         Item.byBlock(CorruptionBlocks.REFACTORED_REMAINS_LARGE.get()));
+
+                        items(output,
+                                RegisterBlock.CORRUPTED_COAL_ORE.get().asItem(),
+                                RegisterBlock.CORRUPTED_IRON_ORE.get().asItem(),
+                                RegisterBlock.CORRUPTED_COPPER_ORE.get().asItem(),
+                                RegisterBlock.CORRUPTED_GOLD_ORE.get().asItem(),
+                                RegisterBlock.CORRUPTED_EMERALD_ORE.get().asItem(),
+                                RegisterBlock.CORRUPTED_LAPIS_ORE.get().asItem(),
+                                RegisterBlock.COLLAPSE_DIAMOND_ORE.get().asItem(),
+                                RegisterBlock.COMPILED_DUST_ORE.get().asItem());
                     })
 
                     // ─────────────────────── 其它（兜底） ───────────────────────
                     .section(section("misc"), (params, output) -> {
                         // 先放已经明确归入"其它"的物品
                         items(output,
-                        RegisterItem.INTRODUCTION.get(),
-                        RegisterItem.CHIP_NULL.get(),
-                        RegisterItem.CHIP_ENHANCED.get(),
-                        RegisterItem.CHIP_SCAN.get(),
-                        RegisterItem.CHIP_EXTRACT.get(),
-                        RegisterItem.INDEX_QUERY_ARRAY.get(),
-                        RegisterItem.INF_ENDER_PEAR.get());
+                        RegisterItem.INTRODUCTION.get());
                         // 再兜底收本命名空间里尚未归类的物品（example_item 是占位图标，不展示）
                         Set<Item> claimed = new LinkedHashSet<>();
                         ForgeRegistries.ITEMS.getValues().stream()

@@ -518,6 +518,30 @@ public class LangDataCN extends LanguageProvider {
         add("item.rotten_ruins.cold_unstable_crystal", "冷异常不稳定固态晶体");
         add("item.rotten_ruins.heat_unstable_crystal", "热异常不稳定固态晶体");
         add("item.rotten_ruins.acid_unstable_crystal", "酸异常不稳定固态晶体");
+        // 腐质矿脉（王庭）：这 8 个名字当初是直接写进 generated 的 lang json 的，datagen 里没有，
+        // 重跑一次就会被整份覆盖掉。这里补进 datagen，并统一套上畸骸末影珍珠（hall_ender_pear）
+        // 同款的崩坏分节符 —— §[rrs:glitch:amp=2.0]…§[/]，amp 与珍珠保持一致。
+        add("block.rotten_ruins.corrupted_coal_ore", "§[rrs:glitch:amp=2.0]腐质煤矿§[/]");
+        add("block.rotten_ruins.corrupted_iron_ore", "§[rrs:glitch:amp=2.0]腐质铁矿§[/]");
+        add("block.rotten_ruins.corrupted_copper_ore", "§[rrs:glitch:amp=2.0]腐质铜矿§[/]");
+        add("block.rotten_ruins.corrupted_gold_ore", "§[rrs:glitch:amp=2.0]腐质金矿§[/]");
+        add("block.rotten_ruins.corrupted_emerald_ore", "§[rrs:glitch:amp=2.0]腐质绿宝石矿§[/]");
+        add("block.rotten_ruins.corrupted_lapis_ore", "§[rrs:glitch:amp=2.0]腐质青金石矿§[/]");
+        add("block.rotten_ruins.collapse_diamond_ore", "§[rrs:glitch:amp=2.0]塌缩钻石矿§[/]");
+        add("block.rotten_ruins.compiled_dust_ore", "§[rrs:glitch:amp=2.0]编译尘石§[/]");
+        // 同一矿脉的 11 个产物：同样只在 generated json 里，同样套崩坏分节符，
+        // 让「腐质」这整条链路的名字观感一致（矿石 → 粗料/宝石 → 锭）。
+        add("item.rotten_ruins.corrupted_coal", "§[rrs:glitch:amp=2.0]腐质煤炭§[/]");
+        add("item.rotten_ruins.corrupted_raw_iron", "§[rrs:glitch:amp=2.0]腐质粗铁§[/]");
+        add("item.rotten_ruins.corrupted_raw_copper", "§[rrs:glitch:amp=2.0]腐质粗铜§[/]");
+        add("item.rotten_ruins.corrupted_raw_gold", "§[rrs:glitch:amp=2.0]腐质粗金§[/]");
+        add("item.rotten_ruins.corrupted_emerald", "§[rrs:glitch:amp=2.0]腐质绿宝石§[/]");
+        add("item.rotten_ruins.corrupted_lapis", "§[rrs:glitch:amp=2.0]腐质青金石§[/]");
+        add("item.rotten_ruins.collapse_diamond", "§[rrs:glitch:amp=2.0]塌缩钻§[/]");
+        add("item.rotten_ruins.compiled_redstone_dust", "§[rrs:glitch:amp=2.0]编译赤粉尘§[/]");
+        add("item.rotten_ruins.corrupted_iron_ingot", "§[rrs:glitch:amp=2.0]腐质铁锭§[/]");
+        add("item.rotten_ruins.corrupted_copper_ingot", "§[rrs:glitch:amp=2.0]腐质铜锭§[/]");
+        add("item.rotten_ruins.corrupted_gold_ingot", "§[rrs:glitch:amp=2.0]腐质金锭§[/]");
         add(RegisterItem.VOID_ESSENCE.get(), "虚空精粹");
         add(RegisterItem.RAMPART_SHIELD_SHARD.get(), "城墙碎盾");
         add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]凡界之学识§[/]");

@@ -15,6 +15,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import org.bytechen.rottenruins.overworld.registry.items.*;
 import org.bytechen.rottenruins.content.item.IndexQueryArrayItem;
+import org.bytechen.rottenruins.content.item.CompiledRedstoneDustItem;
 import org.bytechen.rottenruins.content.magic.ManaPlateItem;
 import org.bytechen.rottenruins.content.magic.WandItem;
 import org.bytechen.rottenruins.core.magic.model.MagicType;
@@ -506,7 +507,17 @@ public class RegisterItem {
     public static final RegistryObject<Item> CORRUPTED_EMERALD = registerSimpleItem("corrupted_emerald");
     public static final RegistryObject<Item> CORRUPTED_LAPIS = registerSimpleItem("corrupted_lapis");
     public static final RegistryObject<Item> COLLAPSE_DIAMOND = registerSimpleItem("collapse_diamond");
-    public static final RegistryObject<Item> COMPILED_REDSTONE_DUST = registerSimpleItem("compiled_redstone_dust");
+
+    /**
+     * 编译赤粉尘 —— 腐质矿脉里唯一的「会发光」产物。
+     *
+     * <p>泛光走 {@link org.bytechen.rottenruins.api.mask.MaskLayerProvider}（物品自描述），
+     * 层配置在 {@link CompiledRedstoneDustItem#GLOW}；遮罩是本体的那圈「编译纹」，
+     * 所以模型保持现状不变，也不需要手写 mask loader。堆叠数与其它腐质产物一致
+     * （{@code registerSimpleItem} 的 64）。</p>
+     */
+    public static final RegistryObject<Item> COMPILED_REDSTONE_DUST = ITEMS.register("compiled_redstone_dust",
+            () -> new CompiledRedstoneDustItem(new Item.Properties().stacksTo(64)));
     public static final RegistryObject<Item> CORRUPTED_IRON_INGOT = registerSimpleItem("corrupted_iron_ingot");
     public static final RegistryObject<Item> CORRUPTED_COPPER_INGOT = registerSimpleItem("corrupted_copper_ingot");
     public static final RegistryObject<Item> CORRUPTED_GOLD_INGOT = registerSimpleItem("corrupted_gold_ingot");

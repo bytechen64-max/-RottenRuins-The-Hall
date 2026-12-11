@@ -535,6 +535,31 @@ public class LangDataEN extends LanguageProvider {
         add("item.rotten_ruins.cold_unstable_crystal", "Cold Unstable Solid Crystal");
         add("item.rotten_ruins.heat_unstable_crystal", "Heat Unstable Solid Crystal");
         add("item.rotten_ruins.acid_unstable_crystal", "Acid Unstable Solid Crystal");
+        // Corrupted ore vein (the Hall): these eight names were only ever written straight into
+        // the generated lang json, so re-running datagen wiped them. They live here now, all
+        // wearing the same corruption section-code markup as the Infected Ender Pearl
+        // (hall_ender_pear) — §[rrs:glitch:amp=2.0]…§[/], same amp.
+        add("block.rotten_ruins.corrupted_coal_ore", "§[rrs:glitch:amp=2.0]Corrupted Coal Ore§[/]");
+        add("block.rotten_ruins.corrupted_iron_ore", "§[rrs:glitch:amp=2.0]Corrupted Iron Ore§[/]");
+        add("block.rotten_ruins.corrupted_copper_ore", "§[rrs:glitch:amp=2.0]Corrupted Copper Ore§[/]");
+        add("block.rotten_ruins.corrupted_gold_ore", "§[rrs:glitch:amp=2.0]Corrupted Gold Ore§[/]");
+        add("block.rotten_ruins.corrupted_emerald_ore", "§[rrs:glitch:amp=2.0]Corrupted Emerald Ore§[/]");
+        add("block.rotten_ruins.corrupted_lapis_ore", "§[rrs:glitch:amp=2.0]Corrupted Lapis Ore§[/]");
+        add("block.rotten_ruins.collapse_diamond_ore", "§[rrs:glitch:amp=2.0]Collapse Diamond Ore§[/]");
+        add("block.rotten_ruins.compiled_dust_ore", "§[rrs:glitch:amp=2.0]Compiled Dust Ore§[/]");
+        // The same vein's eleven products: also json-only before, same corruption markup, so the
+        // whole chain (ore -> raw/gem -> ingot) reads as one family.
+        add("item.rotten_ruins.corrupted_coal", "§[rrs:glitch:amp=2.0]Corrupted Coal§[/]");
+        add("item.rotten_ruins.corrupted_raw_iron", "§[rrs:glitch:amp=2.0]Corrupted Raw Iron§[/]");
+        add("item.rotten_ruins.corrupted_raw_copper", "§[rrs:glitch:amp=2.0]Corrupted Raw Copper§[/]");
+        add("item.rotten_ruins.corrupted_raw_gold", "§[rrs:glitch:amp=2.0]Corrupted Raw Gold§[/]");
+        add("item.rotten_ruins.corrupted_emerald", "§[rrs:glitch:amp=2.0]Corrupted Emerald§[/]");
+        add("item.rotten_ruins.corrupted_lapis", "§[rrs:glitch:amp=2.0]Corrupted Lapis§[/]");
+        add("item.rotten_ruins.collapse_diamond", "§[rrs:glitch:amp=2.0]Collapse Diamond§[/]");
+        add("item.rotten_ruins.compiled_redstone_dust", "§[rrs:glitch:amp=2.0]Compiled Redstone Dust§[/]");
+        add("item.rotten_ruins.corrupted_iron_ingot", "§[rrs:glitch:amp=2.0]Corrupted Iron Ingot§[/]");
+        add("item.rotten_ruins.corrupted_copper_ingot", "§[rrs:glitch:amp=2.0]Corrupted Copper Ingot§[/]");
+        add("item.rotten_ruins.corrupted_gold_ingot", "§[rrs:glitch:amp=2.0]Corrupted Gold Ingot§[/]");
         add(RegisterItem.VOID_ESSENCE.get(), "Void Essence");
         add(RegisterItem.RAMPART_SHIELD_SHARD.get(), "Wall Shield Shard");
         add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]Mortal Knowledge§[/]");
