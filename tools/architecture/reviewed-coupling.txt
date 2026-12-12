@@ -26,6 +26,8 @@ client-forge | client/VoidSwordClientHandler.java -> net.minecraftforge.client.e
 client-forge | client/VoidSwordClientHandler.java -> net.minecraftforge.common.MinecraftForge
 client-forge | client/VoidSwordClientHandler.java -> net.minecraftforge.eventbus.api.EventPriority
 client-forge | client/combat/slash/SlashClient.java -> net.minecraftforge.api.distmarker.Dist
+# 仅从 Dist.CLIENT 的客户端 tick 补发攻击输入，沿用 Forge 的事件取消机制。
+client-forge | client/combat/slash/SlashClient.java -> net.minecraftforge.client.ForgeHooksClient
 client-forge | client/combat/slash/SlashClient.java -> net.minecraftforge.client.event.InputEvent
 client-forge | client/combat/slash/SlashClient.java -> net.minecraftforge.event.TickEvent
 client-forge | client/combat/slash/SlashClient.java -> net.minecraftforge.eventbus.api.EventPriority

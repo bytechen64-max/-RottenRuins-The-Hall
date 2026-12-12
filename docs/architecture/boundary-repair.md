@@ -31,6 +31,9 @@ HallMod 构造时安装 ForgeSlashServices；服务不保存玩家或服务器�
 保留原事件保护、命中上限、伤害回调、附魔、击退、耐久、音效、广播和结束顺序。
 SlashNetwork 的通道、消息布局与客户端表现不因本轮结构调整改变。
 
+`SlashClient` 接收单次攻击和持续挖方块的 Forge 输入，并在长按攻击键、该 tick 未收到原有事件时补发攻击事件。
+每个客户端 tick 最多发送一次原有的挥砍请求。是否出刀仍由 `SlashEngine` 根据武器、独立冷却和起手条件判定。
+
 第三人称握持由 `client/rend/slash/ThirdPersonSlashAnimation` 处理。仅在客户端 Mixin 配置中注册的
 `PlayerSlashRenderMixin` 在原版 `setupAnim` 后，以原版手臂矩阵为输入算出原有剑身姿态，再让主臂追踪该帧的剑柄点。
 袖层和原版护甲读取同一个玩家模型姿态。`ItemSlashThirdPersonMixin` 将同一帧的绝对矩阵交给物品渲染和刀光采样。

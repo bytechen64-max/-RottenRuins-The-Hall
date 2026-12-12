@@ -1,6 +1,6 @@
 # 武器挥砍接口
 
-`ISlashWeapon` 是唯一接入条件。仅继承 `SwordItem`、拥有旧物品标签或属于本模组，都不会自动启用挥砍动画、范围攻击和刀光。当前主手左键使用此接口，副手仍走原版。客户端配置 `itemOnlySwordSlashes` 只关闭动画和刀光，不改变服务端伤害。
+`ISlashWeapon` 是唯一接入条件。仅继承 `SwordItem`、拥有旧物品标签或属于本模组，都不会自动启用挥砍动画、范围攻击和刀光。主手持挥砍武器时，点按攻击键尝试挥砍一次，长按则按服务端的挥砍冷却持续出刀。松开攻击键停止续砍，已起手的挥砍继续按原规则结算。客户端配置 `itemOnlySwordSlashes` 只关闭动画和刀光，不改变服务端伤害。
 
 ## 接入与分包
 
@@ -11,7 +11,7 @@
 | `core/combat/thrust` | 纯 Java 的直线突刺体积（OBB 分离轴） |
 | `gameplay/combat/slash` | 候选目标查询、队友／遮挡／PVP 过滤、多段结算、破盾、弹反奖励、要素附着 |
 | `platform/forge/combat/slash` | 服务端起手、冷却、命中时机、网络与生命周期 |
-| `client/combat/slash` | 服务端确认后的动画、客户端扩展、刀光注册与绘制 |
+| `client/combat/slash` | 攻击键输入、服务端确认后的动画、客户端扩展、刀光注册与绘制 |
 | `client/rend/slash` | 保留的物品几何分析、屏幕轨迹和下方归位数学 |
 | `content/combat/slash/copper` | 纯铜剑参数：像素贴图刀光 |
 | `content/combat/slash/domerite` | 多米勒特剑参数：程序化着色器刀光 |

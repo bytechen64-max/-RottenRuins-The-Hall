@@ -272,3 +272,31 @@
 - Main network protocol is **4**; client and server must run the same version.
 - Upgrading: delete `infcore-*.jar` from `mods`. Development saves are not required to be compatible
   (the dimension directory and data namespace moved).
+
+## [1.1.0] - 2026-12-12
+
+### Combat and Equipment
+
+- Hold the attack key (left mouse button by default) to slash repeatedly with a compatible weapon. Combos and dual-wield alternation follow the existing server-side cooldown. Release the key to stop chaining attacks.
+- Slashes now support straight thrusts, multiple hit windows, attacks that launch targets into the air, and elemental buildup. Axes can disable shields, and a perfect block powers up the next slash. The third-person grip follows the weapon's swing path.
+- Added the Withered Blade, Anomaly Long Gun, Crude Living armor, and Dreamlike armor. Crude Living armor converts hunger into healing, while Dreamlike armor grants a chance to dodge based on Luck.
+- Added the Charge Gathering Necklace, Inscribed Bell, and Storm Surge, along with Mortal Knowledge, Infernal Knowledge, and Final Knowledge. The Inscribed Bell has its own texture and grants cooldown reduction when equipped.
+
+### Mobs and World
+
+- Added the Heavy Crystal Guardian, Crystal Dome, Grave Warbler, and Null. Hearthstone now has a charge attack with a windup and recovery window. Several Hall mobs can now use White Nova.
+- Added the Hall summoning ritual and death conversion. When a non-Hall mob dies in a Hall biome, nearby blocks can convert, and eligible mobs can be transformed.
+- Added Heat, Cold, and Acid Unstable Crystal Ores, along with corrupted ores, Collapse Diamond Ore, Compiled Dust Ore, and related processing recipes. Compiled Redstone Dust now glows.
+- Carrion Marrow now has more land near the world origin. Land grows sparser farther out and gives way to open ocean. The new terrain generates in new chunks. [Terrain preview](docs/preview/overview.png)
+
+### Interface and Fixes
+
+- Added an in-game Markdown reader. Run `/rrsmd` to open the *Ruin Survey Handbook*, right-click the Mod Introduction item to read about the mod, or use the Index Query Array to browse lore.
+- Redesigned the Arcane Instrument Altar interface and kept its 15 ingredient slots. Reorganized the Creative inventory and faction loot tables, updated some mob sounds, and restored custom textures for several spawn eggs.
+- Fixed client-side handling of the new Collapse anomaly type for the Anomaly Long Gun. Added a fallback for setting some entities' health.
+
+### Installation and Upgrading
+
+- Install `rotten_ruins-1.1.0-all.jar`. This release was built with Minecraft 1.20.1, Forge 47.4.20, and Java 17.
+- The release JAR bundles Cloth Config, GeckoLib, and CommonMark. Install Curios 5.4.0 or newer for Minecraft 1.20.1 Forge separately.
+- For multiplayer, update both the client and server to 1.1.0.
