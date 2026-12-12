@@ -26,20 +26,14 @@ import org.bytechen.rottenruins.overworld.registry.effect.customEffect.RegisterC
 public final class ArmorSetHandlers {
 
     /** 自动回血的间隔（tick）。 */
-    private static final int HEAL_INTERVAL = 10;
     /**
      * 每消耗 1 点饱食度换来的生命，按最大生命值的比例算 —— 1 点饱食度是 20 点的 5%，
      * 所以「回复百分比 = 消耗百分比」正好对上 {@code 0.05}。
      */
-    private static final double HEAL_RATIO_PER_FOOD = 0.05D;
     /** 吃饱和度时的额外治疗效力：1 点饱和度回 7.5% 而不是 5%。 */
-    private static final double SATURATION_HEAL_BONUS = 0.5D;
     /** 饱食度最多消耗到这个值，再低就不回血了。 */
-    private static final int MIN_FOOD_LEVEL = 10;
     /** 全套击杀回血量。 */
-    private static final float KILL_HEAL = 4.0F;
     /** 虚化持续（tick）。 */
-    private static final int ETHEREAL_TICKS = 10;
     /** 每点幸运提供的免伤概率。 */
     private static final double DODGE_PER_LUCK = 0.03D;
     /** 免伤概率上限。 */
@@ -54,7 +48,7 @@ public final class ArmorSetHandlers {
             return;
         }
         Player player = event.player;
-        if (player.level().isClientSide || player.tickCount % HEAL_INTERVAL != 0) {
+        if (player.level().isClientSide || player.tickCount % 10 != 0) {
             return;
         }
         if (!ModArmorItem.wearingFullSet(player, ModArmorMaterial.CRUDE_LIVING)) {
@@ -68,13 +62,12 @@ public final class ArmorSetHandlers {
             return;
         }
         double ratio = source == FOOD_SATURATION
-                ? HEAL_RATIO_PER_FOOD * (1.0D + SATURATION_HEAL_BONUS)
-                : HEAL_RATIO_PER_FOOD;
+                ? 0.05D * (1.0D + 0.5D)
+                : 0.05D;
         player.heal((float) (player.getMaxHealth() * ratio));
     }
 
     private static final int FOOD_NONE = 0;
-    private static final int FOOD_LEVEL = 1;
     private static final int FOOD_SATURATION = 2;
 
     /**
@@ -87,10 +80,10 @@ public final class ArmorSetHandlers {
             food.setSaturation(food.getSaturationLevel() - 1.0F);
             return FOOD_SATURATION;
         }
-        if (food.getFoodLevel() > MIN_FOOD_LEVEL) {
+        if (food.getFoodLevel() > 10) {
             food.setFoodLevel(food.getFoodLevel() - 1);
             food.setSaturation(Math.min(food.getFoodLevel(), food.getSaturationLevel()));
-            return FOOD_LEVEL;
+            return 1;
         }
         return FOOD_NONE;
     }
@@ -103,7 +96,7 @@ public final class ArmorSetHandlers {
         if (!ModArmorItem.wearingFullSet(player, ModArmorMaterial.CRUDE_LIVING)) {
             return;
         }
-        player.heal(KILL_HEAL);
+        player.heal(4.0F);
         FoodData food = player.getFoodData();
         food.setFoodLevel(Math.min(20, food.getFoodLevel() + 4));
         food.setSaturation(Math.min(food.getFoodLevel(), food.getSaturationLevel() + 2.0F));
@@ -123,6 +116,6 @@ public final class ArmorSetHandlers {
             return;
         }
         event.setCanceled(true);
-        CustomEffects.addEffect(player, RegisterCustomEffect.ETHEREAL, ETHEREAL_TICKS, 0);
+        CustomEffects.addEffect(player, RegisterCustomEffect.ETHEREAL, 10, 0);
     }
 }

@@ -28,7 +28,6 @@ public class HallVineFeature extends Feature<HallVineFeature.Config> {
     private static final int SPREAD_RADIUS = 5;
 
     /** 搜索的最大距离（向下或向上） */
-    private static final int MAX_SEARCH = 10;
 
     private static final int SET_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
@@ -93,7 +92,7 @@ public class HallVineFeature extends Feature<HallVineFeature.Config> {
 
     private static BlockPos findTarget(WorldGenLevel level, BlockPos base, boolean upward) {
         BlockPos cursor = upward ? base : base.above();
-        for (int step = 0; step < MAX_SEARCH; step++) {
+        for (int step = 0; step < 10; step++) {
             if (level.isEmptyBlock(cursor)) {
                 return cursor;
             }

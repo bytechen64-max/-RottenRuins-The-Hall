@@ -34,14 +34,9 @@ import java.util.UUID;
 public final class CrimsonVowBackplateRig {
 
     /** 着色器图案可见半径的上限（几何 UV 径向值）：肉眼半径 = 0.86 × 矩阵缩放，故 config 的 Scale 就是看得见的半径；改 fsh 的 R_OUT 要同步这里。 */
-    private static final float SHADER_VISIBLE_RADIUS = 0.86F;
 
     /** 展开 / 格挡蓄满 / 格挡回退的时长（tick）。 */
-    private static final float UNFOLD_TICKS = 6.0F;
-    private static final float BLOCK_ATTACK_TICKS = 4.0F;
-    private static final float BLOCK_RELEASE_TICKS = 7.0F;
     /** 格挡进度累加器的刻度数，每 tick 走 1/BLOCK_ATTACK_TICKS 份。 */
-    private static final long HOLD_STEPS = 60L;
 
     private CrimsonVowBackplateRig() {}
 
@@ -68,7 +63,6 @@ public final class CrimsonVowBackplateRig {
     private static final int IDX_BLOCK_TICKS = 2;
     private static final int IDX_BLOCK_ACTIVE = 3;
 
-    private static final long STALE_TICKS = 600L;
 
     /** 算出这一帧的姿态数据并把账本推进一 tick；两个进度只喂给着色器（变亮/自转），不参与矩阵。 */
     public static Anim pose(AbstractClientPlayer player, int now) {
@@ -84,21 +78,21 @@ public final class CrimsonVowBackplateRig {
         book[IDX_LAST_SEEN] = now;
 
         if (book[IDX_UNFOLD_START] < 0L) book[IDX_UNFOLD_START] = now;
-        float unfold = Mth.clamp((now - book[IDX_UNFOLD_START]) / UNFOLD_TICKS, 0.0F, 1.0F);
+        float unfold = Mth.clamp((now - book[IDX_UNFOLD_START]) / 6.0F, 0.0F, 1.0F);
 
         // 用累加器而不是开始时间戳：松开右键后 isBlocking 立刻为假，只举 2 tick 也会淡出整整一档。
         boolean blocking = isBlocking(player);
         if (blocking) {
             book[IDX_BLOCK_ACTIVE] = 1L;
-            book[IDX_BLOCK_TICKS] = Math.min(HOLD_STEPS,
-                    book[IDX_BLOCK_TICKS] + Math.round(1.0F / BLOCK_ATTACK_TICKS));
+            book[IDX_BLOCK_TICKS] = Math.min(60L,
+                    book[IDX_BLOCK_TICKS] + Math.round(1.0F / 4.0F));
         } else if (book[IDX_BLOCK_TICKS] > 0L) {
             book[IDX_BLOCK_TICKS] = Math.max(0L,
-                    book[IDX_BLOCK_TICKS] - Math.round(1.0F / BLOCK_RELEASE_TICKS));
+                    book[IDX_BLOCK_TICKS] - Math.round(1.0F / 7.0F));
             if (book[IDX_BLOCK_TICKS] == 0L) book[IDX_BLOCK_ACTIVE] = 0L;
         }
 
-        float block = Mth.clamp(book[IDX_BLOCK_TICKS] / (float) HOLD_STEPS, 0.0F, 1.0F);
+        float block = Mth.clamp(book[IDX_BLOCK_TICKS] / (float) 60L, 0.0F, 1.0F);
 
         prune(now);
         return new Anim(ease(unfold), ease(block));
@@ -106,7 +100,7 @@ public final class CrimsonVowBackplateRig {
 
     private static void prune(int now) {
         if (BOOKKEEPING.size() < 32) return;
-        BOOKKEEPING.entrySet().removeIf(e -> now - e.getValue()[IDX_LAST_SEEN] > STALE_TICKS);
+        BOOKKEEPING.entrySet().removeIf(e -> now - e.getValue()[IDX_LAST_SEEN] > 600L);
     }
 
     private static float ease(float t) {
@@ -161,7 +155,7 @@ public final class CrimsonVowBackplateRig {
         float vz = (float) -(look.x * dx + look.y * dy + look.z * dz);
 
         // config 的 Scale 是"看得见的半径"，除以着色器的图案半径才是矩阵缩放。
-        float s = (float) (cfg.crimsonBackplateScale * playerScale) / SHADER_VISIBLE_RADIUS;
+        float s = (float) (cfg.crimsonBackplateScale * playerScale) / 0.86F;
         SCRATCH_VIEW.set(
                 s, 0.0F, 0.0F, 0.0F,
                 0.0F, s, 0.0F, 0.0F,
@@ -238,7 +232,7 @@ public final class CrimsonVowBackplateRig {
         float depthGap = headViewZ - effT.z;
 
         Matrix4f full = new Matrix4f(proj).mul(effective);
-        float r = SHADER_VISIBLE_RADIUS;
+        float r = 0.86F;
         float[] sx = {0.0F, r, -r, 0.0F, 0.0F};
         float[] sy = {0.0F, 0.0F, 0.0F, r, -r};
         float[] ndcX = new float[5];

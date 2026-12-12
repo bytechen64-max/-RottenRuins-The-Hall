@@ -62,7 +62,6 @@ public class NullEntity extends Monster implements IAutoRenderableEntity {
     /** 生命值：能被打死，但打死没有任何收益。 */
     public static final double MAX_HEALTH = 20.0D;
     /** 眼睛高度（从脚底算）：比模型头部中心略低一点，避免注视点飘在头顶。 */
-    private static final float EYE_HEIGHT = 2.15F;
 
     /** 唯一的循环动画。模型方只要保证 {@code null.animation.json} 里有 {@code idle} 即可。 */
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("idle");
@@ -187,7 +186,7 @@ public class NullEntity extends Monster implements IAutoRenderableEntity {
 
     @Override
     public float getStandingEyeHeight(@NotNull Pose pose, @NotNull net.minecraft.world.entity.EntityDimensions dimensions) {
-        return Math.min(EYE_HEIGHT, dimensions.height - 0.1F);
+        return Math.min(2.15F, dimensions.height - 0.1F);
     }
 
     /**

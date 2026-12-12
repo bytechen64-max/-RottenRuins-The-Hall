@@ -34,22 +34,16 @@ import org.lwjgl.opengl.GL11;
 public class CollapsarHaloRenderer {
 
     /** 六芒星尖角半径（格）—— 光环直径是这个值 ×2。 */
-    private static final double HALO_RADIUS = 2.8D;
     /** 沿视线反方向后退的距离（格）：让本体挡住光环中心。 */
-    private static final double BACK_OFFSET = 1.15D;
     /** 光环中心在本体高度上的位置（0 = 脚底，1 = 头顶）。 */
-    private static final double CENTER_HEIGHT = 0.55D;
     /** 满血时的基础不透明度。 */
-    private static final float BASE_ALPHA = 0.80F;
     /** 一次性诊断开关（见 renderOne 里的说明）。 */
     private static boolean loggedFirstHalo = false;
     private static boolean loggedFirstGl = false;
     private static boolean loggedNoEntity = false;
     private static boolean loggedNoShader = false;
     /** 空心六芒星边框厚度（uv 空间，尖角半径 = 1.0）：0.085 ⇒ 边框总厚 0.17，约光环直径的 8.5%。 */
-    private static final float BORDER_THICKNESS = 0.085F;
     /** 六芒星内部着色器内容的基础强度（濒死时会自己变亮）。 */
-    private static final float CONTENT_STRENGTH = 1.25F;
 
     private CollapsarHaloRenderer() {}
 
@@ -92,7 +86,7 @@ public class CollapsarHaloRenderer {
         double x = Mth.lerp(partialTick, collapsar.xo, collapsar.getX());
         double y = Mth.lerp(partialTick, collapsar.yo, collapsar.getY());
         double z = Mth.lerp(partialTick, collapsar.zo, collapsar.getZ());
-        Vec3 center = new Vec3(x, y + collapsar.getBbHeight() * CENTER_HEIGHT, z);
+        Vec3 center = new Vec3(x, y + collapsar.getBbHeight() * 0.55D, z);
 
         Vec3 toCamera = camera.subtract(center);
         if (toCamera.lengthSqr() < 1.0E-6D) return;
@@ -106,9 +100,9 @@ public class CollapsarHaloRenderer {
         Vec3 up = right.cross(toCamera).normalize();
 
         // 平面中心：沿视线反方向后退 → 本体挡住光环中心
-        Vec3 plane = center.subtract(toCamera.scale(BACK_OFFSET));
+        Vec3 plane = center.subtract(toCamera.scale(1.15D));
 
-        double r = HALO_RADIUS;
+        double r = 2.8D;
         Vec3 bl = plane.subtract(right.scale(r)).subtract(up.scale(r));
         Vec3 tl = plane.subtract(right.scale(r)).add(up.scale(r));
         Vec3 tr = plane.add(right.scale(r)).add(up.scale(r));
@@ -123,8 +117,8 @@ public class CollapsarHaloRenderer {
         float time = (collapsar.level().getGameTime() + partialTick) / 20.0F;
 
 
-        float alpha = BASE_ALPHA * (0.78F + 0.30F * agitation);
-        float content = CONTENT_STRENGTH * (0.85F + 0.55F * agitation);
+        float alpha = 0.80F * (0.78F + 0.30F * agitation);
+        float content = 1.25F * (0.85F + 0.55F * agitation);
 
         // 光影兼容：阴影贴图 pass 里绝不画（否则地上/墙上会多出一整块六芒星阴影）；
         // 光影包激活时也不能此刻画（主帧缓冲还是 GBuffer，会被 composite 当普通几何重新着色）⇒ 快照入队，renderLevel TAIL 再直写主 RT。
@@ -148,7 +142,7 @@ public class CollapsarHaloRenderer {
         setUniform(shader, "uRot", 0.0F);
         setUniform(shader, "uAlpha", alpha);
         setUniform(shader, "uSize", 1.0F);
-        setUniform(shader, "uBorder", BORDER_THICKNESS);
+        setUniform(shader, "uBorder", 0.085F);
         setUniform(shader, "uContent", content);
         setUniform(shader, "uAgitation", agitation);
 

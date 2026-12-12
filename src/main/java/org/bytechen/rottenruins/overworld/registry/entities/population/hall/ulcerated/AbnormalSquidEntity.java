@@ -39,8 +39,6 @@ public class AbnormalSquidEntity extends BaseUlceratedEntity {
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
     private static final RawAnimation ATTACK = RawAnimation.begin().thenPlay("attack");
     private static final RawAnimation ADVANCE = RawAnimation.begin().thenPlay("advance");
-    private static final int ADVANCE_DURATION = 24;
-    private static final int ADVANCE_COOLDOWN = 60;
     private int advanceTicks;
     private int advanceCooldown;
     private int attackTicks;
@@ -129,8 +127,8 @@ public class AbnormalSquidEntity extends BaseUlceratedEntity {
                 && hasLineOfSight(target)) {
             // 锁定发动时的目标位置，保留普通碰撞，不穿墙或瞬移。
             advanceDestination = target.getBoundingBox().getCenter();
-            advanceTicks = ADVANCE_DURATION;
-            advanceCooldown = ADVANCE_COOLDOWN;
+            advanceTicks = 24;
+            advanceCooldown = 60;
             entityData.set(ACTION, 1);
             getNavigation().stop();
         }

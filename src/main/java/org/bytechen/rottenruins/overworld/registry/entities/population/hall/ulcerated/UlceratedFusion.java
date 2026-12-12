@@ -30,7 +30,6 @@ public final class UlceratedFusion {
     /** 双方允许的最大间距（格）。 */
     private static final double SEARCH_RADIUS = 4.0D;
     /** 竖直容差（格）。 */
-    private static final double SEARCH_HEIGHT = 4.0D;
     private static final double SEARCH_RADIUS_SQR = SEARCH_RADIUS * SEARCH_RADIUS;
 
     private UlceratedFusion() {}
@@ -38,7 +37,7 @@ public final class UlceratedFusion {
     /** 由斥候发起：找最近的追蹤者。 */
     public static boolean tryFuse(ScoutEntity scout) {
         if (!(scout.level() instanceof ServerLevel level) || !eligible(scout)) return false;
-        AABB area = scout.getBoundingBox().inflate(SEARCH_RADIUS, SEARCH_HEIGHT, SEARCH_RADIUS);
+        AABB area = scout.getBoundingBox().inflate(SEARCH_RADIUS, 4.0D, SEARCH_RADIUS);
         PursuerEntity partner = level.getEntitiesOfClass(PursuerEntity.class, area,
                         other -> eligible(other) && other.distanceToSqr(scout) <= SEARCH_RADIUS_SQR).stream()
                 .min(Comparator.comparingDouble(scout::distanceToSqr))
@@ -49,7 +48,7 @@ public final class UlceratedFusion {
     /** 由追蹤者发起：找最近的斥候。 */
     public static boolean tryFuse(PursuerEntity pursuer) {
         if (!(pursuer.level() instanceof ServerLevel level) || !eligible(pursuer)) return false;
-        AABB area = pursuer.getBoundingBox().inflate(SEARCH_RADIUS, SEARCH_HEIGHT, SEARCH_RADIUS);
+        AABB area = pursuer.getBoundingBox().inflate(SEARCH_RADIUS, 4.0D, SEARCH_RADIUS);
         ScoutEntity partner = level.getEntitiesOfClass(ScoutEntity.class, area,
                         other -> eligible(other) && other.distanceToSqr(pursuer) <= SEARCH_RADIUS_SQR).stream()
                 .min(Comparator.comparingDouble(pursuer::distanceToSqr))

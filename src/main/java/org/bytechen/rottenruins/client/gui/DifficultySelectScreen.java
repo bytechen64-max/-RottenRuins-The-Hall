@@ -36,8 +36,6 @@ public final class DifficultySelectScreen extends Screen {
     private static final int ICON_SIZE = 48;
     private static final int GLOW_RADIUS = 10;
     private static final int CARD_PADDING = 4;
-    private static final int TEXT_GAP = 10;
-    private static final int TITLE_BOTTOM_GAP = 12;
     private static final int HINT_BOTTOM_GAP = 28;
 
     private static final int GLOW_QUAD_SIZE = ICON_SIZE + GLOW_RADIUS * 2;
@@ -47,11 +45,7 @@ public final class DifficultySelectScreen extends Screen {
     private static final float UV_ICON_MAX = (float) (GLOW_RADIUS + ICON_SIZE) / GLOW_QUAD_SIZE;
 
     /** 印记的基准半尺寸（像素）：所有环半径都以它为 1.0 的基准。 */
-    private static final float SIGIL_UNIT = 30.0F;
 
-    private static final float SELECT_ANIM_MS = 480.0F;
-    private static final float SELECT_SCALE = 1.34F;
-    private static final float UNSELECTED_SCALE = 0.76F;
 
     /**
      * 四个难度选项，{@code rings} 顺序即 {@code uProfile} 取值（0..3），与 shader 分支一一对应。
@@ -125,12 +119,12 @@ public final class DifficultySelectScreen extends Screen {
         int centerX = this.width / 2;
         int centerY = this.height / 2;
 
-        int cardVisualH = ICON_SIZE + TEXT_GAP + this.font.lineHeight;
+        int cardVisualH = ICON_SIZE + 10 + this.font.lineHeight;
         int totalWidth = calculateTotalWidth();
         int startX = (this.width - totalWidth) / 2;
         int cardsY = centerY - cardVisualH / 2;
 
-        int titleY = cardsY - TITLE_BOTTOM_GAP - this.font.lineHeight;
+        int titleY = cardsY - 12 - this.font.lineHeight;
         guiGraphics.drawCenteredString(this.font, this.title, centerX, titleY, 0xFFFFFF);
 
         int hintY = titleY - HINT_BOTTOM_GAP - this.font.lineHeight;
@@ -207,7 +201,7 @@ public final class DifficultySelectScreen extends Screen {
             guiGraphics.blit(entry.texture, 0, 0, 0, 0, 16, 16, 16, 16);
             pose.popPose();
 
-            int textY = iconY + ICON_SIZE + TEXT_GAP;
+            int textY = iconY + ICON_SIZE + 10;
             int labelColor = (hovered || i == selectingIndex) ? 0xFFFF55 : 0xCCCCCC;
             guiGraphics.drawCenteredString(this.font,
                     Component.translatable(entry.translationKey),
@@ -252,7 +246,7 @@ public final class DifficultySelectScreen extends Screen {
         buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
 
         for (Ring ring : entry.rings) {
-            DifficultySigilMesh.bakeRing(buf, centerX, centerY, SIGIL_UNIT * scale, ring, time);
+            DifficultySigilMesh.bakeRing(buf, centerX, centerY, 30.0F * scale, ring, time);
         }
 
         BufferUploader.drawWithShader(buf.end());
@@ -321,15 +315,15 @@ public final class DifficultySelectScreen extends Screen {
 
         float progress = Mth.clamp(selectProgress(), 0.0F, 1.0F);
         if (index == selectingIndex) {
-            return Mth.lerp(progress, idleRest, SELECT_SCALE);
+            return Mth.lerp(progress, idleRest, 1.34F);
         }
-        return Mth.lerp(progress, idleHovered, UNSELECTED_SCALE);
+        return Mth.lerp(progress, idleHovered, 0.76F);
     }
 
     /** 选中动画进度（0..1）。 */
     private float selectProgress() {
         if (selectingIndex < 0) return 0.0F;
-        return (System.currentTimeMillis() - selectStartedAt) / SELECT_ANIM_MS;
+        return (System.currentTimeMillis() - selectStartedAt) / 480.0F;
     }
 
     /**

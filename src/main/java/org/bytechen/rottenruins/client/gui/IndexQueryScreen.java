@@ -76,13 +76,9 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
             "textures/gui/index_query/emblem_gewuyuan.png");
     private static final int EMBLEM_SIZE = 44;
     /** 左边让开四角括号（括号臂到 x=13），否则徽记会压在上面。 */
-    private static final int EMBLEM_X = 18;
-    private static final int EMBLEM_Y = 4;
     /** 徽记纹样色（#EDE7DA），追光与脉冲点都用它，保证和贴图同源。 */
     private static final int EMBLEM_INK = 0xFFEDE7DA;
     /** 六向刻度追光转一圈的时间；刻度在贴图里半径约 11~15px，追光走 13.5px。 */
-    private static final long SWEEP_MS = 2800L;
-    private static final float SWEEP_RADIUS = 13.5F;
 
     // ── 纵向布局（相对面板顶部）──
     private static final int HEADER_H = 52;
@@ -112,10 +108,7 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
     private static final int BASE_WIDTH = 320;
     private static final int BASE_HEIGHT = 200;
     /** 阅读态面板的目标尺寸（屏幕装不下时按屏幕留边收）。 */
-    private static final int READING_MAX_WIDTH = 420;
-    private static final int READING_MAX_HEIGHT = 300;
     /** 阅读态展开 / 收回的时长。 */
-    private static final long READING_MS = 340L;
     /** 当前阅读展开进度：0 = 列表尺寸，1 = 阅读尺寸。 */
     private float readingScale;
     private float scaleFrom;
@@ -127,7 +120,6 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
     private int viewW;
     private int viewH;
     /** 阅读区：面板内标题行之下、底栏之上。 */
-    private static final int ENTRY_VIEW_TOP = 84;
     private static final int ENTRY_VIEW_BOTTOM_PAD = 28;
     /** 展开时盖住未显示部分的面板色（不透明，避免文字透出来）。 */
     private static final int ENTRY_MASK = 0xFF0A0A0A;
@@ -206,7 +198,7 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
             this.readingScale = 0F;
             return;
         }
-        float p = Mth.clamp((Util.getMillis() - this.scaleStart) / (float) READING_MS, 0F, 1F);
+        float p = Mth.clamp((Util.getMillis() - this.scaleStart) / (float) 340L, 0F, 1F);
         p = p * p * (3F - 2F * p);
         this.readingScale = Mth.lerp(p, this.scaleFrom, this.scaleTo);
         if (this.scaleTo <= 0F && this.readingScale <= 0F) {
@@ -225,11 +217,11 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
     }
 
     private int readingWidth() {
-        return Math.max(BASE_WIDTH, Math.min(READING_MAX_WIDTH, this.width - 16));
+        return Math.max(BASE_WIDTH, Math.min(420, this.width - 16));
     }
 
     private int readingHeight() {
-        return Math.max(BASE_HEIGHT, Math.min(READING_MAX_HEIGHT, this.height - 16));
+        return Math.max(BASE_HEIGHT, Math.min(300, this.height - 16));
     }
 
     private void syncViewBounds() {
@@ -238,9 +230,9 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
             return;
         }
         int x = this.leftPos + 16;
-        int y = this.topPos + ENTRY_VIEW_TOP;
+        int y = this.topPos + 84;
         int w = this.imageWidth - 32;
-        int h = Math.max(1, this.imageHeight - ENTRY_VIEW_TOP - ENTRY_VIEW_BOTTOM_PAD);
+        int h = Math.max(1, this.imageHeight - 84 - ENTRY_VIEW_BOTTOM_PAD);
         if (x == this.viewX && y == this.viewY && w == this.viewW && h == this.viewH) {
             return;
         }
@@ -572,8 +564,8 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
      * @param scale  缩放：1 = 原尺寸
      */
     private void drawEmblem(GuiGraphics graphics, float alpha, float bright, float scale) {
-        int x = this.leftPos + EMBLEM_X;
-        int y = this.topPos + EMBLEM_Y;
+        int x = this.leftPos + 18;
+        int y = this.topPos + 4;
         float cx = x + EMBLEM_SIZE / 2F;
         float cy = y + EMBLEM_SIZE / 2F;
 
@@ -598,15 +590,15 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
      * 刻度线上而不是圆环上。距离越近越亮，超过 45° 完全熄灭。</p>
      */
     private void drawTickSweep(GuiGraphics graphics, float cx, float cy, float alpha) {
-        float sweep = (elapsed() % SWEEP_MS) / (float) SWEEP_MS * 360F;
+        float sweep = (elapsed() % 2800L) / (float) 2800L * 360F;
         for (int i = 0; i < 6; i++) {
             float base = -90F + i * 60F;
             float distance = Math.abs(((sweep - base + 540F) % 360F) - 180F);
             float weight = Mth.clamp(1F - distance / 45F, 0F, 1F);
             if (weight <= 0F) continue;
             double rad = Math.toRadians(base);
-            int px = Math.round(cx + (float) Math.cos(rad) * SWEEP_RADIUS);
-            int py = Math.round(cy + (float) Math.sin(rad) * SWEEP_RADIUS);
+            int px = Math.round(cx + (float) Math.cos(rad) * 13.5F);
+            int py = Math.round(cy + (float) Math.sin(rad) * 13.5F);
             graphics.fill(px - 1, py - 1, px + 1, py + 1, fade(EMBLEM_INK, alpha * weight * 0.9F));
         }
         // 中心点跟着呼吸，让徽记在静止的列表页也还有一口气
@@ -622,7 +614,7 @@ public final class IndexQueryScreen extends AbstractContainerScreen<IndexQueryMe
     // ══════════════════════════════════════════════════════════════
 
     private void drawHeader(GuiGraphics graphics, float alpha) {
-        int textX = this.leftPos + EMBLEM_X + EMBLEM_SIZE + 8;
+        int textX = this.leftPos + 18 + EMBLEM_SIZE + 8;
         // 组织名在上、系统名在下：徽记是"谁的系统"，标题是"哪个系统"
         graphics.drawString(this.font, Component.translatable("gui.rotten_ruins.index_query.org"),
                 textX, this.topPos + 13, fade(EMBLEM_INK, alpha * 0.8F), false);

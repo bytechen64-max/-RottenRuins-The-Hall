@@ -30,10 +30,8 @@ public final class VoidSwordClientHandler {
     private VoidSwordClientHandler() {}
 
     /** 客户端射线上限：比服务端的 100 略放宽，判定权威仍在服务端，放宽不会越权。 */
-    private static final double CLIENT_PICK_RANGE = 104.0D;
 
     /** 命中判定的额外扩张（格）。太小会"明明砍到翅膀却没选中"。 */
-    private static final double PICK_INFLATE = 0.5D;
 
     public static void register() {
         MinecraftForge.EVENT_BUS.addListener(
@@ -69,15 +67,15 @@ public final class VoidSwordClientHandler {
         Vec3 look = camera != null
                 ? camera.getViewVector(1.0f)
                 : player.getViewVector(1.0f);
-        Vec3 end = eye.add(look.scale(CLIENT_PICK_RANGE));
+        Vec3 end = eye.add(look.scale(104.0D));
 
-        AABB search = new AABB(eye, end).inflate(PICK_INFLATE + 1.0D);
+        AABB search = new AABB(eye, end).inflate(0.5D + 1.0D);
         Entity best = null;
         double bestDistanceSqr = Double.MAX_VALUE;
 
         for (Entity candidate : level.getEntities(player, search,
                 e -> e instanceof LivingEntity && e.isAlive() && e.isPickable())) {
-            AABB box = candidate.getBoundingBox().inflate(PICK_INFLATE);
+            AABB box = candidate.getBoundingBox().inflate(0.5D);
             var clip = box.clip(eye, end);
             if (clip.isEmpty()) continue;
             double distanceSqr = eye.distanceToSqr(clip.get());

@@ -32,30 +32,20 @@ public final class SilentDaylightWardRenderer {
     private static final float TETRA_RADIUS = 0.22f;
 
     /** 环绕圆的半径（格）：以玩家腰为圆心。 */
-    private static final float ORBIT_RADIUS = 1.6f;
 
     /** 环绕平面与地面的夹角（度）。 */
-    private static final float ORBIT_TILT_DEG = 25.0f;
 
     /** 环绕中心相对脚底的高度（格）。不能再低：倾斜 25° 时圆最低点约 −0.68，再减 0.22 半径仍要不扎进地面。 */
-    private static final float CENTER_LIFT = 1.15f;
 
     /** 公转角速度（度/秒）：约 3.6 秒一圈。 */
-    private static final float ORBIT_DEG_PER_SECOND = 100.0f;
 
     /** 倾斜方向绕 Y 轴的进动角速度（度/秒）。取与公转不成简单整数比的值，避免周期性顿挫。 */
-    private static final float PRECESS_DEG_PER_SECOND = 37.0f;
 
     /** 三棱锥自转：三个轴的角速度（度/秒），互不相同。 */
-    private static final float SPIN_X_DEG_PER_SECOND = 137.0f;
-    private static final float SPIN_Y_DEG_PER_SECOND = 211.0f;
-    private static final float SPIN_Z_DEG_PER_SECOND = 83.0f;
 
     /** 多颗时每颗的翻滚相位偏移（秒）：让它们姿态错开，不是同一个东西复制三份。 */
-    private static final double SPIN_PHASE_PER_TETRA = 1.7D;
 
     /** 举剑维持寒气领域时环绕的三棱锥数量（手持时是 1 颗）。 */
-    private static final int WARDING_TETRA_COUNT = 3;
 
     /** 辉光层棱宽（格，半宽）。棱长约 0.36 格，0.024 的半径既看得见又不会糊成一团。 */
     private static final float GLOW_HALF_WIDTH = 0.024f;
@@ -138,12 +128,12 @@ public final class SilentDaylightWardRenderer {
     /** 画一个玩家的三棱锥：手持 = 1 颗，举剑 = 3 颗（沿轨道均分 120°）；两层各一次 begin/end，与个数无关。 */
     private static void renderWard(BufferBuilder buffer, Tesselator tesselator, Matrix4f matrix,
                                    Player player, float partialTick) {
-        Vec3 center = player.getPosition(partialTick).add(0.0D, CENTER_LIFT, 0.0D);
+        Vec3 center = player.getPosition(partialTick).add(0.0D, 1.15f, 0.0D);
 
         // 用世界时间（不是玩家 tickCount），退出重进不会跳角度
         double seconds = (player.level().getGameTime() + partialTick) / 20.0D;
 
-        int count = SilentDaylight.isWarding(player) ? WARDING_TETRA_COUNT : 1;
+        int count = SilentDaylight.isWarding(player) ? 3 : 1;
 
         // 呼吸：亮度在 0.75~1.0 之间轻微起伏，静止时也不会像"贴图"
         float pulse = 0.75f + 0.25f * (float) Math.sin(seconds * 1.8D);
@@ -174,10 +164,10 @@ public final class SilentDaylightWardRenderer {
      * φ 随时间进动，轨道缓慢扫过球面。
      */
     private static Vec3 orbitPosition(Vec3 center, double seconds, int index, int count) {
-        double tilt = Math.toRadians(ORBIT_TILT_DEG);
-        double theta = Math.toRadians(seconds * ORBIT_DEG_PER_SECOND
+        double tilt = Math.toRadians(25.0f);
+        double theta = Math.toRadians(seconds * 100.0f
                 + 360.0 * index / Math.max(1, count));
-        double phi = Math.toRadians(seconds * PRECESS_DEG_PER_SECOND);
+        double phi = Math.toRadians(seconds * 37.0f);
 
         Vec3 normal = new Vec3(Math.sin(tilt) * Math.cos(phi),
                 Math.cos(tilt),
@@ -192,8 +182,8 @@ public final class SilentDaylightWardRenderer {
         u = u.normalize();
         Vec3 v = normal.cross(u).normalize();
 
-        return center.add(u.scale(ORBIT_RADIUS * Math.cos(theta))
-                .add(v.scale(ORBIT_RADIUS * Math.sin(theta))));
+        return center.add(u.scale(1.6f * Math.cos(theta))
+                .add(v.scale(1.6f * Math.sin(theta))));
     }
 
     /** 正四面体四个顶点：局部"顶点朝上"形态（顶点 {@code (0,R,0)}、底面 {@code y=-R/3}、半径 {@code R·√8/3}）翻滚后平移到轨道点。 */
@@ -201,10 +191,10 @@ public final class SilentDaylightWardRenderer {
         float baseRadius = TETRA_RADIUS * BASE_RING_RATIO;
         float baseY = -TETRA_RADIUS / 3.0f;
 
-        double phase = seconds + index * SPIN_PHASE_PER_TETRA;
-        double ax = Math.toRadians(phase * SPIN_X_DEG_PER_SECOND);
-        double ay = Math.toRadians(phase * SPIN_Y_DEG_PER_SECOND);
-        double az = Math.toRadians(phase * SPIN_Z_DEG_PER_SECOND);
+        double phase = seconds + index * 1.7D;
+        double ax = Math.toRadians(phase * 137.0f);
+        double ay = Math.toRadians(phase * 211.0f);
+        double az = Math.toRadians(phase * 83.0f);
 
         Vec3[] out = new Vec3[4];
         out[0] = anchor.add(tumble(new Vec3(0.0D, TETRA_RADIUS, 0.0D), ax, ay, az));

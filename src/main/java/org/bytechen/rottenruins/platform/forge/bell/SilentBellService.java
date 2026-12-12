@@ -20,7 +20,6 @@ import javax.annotation.Nullable;
 public final class SilentBellService {
 
     /** 难度 4（INCOMPREHENSIBLE）开局直接激活 2 个词条。 */
-    private static final int INCOMPREHENSIBLE_SEED = 2;
 
     private SilentBellService() {
     }
@@ -40,7 +39,7 @@ public final class SilentBellService {
             return false;
         }
         SilentBellState state = SilentBellStore.load(player);
-        state.seedInitial(player.getRandom(), INCOMPREHENSIBLE_SEED);
+        state.seedInitial(player.getRandom(), 2);
         SilentBellStore.save(player, state);
         SilentBellStore.markSeeded(player);
         sync(player, state);

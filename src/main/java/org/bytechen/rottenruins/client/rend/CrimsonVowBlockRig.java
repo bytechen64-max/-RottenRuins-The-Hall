@@ -18,24 +18,15 @@ public final class CrimsonVowBlockRig {
 
     // 姿态增量：单位与相机空间一致（1.0 ≈ 一个方块），数值偏保守 —— 目标是"看得见、像在格挡"。
     // SWEEP_Z 绕 Z 把剑身横过来（符号 = 朝哪边斜），FACE_Y 绕 Y 让薄片剑面正对镜头；实机反了就取反对应符号。
-    private static final float LIFT_Y = 0.26F;
 
-    private static final float INWARD_X = -0.18F;
 
-    private static final float NEAR_Z = 0.12F;
 
-    private static final float SWEEP_Z = 38.0F;
 
-    private static final float FACE_Y = 60.0F;
 
-    private static final float TILT_X = -12.0F;
 
     private static final float SCALE = 0.95F;
 
     // 蓄力期间叠加的增量（纯表现层，进度由服务端 CrimsonVowChargeEntity 推进）；量都很小，第一人称大幅位移会让剑"脱手"。
-    private static final float CHARGE_PUSH = 0.17F;
-    private static final float CHARGE_LIFT = 0.055F;
-    private static final float CHARGE_TILT = -9.0F;
 
     private CrimsonVowBlockRig() {}
 
@@ -52,11 +43,11 @@ public final class CrimsonVowBlockRig {
     public static void applyBlockDelta(PoseStack poseStack, boolean mirrored) {
         float sign = mirrored ? -1.0F : 1.0F;
 
-        poseStack.translate(INWARD_X * sign, LIFT_Y, NEAR_Z);
-        poseStack.mulPose(Axis.ZP.rotationDegrees(SWEEP_Z * sign));
+        poseStack.translate(-0.18F * sign, 0.26F, 0.12F);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(38.0F * sign));
         // Y 轴必须放在 Z 之后：先把剑横过来，再绕竖直轴把剑面转向镜头；顺序反过来 Z 会把 Y 的结果再转侧。
-        poseStack.mulPose(Axis.YP.rotationDegrees(FACE_Y * sign));
-        poseStack.mulPose(Axis.XP.rotationDegrees(TILT_X));
+        poseStack.mulPose(Axis.YP.rotationDegrees(60.0F * sign));
+        poseStack.mulPose(Axis.XP.rotationDegrees(-12.0F));
         poseStack.scale(SCALE, SCALE, SCALE);
         applyChargeDelta(poseStack);
     }
@@ -75,8 +66,8 @@ public final class CrimsonVowBlockRig {
         float charge = localCharge();
         if (charge <= 0.001F) return;
 
-        poseStack.translate(0.0F, CHARGE_LIFT * charge, -CHARGE_PUSH * charge);
-        poseStack.mulPose(Axis.XP.rotationDegrees(CHARGE_TILT * charge));
+        poseStack.translate(0.0F, 0.055F * charge, -0.17F * charge);
+        poseStack.mulPose(Axis.XP.rotationDegrees(-9.0F * charge));
     }
 
     /** 本地玩家当前举着的剑的蓄力进度（0..1）。按 {@code ownerUUID} 认人而不是找最近的一个 —— 附近别的玩家也在蓄力时认错人会让剑跟着抖。 */

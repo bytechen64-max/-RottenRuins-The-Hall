@@ -23,11 +23,8 @@ import java.util.List;
 public final class CustomEffectHud {
 
     /** HUD 列的左上角。 */
-    private static final int HUD_X = 6;
-    private static final int HUD_Y = 8;
 
     /** 背包界面里距 GUI 左边缘的距离。 */
-    private static final int INVENTORY_INSET = 4;
 
     private CustomEffectHud() {
     }
@@ -46,7 +43,7 @@ public final class CustomEffectHud {
                     if (effects.isEmpty()) {
                         return;
                     }
-                    CustomEffectHudRenderer.drawColumn(graphics, effects, HUD_X, HUD_Y, true);
+                    CustomEffectHudRenderer.drawColumn(graphics, effects, 6, 8, true);
                 });
     }
 
@@ -77,9 +74,9 @@ public final class CustomEffectHud {
             }
             int left = screen.getGuiLeft();
             int top = screen.getGuiTop();
-            int x = left - CustomEffectHudRenderer.BOX - INVENTORY_INSET;
+            int x = left - CustomEffectHudRenderer.BOX - 4;
             CustomEffectHudRenderer.drawColumn(event.getGuiGraphics(), effects, x,
-                    top + INVENTORY_INSET, false);
+                    top + 4, false);
         }
     }
 }

@@ -36,13 +36,10 @@ public final class MagicPoolActionPacket {
     public static final String ACTION = "rotten_ruins:magic_pool_action";
 
     /** 打开界面时请求一次全量同步，避免看到旧镜像。 */
-    private static final int SYNC = 0;
     /** 选中某个槽位（之后法杖右键放的就是它）。 */
     private static final int SELECT = 1;
     /** 背包 → 魔法槽。 */
-    private static final int PLACE = 2;
     /** 魔法槽 → 背包。 */
-    private static final int TAKE = 3;
     /** 魔法槽 → 另一个魔法槽。 */
     private static final int MOVE = 4;
 
@@ -58,7 +55,7 @@ public final class MagicPoolActionPacket {
 
     /** 打开界面前请求一次全量同步。 */
     public static void sendSyncRequest() {
-        send(SYNC, 0, -1);
+        send(0, 0, -1);
     }
 
     public static void sendSelect(int poolSlot) {
@@ -66,11 +63,11 @@ public final class MagicPoolActionPacket {
     }
 
     public static void sendPlace(int inventorySlot, int poolSlot) {
-        send(PLACE, poolSlot, inventorySlot);
+        send(2, poolSlot, inventorySlot);
     }
 
     public static void sendTake(int poolSlot) {
-        send(TAKE, poolSlot, -1);
+        send(3, poolSlot, -1);
     }
 
     public static void sendMove(int fromPoolSlot, int toPoolSlot) {
@@ -111,10 +108,10 @@ public final class MagicPoolActionPacket {
         }
 
         switch (tag.getInt("a")) {
-            case SYNC -> MagicSync.pushAll(player);
+            case 0 -> MagicSync.pushAll(player);
             case SELECT -> handleSelect(player, pool, tag.getInt("p"));
-            case PLACE -> handlePlace(player, pool, tag.getInt("i"), tag.getInt("p"));
-            case TAKE -> handleTake(player, pool, tag.getInt("p"));
+            case 2 -> handlePlace(player, pool, tag.getInt("i"), tag.getInt("p"));
+            case 3 -> handleTake(player, pool, tag.getInt("p"));
             case MOVE -> handleMove(player, pool, tag.getInt("i"), tag.getInt("p"));
             default -> {
                 // 未知动作忽略，不发任何东西

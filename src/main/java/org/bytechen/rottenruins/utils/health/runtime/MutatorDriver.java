@@ -12,7 +12,6 @@ public final class MutatorDriver {
     }
 
     private static final float EPS = 0.005f;
-    private static final int MAX_CANDIDATES = 6;
 
     public record Result(boolean success, boolean partial, String method, String mode,
                          float before, float after, float target) {
@@ -40,7 +39,7 @@ public final class MutatorDriver {
         int overshoot = 0;
         boolean wrongWay = false;
         for (MutatorFinder.Candidate c : candidates) {
-            if (tried++ >= MAX_CANDIDATES) break;
+            if (tried++ >= 6) break;
             Class<?> p0 = c.paramTypes()[0];
             List<Object> use = p0.isAssignableFrom(entity.getClass()) ? List.of(entity) : carriers;
             for (Object carrier : use) {
@@ -63,7 +62,7 @@ public final class MutatorDriver {
                 } else {
                     combos++;
                     Verdict v = new Verdict();
-                    Result r = tryCandidate(carrier, NO_SLOT, health, c, target, log, v);
+                    Result r = tryCandidate(carrier, -1, health, c, target, log, v);
                     if (r != null) return r;
                     switch (v.kind) {
                         case REJECTED -> rejected++;
@@ -94,9 +93,7 @@ public final class MutatorDriver {
 
     private static final int[] SLOTS = {0, 1, 2, 3};
 
-    private static final int NO_SLOT = -1;
 
-    private static final float OVERSHOOT_FACTOR = 3f;
 
     private enum Kind { NONE, REJECTED, NO_EFFECT, THREW, OVERSHOOT, WRONG_WAY }
 
@@ -143,7 +140,7 @@ public final class MutatorDriver {
             if (movedRight) {
                 float change = Math.abs(after - now);
                 float wanted = Math.abs(target - now);
-                if (change > wanted * OVERSHOOT_FACTOR + 1f) {
+                if (change > wanted * 3f + 1f) {
                     out.kind = Kind.OVERSHOOT;
                     if (log != null) {
                         log.accept("原语幅度异常（" + a.mode() + "）：" + c.display() + "(" + a.arg() + ") "

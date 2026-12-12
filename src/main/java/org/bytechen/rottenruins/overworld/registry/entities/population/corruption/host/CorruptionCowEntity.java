@@ -24,12 +24,6 @@ import java.util.function.Consumer;
 public class CorruptionCowEntity extends BaseHostEntity {
 
     private static final double CHARGE_MIN_RANGE = 3.0;
-    private static final double CHARGE_MAX_RANGE = 10.0;
-    private static final int CHARGE_WINDUP = 22;
-    private static final int CHARGE_MAX_TICKS = 45;
-    private static final int CHARGE_RECOVERY = 40;
-    private static final double CHARGE_SPEED = 0.62;
-    private static final float CHARGE_DAMAGE = 9.0F;
 
     private enum Phase { IDLE, WINDUP, DASH, RECOVERY }
     private Phase phase = Phase.IDLE;
@@ -78,19 +72,19 @@ public class CorruptionCowEntity extends BaseHostEntity {
         LivingEntity target = this.getTarget();
         if (target == null || !target.isAlive()) return;
         double dist = Math.sqrt(this.distanceToSqr(target));
-        if (dist < CHARGE_MIN_RANGE || dist > CHARGE_MAX_RANGE) return;
+        if (dist < CHARGE_MIN_RANGE || dist > 10.0) return;
         phase = Phase.WINDUP;
-        phaseTimer = CHARGE_WINDUP;
+        phaseTimer = 22;
     }
 
     private void tickWindup() {
         phaseTimer--;
-        CorruptionSkillUtil.chargeIn(this, 2.0, 6, 1.0F - (float) phaseTimer / CHARGE_WINDUP);
+        CorruptionSkillUtil.chargeIn(this, 2.0, 6, 1.0F - (float) phaseTimer / 22);
         LivingEntity target = this.getTarget();
         if (target != null) CorruptionSkillUtil.faceTarget(this, target);
         if (phaseTimer <= 0) {
             phase = Phase.DASH;
-            phaseTimer = CHARGE_MAX_TICKS;
+            phaseTimer = 45;
             CorruptionSkillUtil.burst(this, 1.4, 12, 0.3);
             CorruptionSkillUtil.playSoundPitched(this, SoundEvents.COW_HURT, 1.2F, 0.7F, 0.1F);
         }
@@ -99,12 +93,12 @@ public class CorruptionCowEntity extends BaseHostEntity {
     private void tickDash() {
         phaseTimer--;
         Vec3 forward = Vec3.directionFromRotation(0, this.getYRot());
-        this.setDeltaMovement(forward.x * CHARGE_SPEED, this.getDeltaMovement().y, forward.z * CHARGE_SPEED);
+        this.setDeltaMovement(forward.x * 0.62, this.getDeltaMovement().y, forward.z * 0.62);
         this.hasImpulse = true;
         this.hurtMarked = true;
 
         for (LivingEntity target : CorruptionSkillUtil.findTargets(this, 1.8)) {
-            if (CorruptionSkillUtil.strike(this, target, CHARGE_DAMAGE, 1.0)) {
+            if (CorruptionSkillUtil.strike(this, target, 9.0F, 1.0)) {
                 CorruptionSkillUtil.corrupt(target, 140, 1);
                 CorruptionSkillUtil.nausea(target, 60, 0);
                 CorruptionSkillFx.impact(this.level(), target.position(),
@@ -130,7 +124,7 @@ public class CorruptionCowEntity extends BaseHostEntity {
 
     private void endCharge() {
         phase = Phase.RECOVERY;
-        phaseTimer = CHARGE_RECOVERY;
+        phaseTimer = 40;
         this.setDeltaMovement(this.getDeltaMovement().scale(0.25));
         cooldown = 100 + this.random.nextInt(40);
     }

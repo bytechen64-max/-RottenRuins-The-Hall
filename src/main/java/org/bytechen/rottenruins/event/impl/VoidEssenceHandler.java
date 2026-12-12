@@ -19,7 +19,6 @@ import org.bytechen.rottenruins.overworld.registry.RegisterItem;
 @Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class VoidEssenceHandler {
 
-    private static final float SUCCESS_CHANCE = 0.10F;
     private static final int COOLDOWN_TICKS = 10;
 
     private VoidEssenceHandler() {
@@ -44,7 +43,7 @@ public final class VoidEssenceHandler {
         }
         player.getCooldowns().addCooldown(Items.GLASS_BOTTLE, COOLDOWN_TICKS);
         stack.shrink(1);
-        if (level.random.nextFloat() < SUCCESS_CHANCE) {
+        if (level.random.nextFloat() < 0.10F) {
             ItemStack essence = new ItemStack(RegisterItem.VOID_ESSENCE.get());
             if (!player.getInventory().add(essence)) {
                 player.drop(essence, false);

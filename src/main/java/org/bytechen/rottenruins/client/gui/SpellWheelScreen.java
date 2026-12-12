@@ -31,15 +31,11 @@ import org.lwjgl.glfw.GLFW;
 public final class SpellWheelScreen extends Screen {
 
     /** CHARGE：停留 3 tick（120 ms）后发 BEGIN 开始蓄力。 */
-    private static final int CHARGE_DWELL_TICKS = 3;
     /** KEEP：停留 5 tick（250 ms）后发 BEGIN 起手。 */
-    private static final int KEEP_DWELL_TICKS = 5;
     /** 打开动画 180 ms（设计稿硬要求：打开瞬间必须有反馈，不能超过 200 ms）。 */
     private static final long OPEN_ANIMATION_MS = 180L;
     /** 服务端拒绝 BEGIN 后，多少 tick 内不在同一扇区重试（避免连续发包 / 提示刷屏）。 */
-    private static final int BEGIN_RETRY_BLOCK_TICKS = 20;
     /** KEEP 的 BEGIN 回执最长等待：超时视为没起手，回到瞄准。 */
-    private static final int KEEP_CONFIRM_TIMEOUT_TICKS = 20;
 
     /** 当前轮盘页（由 {@code MagicClientHandler} 打开时传入）。 */
     private final int page;
@@ -188,7 +184,7 @@ public final class SpellWheelScreen extends Screen {
         WheelClientState.select(page, hovered, slot.poolSlot());
         keepPending = true;
         keepIndex = hovered;
-        keepPendingUntilTick = player.tickCount + KEEP_CONFIRM_TIMEOUT_TICKS;
+        keepPendingUntilTick = player.tickCount + 20;
         failedIndex = -1;
         lastDwellIndex = hovered;
     }
@@ -211,7 +207,7 @@ public final class SpellWheelScreen extends Screen {
     private void failAndReturnToAiming(Player player, int slotIndex) {
         resetToAiming(player);
         failedIndex = slotIndex;
-        beginBlockedUntilTick = player.tickCount + BEGIN_RETRY_BLOCK_TICKS;
+        beginBlockedUntilTick = player.tickCount + 20;
     }
 
     @Override

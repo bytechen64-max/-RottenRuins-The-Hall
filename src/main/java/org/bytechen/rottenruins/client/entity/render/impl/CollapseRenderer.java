@@ -90,7 +90,6 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
 
     // 渲染类型 0: 末影龙死亡式光芒四射
 
-    private static final int RING_COUNT = 6;
 
     private static void renderEnderDragon(CollapseEntity entity, float partialTick, PoseStack ps,
                                            float spawnProgress, float endFade, CollapsePhase phase,
@@ -256,7 +255,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
     private static void renderBaseEnergyRings(VertexConsumer buf, Matrix4f mat,
                                                 float age, float scale, float alpha,
                                                 float r1, float g1, float b1, float r2, float g2, float b2) {
-        for (int ring = 0; ring < RING_COUNT; ring++) {
+        for (int ring = 0; ring < 6; ring++) {
             // 每个光环有不同倾斜角、旋转速度、半径
             float tiltX = (float) Math.sin(age * 0.03f + ring * 1.0f) * 0.4f;
             float tiltZ = (float) Math.cos(age * 0.025f + ring * 0.8f) * 0.4f;
@@ -273,7 +272,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
             ringMat.rotate((float) Math.cos(age * 0.025f + ring * 0.8f) * 0.5f, 0, 0, 1);
             ringMat.rotate(age * 0.04f * rotSpeed, 0, 1, 0);
 
-            float mix = ring / (float) (RING_COUNT - 1);
+            float mix = ring / (float) (6 - 1);
             float cr = r1 + (r2 - r1) * mix;
             float cg = g1 + (g2 - g1) * mix;
             float cb = b1 + (b2 - b1) * mix;
@@ -749,7 +748,6 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
     // 渲染类型 2: 二十面体
 
     private static final float ICOSA_RADIUS = 2.5f;
-    private static final float ICOSA_EDGE_THICK = 0.05f;
     private static final float[][] ICOSA_VERTS;
     private static final int[][] ICOSA_EDGES_LIST;
     private static final int[][] ICOSA_FACES;
@@ -850,7 +848,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
         }
 
         // ── 线框边渲染（相机朝向厚边） ──
-        float thick = ICOSA_EDGE_THICK * scale;
+        float thick = 0.05f * scale;
         for (int[] edge : ICOSA_EDGES_LIST) {
             float[] ra = ICOSA_VERTS[edge[0]];
             float[] rb = ICOSA_VERTS[edge[1]];
@@ -1004,10 +1002,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
 
     // 渲染类型 3: 变换多棱柱（3→20 棱连续变换）
 
-    private static final float PRISM_HEIGHT = 4.0f;
-    private static final float PRISM_RADIUS = 2.0f;
     private static final int PRISM_MIN_SIDES = 3;
-    private static final int PRISM_MAX_SIDES = 20;
 
     private static void renderTransformingPrism(CollapseEntity entity, float partialTick, PoseStack ps,
                                                   float spawnProgress, float endFade, CollapsePhase phase,
@@ -1020,13 +1015,13 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
         float alpha = getAlpha(spawnProgress, endFade, phase);
 
         // 棱数在 3~20 之间连续变化
-        float sidesFloat = PRISM_MIN_SIDES + (PRISM_MAX_SIDES - PRISM_MIN_SIDES)
+        float sidesFloat = PRISM_MIN_SIDES + (20 - PRISM_MIN_SIDES)
                 * ((float) Math.sin(age * 0.03f) * 0.5f + 0.5f);
-        int currentSides = Math.max(PRISM_MIN_SIDES, Math.min(PRISM_MAX_SIDES,
+        int currentSides = Math.max(PRISM_MIN_SIDES, Math.min(20,
                 Math.round(sidesFloat)));
 
-        float halfH = PRISM_HEIGHT / 2f * scale;
-        float rad = PRISM_RADIUS * scale;
+        float halfH = 4.0f / 2f * scale;
+        float rad = 2.0f * scale;
 
         ps.pushPose();
         // 棱柱绕 Y 轴自转
@@ -1142,15 +1137,10 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
     // 渲染类型 5: 白色坍缩星核（hall 玩家的坍缩技能）
 
     /** 召唤方没写半径时的满径（格）。 */
-    private static final float NOVA_DEFAULT_RADIUS = 6.0f;
     /** 爆发后「由小到大」长到满径的 tick 数。 */
-    private static final int NOVA_GROW_TICKS = 12;
     /** 星核自转角速度（弧度/tick）。 */
-    private static final float NOVA_SPIN = 0.026f;
     /** 面片填充白的不透明度：20 个三角面叠起来才读得出「实心白」。 */
-    private static final float NOVA_FACE_ALPHA = 0.34f;
     /** 白边厚度相对满径的比例（陨石式粗边）。 */
-    private static final float NOVA_EDGE_RATIO = 0.022f;
     /**
      * 星核中心相对实体原点的抬高（× 满径）。实体本身落在目标脚下的地面，
      * 半径 6 的球如果原地居中会被地形切掉一半；抬 0.5R 后球底正好压在地面上，
@@ -1174,7 +1164,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
                                         float spawnProgress, float endFade, CollapsePhase phase,
                                         MultiBufferSource bufferSource) {
         float age = entity.tickCount + partialTick;
-        float radius = entity.getRadius() <= 0.0f ? NOVA_DEFAULT_RADIUS : entity.getRadius();
+        float radius = entity.getRadius() <= 0.0f ? 6.0f : entity.getRadius();
         int spawnDur = Math.max(1, entity.getSpawnDuration());
         int elapsed = entity.getElapsedTicks();
 
@@ -1203,7 +1193,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
                 renderGlowSphere(glow, mat, 0, 0.9f, 0, coreR, 1f, 1f, 1f, coreAlpha, 10, 20);
             }
             case MAINTAIN -> {
-                float growT = clamp01((elapsed - spawnDur + partialTick) / NOVA_GROW_TICKS);
+                float growT = clamp01((elapsed - spawnDur + partialTick) / 12);
                 float grow = easeOutBack(growT);
                 float breathe = 1.0f + 0.025f * (float) Math.sin(age * 0.14f);
                 float r = radius * grow * breathe;
@@ -1241,18 +1231,18 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
 
         // ICOSA_VERTS 已按 ICOSA_RADIUS 归一，这里只换成目标半径
         float k = radius / ICOSA_RADIUS;
-        float thick = radius * NOVA_EDGE_RATIO;
+        float thick = radius * 0.022f;
         Camera cam = Minecraft.getInstance().gameRenderer.getMainCamera();
         Vec3 camDir = new Vec3(cam.getLookVector());
 
         // 本体自转（慢速翻滚，让 20 个面都能被看到）；抬高 0.5R 让球底贴地、不被地形切掉
         Matrix4f body = new Matrix4f(mat);
         body.translate(0f, radius * NOVA_LIFT_RATIO, 0f);
-        body.rotate(new Quaternionf().rotateAxis(age * NOVA_SPIN, 0.35f, 1.0f, 0.2f));
+        body.rotate(new Quaternionf().rotateAxis(age * 0.026f, 0.35f, 1.0f, 0.2f));
 
         // ── 面片填充白 ──
         VertexConsumer fill = bufferSource.getBuffer(CollapseRenderType.DODECAHEDRON_FILL);
-        float faceAlpha = NOVA_FACE_ALPHA * alpha;
+        float faceAlpha = 0.34f * alpha;
         for (int[] face : ICOSA_FACES) {
             float[] a = ICOSA_VERTS[face[0]];
             float[] b = ICOSA_VERTS[face[1]];
@@ -1276,7 +1266,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
         // ── 反向自转的外壳（低透明度，给星核一层"能量壳"）──
         Matrix4f shell = new Matrix4f(mat);
         shell.translate(0f, radius * NOVA_LIFT_RATIO, 0f);
-        shell.rotate(new Quaternionf().rotateAxis(-age * NOVA_SPIN * 0.7f, 0.1f, 1.0f, 0.45f));
+        shell.rotate(new Quaternionf().rotateAxis(-age * 0.026f * 0.7f, 0.1f, 1.0f, 0.45f));
         float shellK = radius * 1.18f / ICOSA_RADIUS;
         for (int[] edge : ICOSA_EDGES_LIST) {
             float[] ra = ICOSA_VERTS[edge[0]];

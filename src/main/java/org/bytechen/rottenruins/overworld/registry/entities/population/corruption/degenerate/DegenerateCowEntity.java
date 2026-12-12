@@ -30,20 +30,11 @@ import java.util.function.Consumer;
 public class DegenerateCowEntity extends BaseDegenerateEntity {
 
     // C4 屠宰者暴冲
-    private static final float RAGE_THRESHOLD = 0.5F;
-    private static final int RAGE_DURATION = 200;
-    private static final int RAGE_SPEED_DURATION = 200;
 
     private boolean raging = false;
     private int rageCooldown = 0;
 
     // C5 血肉偿还
-    private static final int SACRIFICE_COOLDOWN = 150;
-    private static final float SACRIFICE_HEALTH_COST = 0.4F;
-    private static final float SACRIFICE_DAMAGE_RATIO = 0.55F;
-    private static final float SACRIFICE_MIN_DAMAGE = 8.0F;
-    private static final float SACRIFICE_MAX_DAMAGE = 45.0F;
-    private static final double SACRIFICE_RANGE = 20.0;
 
     private int sacrificeCooldown = 80;
 
@@ -83,7 +74,7 @@ public class DegenerateCowEntity extends BaseDegenerateEntity {
 
     /** [C4] 屠宰者暴冲：跌破半血进入血怒，血量回升则退出。 */
     private void tickRage() {
-        boolean shouldRage = CorruptionSkillUtil.healthRatio(this) <= RAGE_THRESHOLD;
+        boolean shouldRage = CorruptionSkillUtil.healthRatio(this) <= 0.5F;
 
         if (shouldRage == raging) return;
         if (shouldRage && rageCooldown > 0) return;
@@ -91,8 +82,8 @@ public class DegenerateCowEntity extends BaseDegenerateEntity {
         raging = shouldRage;
 
         if (raging) {
-            CorruptionSkillUtil.applyEffect(this, MobEffects.DAMAGE_BOOST, RAGE_DURATION, 1);
-            CorruptionSkillUtil.applyEffect(this, MobEffects.MOVEMENT_SPEED, RAGE_SPEED_DURATION, 1);
+            CorruptionSkillUtil.applyEffect(this, MobEffects.DAMAGE_BOOST, 200, 1);
+            CorruptionSkillUtil.applyEffect(this, MobEffects.MOVEMENT_SPEED, 200, 1);
             // 免疫击退：血怒状态下无法被推离正面
             var knockbackRes = this.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
             if (knockbackRes != null) knockbackRes.setBaseValue(1.0);
@@ -118,15 +109,15 @@ public class DegenerateCowEntity extends BaseDegenerateEntity {
         if (target == null || !target.isAlive()) return;
 
         double dist = Math.sqrt(this.distanceToSqr(target));
-        if (dist > SACRIFICE_RANGE) return;
+        if (dist > 20.0) return;
 
         // 血量低于 25% 时不再献祭，否则等于自杀
         float health = this.getHealth();
         if (health <= this.getMaxHealth() * 0.25F) return;
 
-        float cost = health * SACRIFICE_HEALTH_COST;
-        float damage = Math.max(SACRIFICE_MIN_DAMAGE,
-                Math.min(SACRIFICE_MAX_DAMAGE, cost * SACRIFICE_DAMAGE_RATIO));
+        float cost = health * 0.4F;
+        float damage = Math.max(8.0F,
+                Math.min(45.0F, cost * 0.55F));
 
         // 先付代价
         this.setHealth(Math.max(1.0F, health - cost));
@@ -144,7 +135,7 @@ public class DegenerateCowEntity extends BaseDegenerateEntity {
         dart.setHitEffect(CorruptionEffects.BLEEDING.get(), 140, 1);
         this.level().addFreshEntity(dart);
 
-        sacrificeCooldown = SACRIFICE_COOLDOWN;
+        sacrificeCooldown = 150;
     }
 
     /** 血怒状态下不被推动。 */

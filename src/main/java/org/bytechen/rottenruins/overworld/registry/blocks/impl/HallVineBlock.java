@@ -41,7 +41,6 @@ public class HallVineBlock extends Block {
 
     protected static final VoxelShape SHAPE = Block.box(4.0D, 0.0D, 4.0D, 12.0D, 16.0D, 12.0D);
 
-    private static final double GROWTH_CHANCE = 1.0D;
 
     /**
      * 向上生长的最大高度（节）。限制的是<b>生长上限</b>，与地物（{@code HallVineFeature}）只放一格种子是两回事；
@@ -50,7 +49,6 @@ public class HallVineBlock extends Block {
     private static final int MAX_UP_HEIGHT = 4;
 
     /** 向下生长的最大长度（节），含义同 {@link #MAX_UP_HEIGHT}。 */
-    private static final int MAX_DOWN_HEIGHT = 10;
 
     public HallVineBlock() {
         super(Properties.of()
@@ -141,7 +139,7 @@ public class HallVineBlock extends Block {
             return;
         }
 
-        int maxHeight = isUp ? MAX_UP_HEIGHT : MAX_DOWN_HEIGHT;
+        int maxHeight = isUp ? MAX_UP_HEIGHT : 10;
 
         int currentHeight = 1;
         BlockPos checkPos = isUp ? pos.below() : pos.above();
@@ -154,7 +152,7 @@ public class HallVineBlock extends Block {
             return;
         }
 
-        if (random.nextDouble() >= GROWTH_CHANCE) {
+        if (random.nextDouble() >= 1.0D) {
             return;
         }
 

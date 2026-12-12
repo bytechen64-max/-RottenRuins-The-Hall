@@ -46,10 +46,8 @@ import net.minecraftforge.client.event.ScreenEvent;
 public final class SpellTooltipAnimator {
 
     /** 打开时长（毫秒）。 */
-    private static final long OPEN_MS = 140L;
 
     /** 关闭时长（毫秒）。 */
-    private static final long CLOSE_MS = 130L;
 
     /** 底板比内容大 3 格（{@code TooltipRenderUtil.PADDING}），这里多留 1 格当裁剪余量。 */
     private static final int PAD = 4;
@@ -136,7 +134,7 @@ public final class SpellTooltipAnimator {
         // ModernUI 会抢走 Pre 自己画 tooltip，先把它的开关按下，帧末再恢复（没装则 no-op）
         ModernUiTooltipCompat.silence();
 
-        float progress = clamp01((now - openStart) / (float) OPEN_MS);
+        float progress = clamp01((now - openStart) / (float) 140L);
         float ease = easeOutCubic(progress);
         int cx = bx + bw / 2;
         int cy = by + bh / 2;
@@ -191,7 +189,7 @@ public final class SpellTooltipAnimator {
             closing = false;
             return;
         }
-        float progress = clamp01((Util.getMillis() - closeStart) / (float) CLOSE_MS);
+        float progress = clamp01((Util.getMillis() - closeStart) / (float) 130L);
         if (progress >= 1.0F) {
             closing = false;
             return;

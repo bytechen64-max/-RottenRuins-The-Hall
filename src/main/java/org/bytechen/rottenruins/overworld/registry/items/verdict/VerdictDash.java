@@ -31,7 +31,6 @@ public final class VerdictDash {
     };
 
     /** 收招后保留的水平速度比例：归零会像撞上空气墙，留 38% 让尾巴接回原版移动物理。 */
-    private static final double RESIDUE = 0.38;
 
     /** 中止条件：撞到方块（水平碰撞）。 */
     private static boolean stopOnCollision = true;
@@ -102,7 +101,7 @@ public final class VerdictDash {
         d.putInt(K_TICKS, left - 1);
         if (left - 1 <= 0) {
             t.remove(ROOT);
-            double residue = speed * RESIDUE;
+            double residue = speed * 0.38;
             double vy = player.onGround() ? 0.0 : player.getDeltaMovement().y;
             player.setDeltaMovement(dirX * residue, vy, dirZ * residue);
             player.hurtMarked = true;

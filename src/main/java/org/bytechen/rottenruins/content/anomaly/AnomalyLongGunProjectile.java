@@ -54,7 +54,6 @@ public class AnomalyLongGunProjectile extends ThrowableProjectile implements IAu
     private static final ResourceLocation ANIMATION = ModUtils.modLoc("animations/anomaly_long_gun_projectile.animation.json");
 
     private static final float DAMAGE = 6.0F;
-    private static final int MAX_LIFE_TICKS = 40;
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
@@ -98,7 +97,7 @@ public class AnomalyLongGunProjectile extends ThrowableProjectile implements IAu
     @Override
     public void tick() {
         super.tick();
-        if (tickCount > MAX_LIFE_TICKS) {
+        if (tickCount > 40) {
             discard();
             return;
         }

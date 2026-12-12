@@ -20,27 +20,21 @@ import java.util.Locale;
 @OnlyIn(Dist.CLIENT)
 public final class TextEffectPreviewScreen extends Screen {
 
-    private static final int TITLE_Y = 10;
 
-    private static final int SETTINGS_Y = 21;
 
-    private static final int PALETTE_Y = 31;
 
     private static final int ROWS_TOP = 45;
 
     /** 行高：9px 字高 + 4px 行距；8 行共 104px。 */
     private static final int ROW_HEIGHT = 13;
 
-    private static final int LABEL_WIDTH = 108;
 
     private static final int HINT_BOTTOM_GAP = 30;
 
-    private static final int STATUS_BOTTOM_GAP = 18;
 
     private static final int PANEL_MARGIN = 8;
 
     /** 内容区最大宽度：再宽只是留白变多，样本本身不需要那么长。 */
-    private static final int CONTENT_MAX_WIDTH = 360;
 
     /** 面板比样本区每边多出的像素：位移效果可能让字形超出 1~2px，留出来才不会贴到边框。 */
     private static final int PANEL_PADDING = 6;
@@ -102,12 +96,12 @@ public final class TextEffectPreviewScreen extends Screen {
         guiGraphics.renderOutline(leftX - PANEL_PADDING, panelTop,
                 contentW + PANEL_PADDING * 2, panelBottom - panelTop, 0x33FFFFFF);
 
-        guiGraphics.drawCenteredString(this.font, this.title, centerX, TITLE_Y, 0xFFFFFF);
-        guiGraphics.drawCenteredString(this.font, Component.literal(engineLine()), centerX, SETTINGS_Y, 0xFFFFFF);
-        guiGraphics.drawCenteredString(this.font, Component.literal(paletteLine()), centerX, PALETTE_Y, 0xFFFFFF);
+        guiGraphics.drawCenteredString(this.font, this.title, centerX, 10, 0xFFFFFF);
+        guiGraphics.drawCenteredString(this.font, Component.literal(engineLine()), centerX, 21, 0xFFFFFF);
+        guiGraphics.drawCenteredString(this.font, Component.literal(paletteLine()), centerX, 31, 0xFFFFFF);
 
         int labelX = leftX + 2;
-        int sampleX = leftX + LABEL_WIDTH;
+        int sampleX = leftX + 108;
         int hoveredRow = rowAt(mouseX, mouseY);
 
         for (int i = 0; i < this.rows.size(); i++) {
@@ -130,7 +124,7 @@ public final class TextEffectPreviewScreen extends Screen {
                 Component.translatable("rotten_ruins.gui.textfx.hint"),
                 centerX, this.height - HINT_BOTTOM_GAP, 0xAAAAAA);
         guiGraphics.drawCenteredString(this.font, Component.literal(runtimeLine()),
-                centerX, this.height - STATUS_BOTTOM_GAP, 0xFFFFFF);
+                centerX, this.height - 18, 0xFFFFFF);
     }
 
     /** 引擎状态行（总开关 / 钩子旁路 / 时间源 / 每帧动画字形预算）；每帧重建而不缓存，/rrsfx on|off 才能即时反映。 */
@@ -165,7 +159,7 @@ public final class TextEffectPreviewScreen extends Screen {
 
     /** 内容区宽度：屏幕越宽给到 CONTENT_MAX_WIDTH 为止，再宽只增加左右留白。 */
     private int contentWidth() {
-        return Math.min(this.width - (PANEL_MARGIN + PANEL_PADDING) * 2, CONTENT_MAX_WIDTH);
+        return Math.min(this.width - (PANEL_MARGIN + PANEL_PADDING) * 2, 360);
     }
 
     private int contentLeft() {

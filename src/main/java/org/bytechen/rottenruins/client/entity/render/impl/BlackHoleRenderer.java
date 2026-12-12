@@ -32,7 +32,6 @@ public class BlackHoleRenderer extends EntityRenderer<BlackHoleEntity> {
     private static final ResourceLocation DUMMY = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
     /** 球体半径（以 Rs 计），只决定透镜可见范围：盘面恒为 2·Rs，放大球体只放大外围折射扭曲区。 */
-    private static final float SPHERE_RADIUS = 10.0f;
 
     // Per-frame scene-copy texture（与 ShockwaveRenderer 相同的 blit 方案）
     private static int copyTex = -1, copyFbo = -1;
@@ -78,7 +77,7 @@ public class BlackHoleRenderer extends EntityRenderer<BlackHoleEntity> {
         // 缩放同时乘进 modelView 并作为球体半径传给着色器，透镜包络才会跟着一起缩放。
         float scale = lifeScale(e);
         if (scale <= 0.0005f) return;
-        float sphereR = SPHERE_RADIUS * Rs * scale;
+        float sphereR = 10.0f * Rs * scale;
 
         // ps 已含相机旋转并平移到世界原点，这里平移到实体位置 → pose 即视图空间模型矩阵。
         ps.pushPose();

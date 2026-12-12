@@ -34,7 +34,7 @@ import java.util.function.Consumer;
 /** 重晶守护者：重击、横扫、召唤、玻璃穹顶、塌缩。 */
 public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
 
-    private enum Action { NONE, COMMON, SLASH, SUMMON, DOME, COLLAPSE }
+    private enum Action { NONE, COMMON, SLASH, SUMMON, DOME, COLLAPSE, SKILL_3 }
 
     public static final int COMMON_HIT_TICK = 20;
     public static final int COMMON_TICKS = 39;
@@ -47,9 +47,17 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
     public static final int COLLAPSE_TICKS = 60;
     public static final int COMMON_COOLDOWN = 60;
     public static final int SLASH_COOLDOWN = 90;
-    public static final int SUMMON_COOLDOWN = 240;
+    public static final int SUMMON_COOLDOWN = 700;
     public static final int DOME_COOLDOWN = 400;
     public static final int COLLAPSE_COOLDOWN = 600;
+    public static final int SKILL_3_HIT_TICK = 70;
+    public static final int SKILL_3_TICKS = 80;
+    public static final int SKILL_3_COOLDOWN = 800;
+    public static final float SKILL_3_DAMAGE = 80.0F;
+    public static final int BLAST_DELAY = 10;
+    public static final float BLAST_DAMAGE = 10.0F;
+    private int skill3Cooldown;
+    private int blastTick = -1;
     public static final float COMMON_DAMAGE = 30.0F;
     public static final float SLASH_DAMAGE = 20.0F;
 
@@ -86,7 +94,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
 
     @Override
     protected void registerGoals() {
-        targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        targetSelector.addGoal(1, new HurtByTargetGoal(this) { @Override public void start() { super.start(); net.minecraft.world.entity.LivingEntity t = this.mob.getTarget(); if (t instanceof org.bytechen.rottenruins.api.infection.IInfectedEntity) this.mob.setTarget(null); } });
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
                 target -> !(target instanceof org.bytechen.rottenruins.api.infection.IInfectedEntity)));
         targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, net.minecraft.world.entity.Mob.class, 10, true, false,
@@ -114,6 +122,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
         if (summonCooldown > 0) summonCooldown--;
         if (domeCooldown > 0) domeCooldown--;
         if (collapseCooldown > 0) collapseCooldown--;
+        if (skill3Cooldown > 0) skill3Cooldown--;
 
         if (action != Action.NONE) {
             tickAction();
@@ -130,6 +139,8 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
             start(Action.SLASH);
         } else if (distance <= 64.0D && domeCooldown == 0) {
             start(Action.DOME);
+        } else if (distance <= 49.0D && skill3Cooldown == 0) {
+            start(Action.SKILL_3);
         } else if (distance <= 100.0D && summonCooldown == 0) {
             start(Action.SUMMON);
         } else if (distance <= 144.0D && collapseCooldown == 0) {
@@ -149,6 +160,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
             case SLASH -> triggerAnim("attack_controller", "attack_slash");
             case SUMMON -> triggerAnim("attack_controller", "skill_1");
             case DOME -> triggerAnim("attack_controller", "skill_2");
+            case SKILL_3 -> triggerAnim("attack_controller", "skill_3");
             default -> {
             }
         }
@@ -156,6 +168,11 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
 
     private void tickAction() {
         actionTick++;
+
+        if (level().isClientSide() && action == Action.SKILL_3 && actionTick == SKILL_3_HIT_TICK) {
+            net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> () -> org.bytechen.rottenruins.client.rend.GuardianShakeTrigger.onSkill3(this));
+        }
         Vec3 motion = getDeltaMovement();
         setDeltaMovement(0.0D, motion.y, 0.0D);
         hurtMarked = true;
@@ -174,6 +191,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
             case SLASH -> SLASH_TICKS;
             case SUMMON -> SUMMON_TICKS;
             case DOME -> DOME_TICKS;
+            case SKILL_3 -> SKILL_3_TICKS;
             default -> COLLAPSE_TICKS;
         };
     }
@@ -210,6 +228,14 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
                     doDome();
                 }
             }
+            case SKILL_3 -> {
+                if (actionTick >= SKILL_3_HIT_TICK) {
+                    hitDone = true;
+                    skill3Cooldown = SKILL_3_COOLDOWN;
+                    dealAreaIgnite(10.0D, 2.0D, SKILL_3_DAMAGE);
+                    blastTick = actionTick + BLAST_DELAY;
+                }
+            }
             case COLLAPSE -> {
                 if (actionTick >= COLLAPSE_TICKS / 2) {
                     hitDone = true;
@@ -220,6 +246,25 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
             default -> {
             }
         }
+    }
+
+    private void dealAreaIgnite(double forward, double halfHeight, float damage) {
+        Vec3 look = getLookAngle();
+        Vec3 center = position().add(look.x * forward * 0.5D, 0.0D, look.z * forward * 0.5D);
+        AABB area = new AABB(center.x - forward * 0.5D, getY() - 0.2D, center.z - forward * 0.5D,
+                center.x + forward * 0.5D, getY() + halfHeight, center.z + forward * 0.5D);
+        for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, area, e -> !(e instanceof org.bytechen.rottenruins.api.infection.IInfectedEntity))) {
+            victim.setSecondsOnFire(8);
+            victim.hurt(damageSources().mobAttack(this), damage);
+        }
+        if (level() instanceof net.minecraft.server.level.ServerLevel server) {
+            server.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
+                    center.x, center.y + 0.4D, center.z, 180, forward * 0.5D, 0.5D, forward * 0.5D, 0.18D);
+            server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
+                    center.x, center.y + 0.3D, center.z, 24, forward * 0.35D, 0.15D, forward * 0.35D, 0.0D);
+        }
+        level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
+                net.minecraft.sounds.SoundSource.HOSTILE, 1.4F, 0.55F);
     }
 
     private void dealArea(double forward, double halfHeight, float damage) {
@@ -331,10 +376,43 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
                         software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay("attack_slash"))
                 .triggerableAnim("skill_1",
                         software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay("skill_1"))
+                .triggerableAnim("skill_3",
+                        software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay("skill_3"))
                 .triggerableAnim("skill_2",
                         software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay("skill_2")));
     }
 
     private void overrideControllers() {
     }
+    @Override
+    public boolean canAttack(net.minecraft.world.entity.LivingEntity target) {
+        return !(target instanceof org.bytechen.rottenruins.api.infection.IInfectedEntity) && super.canAttack(target);
+    }
+
+    private void dealAreaExplosion(double forward, double halfHeight, float damage) {
+        net.minecraft.world.phys.Vec3 forwardDir = new net.minecraft.world.phys.Vec3(getLookAngle().x, 0.0D, getLookAngle().z).normalize();
+        if (forwardDir.lengthSqr() < 1.0E-4D) {
+            forwardDir = new net.minecraft.world.phys.Vec3(0.0D, 0.0D, 1.0D);
+        }
+        net.minecraft.world.phys.Vec3 center = position().add(forwardDir.scale(forward * 0.5D));
+        net.minecraft.world.phys.AABB area = new net.minecraft.world.phys.AABB(
+                center.x - forward * 0.5D, center.y - halfHeight, center.z - forward * 0.5D,
+                center.x + forward * 0.5D, center.y + halfHeight, center.z + forward * 0.5D);
+        for (net.minecraft.world.entity.LivingEntity victim : level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, area)) {
+            if (victim == this || victim instanceof org.bytechen.rottenruins.api.infection.IInfectedEntity) {
+                continue;
+            }
+            victim.invulnerableTime = 0;
+            victim.hurt(damageSources().mobAttack(this), damage);
+        }
+        if (level() instanceof net.minecraft.server.level.ServerLevel server) {
+            server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER,
+                    center.x, center.y, center.z, 3, forward * 0.3D, 0.4D, forward * 0.3D, 0.0D);
+            server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
+                    center.x, center.y + 0.3D, center.z, 24, forward * 0.35D, 0.2D, forward * 0.35D, 0.02D);
+            server.playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
+                    net.minecraft.sounds.SoundSource.HOSTILE, 1.6F, 0.7F);
+        }
+    }
+
 }

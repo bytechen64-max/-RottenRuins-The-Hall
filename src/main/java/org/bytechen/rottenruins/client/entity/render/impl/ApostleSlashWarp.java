@@ -35,15 +35,11 @@ final class ApostleSlashWarp {
     /** 色散（红蓝偏折差异），斩击用很小值，只要一层"空气被挤压"的感觉。 */
     private static final float CHROMA_STRENGTH = 0.06f;
     /** 环带厚度系数：比冲击波默认的 0.95 薄，让扭曲集中在剑气轮廓外侧一圈。 */
-    private static final float RING_WIDTH = 0.30f;
 
     /** 扭曲球半径系数 = 剑气半长 × outerScale × 该系数；0.35 让扭曲待在刀身中段外侧那一圈，
      *  否则刀身 32 格长（半长 16）时球壳会落到 23 格外，半个屏幕被拧过。 */
-    private static final float RADIUS_PER_HALF_HEIGHT = 0.35f;
     /** 扭曲球半径下限（格）。 */
-    private static final float WARP_RADIUS_MIN = 2.0f;
     /** 扭曲球半径上限（格）。 */
-    private static final float WARP_RADIUS_MAX = 8.0f;
 
     private static final float[][][] V = new float[LAT + 1][LON + 1][3];
 
@@ -119,9 +115,9 @@ final class ApostleSlashWarp {
     private static float warpRadius(SwordAuraEntity slash, float currentScale) {
         float halfHeight = Math.max(slash.getAuraHeight() * 0.5f, slash.getAuraRadius());
         float outer = slash.getStyle() == SwordAuraEntity.STYLE_APOSTLE ? slash.getOuterScale() : 1.0f;
-        float raw = halfHeight * outer * RADIUS_PER_HALF_HEIGHT * currentScale;
-        return Math.max(WARP_RADIUS_MIN * currentScale,
-                Math.min(WARP_RADIUS_MAX, raw));
+        float raw = halfHeight * outer * 0.35f * currentScale;
+        return Math.max(2.0f * currentScale,
+                Math.min(8.0f, raw));
     }
 
     private static void drawWarpSphere(Matrix4f pose, Matrix3f nrm, ShaderInstance sh,
@@ -149,7 +145,7 @@ final class ApostleSlashWarp {
         setUniform(sh, "uIntensity", alpha);
         setUniform(sh, "uLifeProgress", lifeProgress);
         setUniform(sh, "uRingPosition", 0.10f);
-        setUniform(sh, "uRingWidth", RING_WIDTH);
+        setUniform(sh, "uRingWidth", 0.30f);
         setUniform(sh, "uWarp", WARP_STRENGTH);
         setUniform(sh, "uShimmer", SHIMMER_STRENGTH);
         setUniform(sh, "uChroma", CHROMA_STRENGTH);

@@ -42,19 +42,12 @@ import org.bytechen.rottenruins.content.combat.slash.withered.WitheredBladeSlash
 @Mod.EventBusSubscriber(modid = "rotten_ruins", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class WitheredParticleTrail {
     /** 刀口每秒钟的粒子预算，按帧时长归一，高／低帧率观感一致。 */
-    private static final float EDGE_PER_SECOND = 130F;
     /** 刀身（弧面内部）每秒钟的粒子预算。 */
-    private static final float BODY_PER_SECOND = 45F;
     /** 第一人称再降一档：粒子就长在自己眼睛前面，铺满会挡住准星与怪。 */
-    private static final float FIRST_PERSON_SCALE = 0.6F;
     /** 刀口的角度抖动（弧度）：让刃线有厚度，而不是一条像素级的线。 */
-    private static final double EDGE_SPREAD = 0.075D;
     /** 粒子沿切割法线的厚度（格）：越薄越像一道刃，越厚越像一团烟。 */
-    private static final double THICKNESS = 0.1D;
     /** 刀身覆盖的范围：从当前刀口往回退多少比例的扫掠角。 */
-    private static final double BODY_SPAN = 0.42D;
     /** 单帧最多补多少颗，防止卡顿时一次性灌爆粒子表。 */
-    private static final int MAX_PER_FRAME = 8;
     /** 超过这个距离（格）的旁观者不再铺粒子，玩家自己永远是 0。 */
     private static final double CULL_DISTANCE_SQR = 48D * 48D;
 
@@ -74,7 +67,7 @@ public final class WitheredParticleTrail {
         // 收招阶段（alpha 开始衰减）不再补粒子：留下的是上一帧已经发出的烟。
         if (frame.alpha() < 1F) return;
         float scale = minecraft.player == player && minecraft.options.getCameraType().isFirstPerson()
-                ? FIRST_PERSON_SCALE : 1F;
+                ? 0.6F : 1F;
 
         var visual = frame.active().visual();
         Vec3 forward = visual.forward();
@@ -89,13 +82,13 @@ public final class WitheredParticleTrail {
         double inner = Math.max(0.8D, outer - trail.width());
         double halfArc = Math.toRadians(visual.arcDegrees()) * 0.5D;
         double frontAngle = -halfArc + 2D * halfArc * frame.front();
-        double bodyStart = frontAngle - 2D * halfArc * BODY_SPAN * frame.front();
+        double bodyStart = frontAngle - 2D * halfArc * 0.42D * frame.front();
         RandomSource random = level.random;
         double delta = Math.min(0.1D, Math.max(0.001D, minecraft.getDeltaFrameTime()));
 
-        int edge = budget(EDGE_PER_SECOND * scale, delta, random);
+        int edge = budget(130F * scale, delta, random);
         for (int i = 0; i < edge; i++) {
-            double angle = frontAngle + (random.nextDouble() * 2D - 1D) * EDGE_SPREAD;
+            double angle = frontAngle + (random.nextDouble() * 2D - 1D) * 0.075D;
             double radius = lerp(inner, outer, random.nextDouble());
             spawn(level, edgeParticle(random), point(origin, forward, side, normal, angle, radius, random),
                     tangent(forward, side, angle).scale(0.028D + random.nextDouble() * 0.022D), 0.006D);
@@ -106,7 +99,7 @@ public final class WitheredParticleTrail {
             spawn(level, ParticleTypes.SOUL_FIRE_FLAME, tip,
                     tangent(forward, side, frontAngle).scale(0.05D), 0.008D);
         }
-        int body = frontAngle - bodyStart > 1.0e-3D ? budget(BODY_PER_SECOND * scale, delta, random) : 0;
+        int body = frontAngle - bodyStart > 1.0e-3D ? budget(45F * scale, delta, random) : 0;
         for (int i = 0; i < body; i++) {
             double angle = lerp(bodyStart, frontAngle, random.nextDouble());
             double radius = lerp(inner, outer, random.nextDouble());
@@ -120,7 +113,7 @@ public final class WitheredParticleTrail {
                               RandomSource random) {
         Vec3 direction = forward.scale(Math.cos(angle)).add(side.scale(Math.sin(angle)));
         return origin.add(direction.scale(radius))
-                .add(normal.scale((random.nextDouble() * 2D - 1D) * THICKNESS))
+                .add(normal.scale((random.nextDouble() * 2D - 1D) * 0.1D))
                 .add(0D, (random.nextDouble() * 2D - 1D) * 0.035D, 0D);
     }
 
@@ -154,7 +147,7 @@ public final class WitheredParticleTrail {
      * 随机取整让期望密度稳定在目标值上，也不需要在渲染线程里存状态。</p>
      */
     private static int budget(float perSecond, double delta, RandomSource random) {
-        float expected = Math.min(MAX_PER_FRAME, Math.max(0F, perSecond * (float) delta));
+        float expected = Math.min(8, Math.max(0F, perSecond * (float) delta));
         int whole = (int) expected;
         return whole + (random.nextFloat() < expected - whole ? 1 : 0);
     }

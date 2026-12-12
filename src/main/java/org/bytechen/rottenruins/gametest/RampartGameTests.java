@@ -137,14 +137,13 @@ public final class RampartGameTests {
         float before = rampart.getHealth();
         rampart.hurt(helper.getLevel().damageSources().playerAttack(player), 20);
         helper.assertTrue(!rampart.isShielding() && Math.abs(before - rampart.getHealth() - 20) < 0.001, "Axe breaks the shield and deals full damage");
-        for (int i = 0; i < SHIELD_RECOVERY - 1; i++) rampart.tick();
+        for (int i = 0; i < 100 - 1; i++) rampart.tick();
         helper.assertTrue(!rampart.isShielding(), "Shield must stay broken for the full cooldown");
         rampart.tick();
         helper.assertTrue(rampart.isShielding(), "Shield recovers after five seconds");
         helper.succeed();
     }
 
-    private static final int SHIELD_RECOVERY = 100;
 
     @GameTest(template = "empty", batch = "rampart")
     public static void attacksHitOnceAtAnimationTimeAndKeepTheirDirection(GameTestHelper helper) {

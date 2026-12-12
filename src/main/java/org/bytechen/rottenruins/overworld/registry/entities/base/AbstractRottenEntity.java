@@ -132,7 +132,6 @@ public abstract class AbstractRottenEntity extends Monster implements IAutoRende
      * <b>不会主动索敌</b>玩家，但玩家打过来时必须<b>会还手</b>。
      * 主动索敌由 {@link #canTarget} 拦截，还手则靠这个窗口放行。
      */
-    private static final int RETALIATION_WINDOW_TICKS = 100;
 
     /** 最近攻击本实体的玩家（只用于还手窗口判定） */
     @Nullable
@@ -389,11 +388,8 @@ public abstract class AbstractRottenEntity extends Monster implements IAutoRende
      * 找到路之后「下一次重算路径」的间隔（tick）。
      * <p>量级与原版 {@code MeleeAttackGoal} 的 {@code 4 + rand(7)} 一致。</p>
      */
-    private static final int REPATH_INTERVAL = 10;
     /** 寻路失败后的首次退避（tick），之后每失败一次翻倍。 */
-    private static final int REPATH_FAIL_BASE = 40;
     /** 退避上限（tick）：完全不可达的目标最多 10 秒重算一次。 */
-    private static final int REPATH_FAIL_MAX = 200;
 
     /** 重新寻路的冷却（tick）。 */
     private int repathCooldown;
@@ -416,7 +412,6 @@ public abstract class AbstractRottenEntity extends Monster implements IAutoRende
     @Nullable
     private AABB cachedBoundingBox = null;
     private long lastBoundingBoxUpdateTick = 0;
-    private static final int BOUNDING_BOX_CACHE_DURATION = 5;
 
     protected AbstractRottenEntity(EntityType<? extends Monster> entityType, Level level) {
         super(entityType, level);
@@ -490,7 +485,7 @@ public abstract class AbstractRottenEntity extends Monster implements IAutoRende
             if (result && this.isAlive() && !this.isFakeDying()
                     && attacker instanceof Player player && !isIgnoredPlayer(player)) {
                 this.lastAttacker = player;
-                this.retaliationTicks = RETALIATION_WINDOW_TICKS;
+                this.retaliationTicks = 100;
                 // 原版只有 HurtByTargetGoal 才会读 lastHurtByMob，而王庭生物都没注册这个 goal ——
                 // 也就是说"被打了自动还手"在 1.20.1 里不是免费送的，必须在这里显式锁目标。
                 // 放在 super.hurt 之后：伤害已结算，且 setTarget 的威胁闸门读到的是最新状态。
@@ -645,11 +640,11 @@ public abstract class AbstractRottenEntity extends Monster implements IAutoRende
         this.lastRepathPosition = target.position();
         if (this.getNavigation().moveTo(target, this.chaseSpeed)) {
             this.repathFailures = 0;
-            this.repathCooldown = REPATH_INTERVAL + this.getRandom().nextInt(5);
+            this.repathCooldown = 10 + this.getRandom().nextInt(5);
         } else {
             // 找不到路 = 目标基本不可达，退避，别每 tick 再试一次
             this.repathFailures = Math.min(this.repathFailures + 1, 5);
-            this.repathCooldown = Math.min(REPATH_FAIL_BASE << (this.repathFailures - 1), REPATH_FAIL_MAX);
+            this.repathCooldown = Math.min(40 << (this.repathFailures - 1), 200);
         }
     }
 
@@ -987,7 +982,7 @@ public abstract class AbstractRottenEntity extends Monster implements IAutoRende
 
     private AABB getCachedBoundingBox() {
         long t = this.level().getGameTime();
-        if (cachedBoundingBox == null || t - lastBoundingBoxUpdateTick > BOUNDING_BOX_CACHE_DURATION) { cachedBoundingBox = this.getBoundingBox(); lastBoundingBoxUpdateTick = t; }
+        if (cachedBoundingBox == null || t - lastBoundingBoxUpdateTick > 5) { cachedBoundingBox = this.getBoundingBox(); lastBoundingBoxUpdateTick = t; }
         return cachedBoundingBox;
     }
 

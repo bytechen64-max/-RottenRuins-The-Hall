@@ -19,7 +19,6 @@ import org.jetbrains.annotations.NotNull;
 public class GraveWarblerRenderer extends GeoBaseRender<GraveWarblerEntity> {
 
     /** 翻滚时绕身体中心旋转，而不是绕脚底。 */
-    private static final float ROLL_PIVOT_HEIGHT = 0.55F;
 
     public GraveWarblerRenderer(EntityRendererProvider.Context renderManager) {
         super(renderManager);
@@ -35,9 +34,9 @@ public class GraveWarblerRenderer extends GeoBaseRender<GraveWarblerEntity> {
         }
         poseStack.pushPose();
         try {
-            poseStack.translate(0.0F, ROLL_PIVOT_HEIGHT, 0.0F);
+            poseStack.translate(0.0F, 0.55F, 0.0F);
             poseStack.mulPose(Axis.ZP.rotationDegrees(360.0F * progress));
-            poseStack.translate(0.0F, -ROLL_PIVOT_HEIGHT, 0.0F);
+            poseStack.translate(0.0F, -0.55F, 0.0F);
             super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
         } finally {
             poseStack.popPose();

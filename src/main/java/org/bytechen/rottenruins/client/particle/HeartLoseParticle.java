@@ -20,7 +20,6 @@ public class HeartLoseParticle extends TextureSheetParticle {
     private static final double BOUNCE_RETAIN = 0.45;
 
     /** 竖直撞地后额外补一点向上速度，避免末速太小导致"贴地不起"。 */
-    private static final double BOUNCE_LIFT = 0.03;
 
     protected HeartLoseParticle(ClientLevel level, double x, double y, double z,
                                 double vx, double vy, double vz, SpriteSet sprites) {
@@ -65,7 +64,7 @@ public class HeartLoseParticle extends TextureSheetParticle {
             boolean hitGround = this.onGround && prevYd < 0.0 && this.yd == 0.0;
             if (hitGround) {
                 // 向下撞地 → 弹起；额外给一点 LIFT，避免末速太小导致"贴地不起"
-                this.yd = -prevYd * BOUNCE_RETAIN + BOUNCE_LIFT;
+                this.yd = -prevYd * BOUNCE_RETAIN + 0.03;
             } else if (prevYd != 0.0 && this.yd == 0.0) {
                 // 撞到天花板之类：只反向，不加抬升
                 this.yd = -prevYd * BOUNCE_RETAIN;

@@ -25,7 +25,6 @@ public class CorruptionGrassBlock extends DoublePlantBlock {
     protected static final VoxelShape SHAPE = Block.box(2.0, 0.0, 2.0, 14.0, 16.0, 14.0);
 
     /** 下半格长成两格高的概率（每次随机 tick） */
-    private static final float GROW_TALL_CHANCE = 0.12F;
 
     public CorruptionGrassBlock(Properties properties) {
         super(properties);
@@ -54,7 +53,7 @@ public class CorruptionGrassBlock extends DoublePlantBlock {
     @Override
     public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (state.getValue(HALF) != DoubleBlockHalf.LOWER) return;
-        if (level.getBlockState(pos.above()).isAir() && random.nextFloat() < GROW_TALL_CHANCE) {
+        if (level.getBlockState(pos.above()).isAir() && random.nextFloat() < 0.12F) {
             DoublePlantBlock.placeAt(level, this.defaultBlockState(), pos, 3);
         }
     }

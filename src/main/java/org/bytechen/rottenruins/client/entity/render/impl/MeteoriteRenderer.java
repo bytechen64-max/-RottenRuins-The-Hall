@@ -29,17 +29,12 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
     private static final int RINGS = 20;
     private static final int SEGMENTS = 14;
     private static final int RING_SEGMENTS = 48;
-    private static final float DROP_HEIGHT = 1.6f;
-    private static final float DROP_MAX_RADIUS = 0.38f;
 
     /** 二十面体包围半径（明显大于水滴本体，确保边框清晰可见） */
     private static final float ICOSA_RADIUS = 1.0f;
     /** 边框线的视觉粗细（世界单位） */
     private static final float EDGE_THICKNESS = 0.025f;
     /** 二十面体自转速度（弧度/tick） */
-    private static final float ICOSA_SPIN_X = 0.03f;
-    private static final float ICOSA_SPIN_Y = 0.05f;
-    private static final float ICOSA_SPIN_Z = 0.02f;
 
     /** 总 fade 持续时间 = 30展开 + 60保持 + 20收缩 + 60停留 */
     private static final int FADE_TOTAL = 170;
@@ -73,7 +68,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
     private static float dropRadius(float t) {
         double sinVal = Math.sin(Math.PI * t);
         double asymmetry = 0.7 + 0.3 * t;
-        return DROP_MAX_RADIUS * (float) (Math.pow(sinVal, 0.65) * asymmetry);
+        return 0.38f * (float) (Math.pow(sinVal, 0.65) * asymmetry);
     }
 
     // 预计算水滴网格顶点
@@ -81,7 +76,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
     private static void buildDropMesh() {
         for (int ring = 0; ring < RINGS; ring++) {
             float t = ring / (float) (RINGS - 1);
-            float y = (t - 0.5f) * DROP_HEIGHT;
+            float y = (t - 0.5f) * 1.6f;
             float r = dropRadius(t);
 
             for (int seg = 0; seg < SEGMENTS; seg++) {
@@ -271,9 +266,9 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
 
         // 二十面体自身旋转（基于实体年龄）
         float age = entity.tickCount + partialTick;
-        poseStack.mulPose(com.mojang.math.Axis.XP.rotation(age * ICOSA_SPIN_X));
-        poseStack.mulPose(com.mojang.math.Axis.YP.rotation(age * ICOSA_SPIN_Y));
-        poseStack.mulPose(com.mojang.math.Axis.ZP.rotation(age * ICOSA_SPIN_Z));
+        poseStack.mulPose(com.mojang.math.Axis.XP.rotation(age * 0.03f));
+        poseStack.mulPose(com.mojang.math.Axis.YP.rotation(age * 0.05f));
+        poseStack.mulPose(com.mojang.math.Axis.ZP.rotation(age * 0.02f));
 
         Matrix4f matrix = poseStack.last().pose();
 

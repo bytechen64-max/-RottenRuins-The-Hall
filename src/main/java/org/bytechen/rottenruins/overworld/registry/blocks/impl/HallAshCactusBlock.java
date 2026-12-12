@@ -32,7 +32,6 @@ public class HallAshCactusBlock extends Block {
     public static final int MAX_HEIGHT = 3;
 
     /** 生长到该 AGE 时向上长出一节。 */
-    private static final int GROWTH_AGE = 15;
 
     /** 选中 / 描边形状：高 16（原版仙人掌上方那格是完整的）。 */
     private static final VoxelShape OUTLINE_SHAPE = Block.box(1.0D, 0.0D, 1.0D, 15.0D, 16.0D, 15.0D);
@@ -143,7 +142,7 @@ public class HallAshCactusBlock extends Block {
 
         if (height < MAX_HEIGHT) {
             int age = state.getValue(AGE);
-            if (age == GROWTH_AGE) {
+            if (age == 15) {
                 level.setBlockAndUpdate(above, this.defaultBlockState());
                 BlockState reset = state.setValue(AGE, 0);
                 level.setBlock(pos, reset, Block.UPDATE_CLIENTS);

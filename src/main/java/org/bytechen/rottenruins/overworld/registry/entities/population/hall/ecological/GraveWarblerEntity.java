@@ -87,13 +87,10 @@ public class GraveWarblerEntity extends Monster implements IAutoRenderableEntity
     public static final double ARMOR = 5.0D;
 
     /** 闪避概率（0~1）。 */
-    private static final float DODGE_CHANCE = 0.45F;
     /** 翻滚持续 tick。 */
     private static final int ROLL_TICKS = 12;
     /** 翻滚冷却 tick。 */
-    private static final int ROLL_COOLDOWN = 80;
     /** 翻滚的水平初速（格/tick）。 */
-    private static final double ROLL_SPEED = 0.85D;
 
     /** 危险地形扫描间隔 tick。 */
     private static final int HAZARD_SCAN_INTERVAL = 10;
@@ -101,33 +98,26 @@ public class GraveWarblerEntity extends Monster implements IAutoRenderableEntity
     private static final int HAZARD_RADIUS = 4;
 
     /** 飞行时远离开地面 / 危险方块的最小高度。 */
-    private static final double MIN_CLEARANCE = 2.0D;
 
     /** 相对目标最多能高多少格：再高俯角太大就打不着了。 */
     /** 盘旋/绕圈的高度上限（相对目标），也是它"高点"的基准。 */
     private static final double MAX_ALTITUDE_ABOVE_TARGET = 5.5D;
     /** 盘旋时的最小保持距离：近于这个值就往外退，不主动贴脸。 */
-    private static final double MIN_STANDOFF_DISTANCE = 8.0D;
 
     /** 交战时的理想高度（相对目标）。 */
 
     /** 相对脚下地面最多飞多高，避免被随机飞行一路带到云上。 */
-    private static final int MAX_ALTITUDE_ABOVE_GROUND = 16;
 
     /** ???????????????????????????????? */
     private static final double STRAFE_RADIUS = 11.0D;
 
     /** ??????????????????? */
-    private static final double STRAFE_MAX_RANGE = 24.0D;
 
     /** ??? MoveControl ?????? */
-    private static final double STRAFE_SPEED = 1.75D;
 
     /** ? tick ???????? */
-    private static final double STRAFE_TURN_PER_TICK = 0.045D;
 
     /** ???? tick ?????????/????? */
-    private static final int STRAFE_FLIP_TICKS = 70;
 
     /** 用户模型自带的唯一循环动画。 */
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("idle");
@@ -242,9 +232,7 @@ public class GraveWarblerEntity extends Monster implements IAutoRenderableEntity
     }
 
     /** 入场升空时长（tick）。 */
-    private static final int TAKEOFF_TICKS = 24;
     /** 升空时每秒抬高多少格。 */
-    private static final double TAKEOFF_CLIMB = 0.20D;
     /** 预判提前量上限（格）。 */
     private static final double MAX_LEAD = 4.0D;
 
@@ -317,14 +305,14 @@ public class GraveWarblerEntity extends Monster implements IAutoRenderableEntity
 
         // 出场主动飞天：放出来先拔高，不在地面上磨蹭
         if (this.tickCount <= 2 && this.takeoffTicks <= 0) {
-            this.takeoffTicks = TAKEOFF_TICKS;
+            this.takeoffTicks = 24;
         }
         if (this.takeoffTicks > 0) {
             this.takeoffTicks--;
             this.getMoveControl().setWantedPosition(this.getX(), this.getY() + 3.0D, this.getZ(), 1.35D);
             Vec3 lift = this.getDeltaMovement();
-            if (lift.y < TAKEOFF_CLIMB) {
-                this.setDeltaMovement(lift.x, TAKEOFF_CLIMB, lift.z);
+            if (lift.y < 0.20D) {
+                this.setDeltaMovement(lift.x, 0.20D, lift.z);
             }
         }
 
@@ -377,7 +365,7 @@ public class GraveWarblerEntity extends Monster implements IAutoRenderableEntity
             return;
         }
         // 没有目标时也别飘走：离地超过上限就往回压
-        if (this.getY() - ground > MAX_ALTITUDE_ABOVE_GROUND) {
+        if (this.getY() - ground > 16) {
             this.getMoveControl().setWantedPosition(this.getX(), ground + 6.0D, this.getZ(), 1.0D);
             pushDown();
         }
@@ -394,29 +382,29 @@ public class GraveWarblerEntity extends Monster implements IAutoRenderableEntity
             return;
         }
         double distSqr = this.distanceToSqr(target);
-        if (distSqr > STRAFE_MAX_RANGE * STRAFE_MAX_RANGE) {
+        if (distSqr > 24.0D * 24.0D) {
             return; // 太远：交给寻路追近，盘旋不干预
         }
         double y = target.getY() + MAX_ALTITUDE_ABOVE_TARGET;
         // 进入盘旋距离后不再让寻路拉近，否则 RangedAttackGoal 会把它推到目标脸上
         this.getNavigation().stop();
-        if (distSqr < MIN_STANDOFF_DISTANCE * MIN_STANDOFF_DISTANCE) {
+        if (distSqr < 8.0D * 8.0D) {
             Vec3 away = this.position().subtract(target.position());
             if (away.lengthSqr() < 1.0E-4D) {
                 away = new Vec3(1.0D, 0.0D, 0.0D);
             }
             away = away.normalize();
             this.getMoveControl().setWantedPosition(
-                    target.getX() + away.x * STRAFE_RADIUS, y, target.getZ() + away.z * STRAFE_RADIUS, STRAFE_SPEED);
+                    target.getX() + away.x * STRAFE_RADIUS, y, target.getZ() + away.z * STRAFE_RADIUS, 1.75D);
             return;
         }
-        if (this.tickCount % STRAFE_FLIP_TICKS == 0) {
+        if (this.tickCount % 70 == 0) {
             this.strafeDir = -this.strafeDir;
         }
-        this.strafeAngle += STRAFE_TURN_PER_TICK * this.strafeDir;
+        this.strafeAngle += 0.045D * this.strafeDir;
         double x = target.getX() + Math.cos(this.strafeAngle) * STRAFE_RADIUS;
         double z = target.getZ() + Math.sin(this.strafeAngle) * STRAFE_RADIUS;
-        this.getMoveControl().setWantedPosition(x, y, z, STRAFE_SPEED);
+        this.getMoveControl().setWantedPosition(x, y, z, 1.75D);
     }
 
     /** 给一点持续下坠速度；无重力实体必须有这个才会真的降下来。 */
@@ -452,7 +440,7 @@ public class GraveWarblerEntity extends Monster implements IAutoRenderableEntity
         if (away.horizontalDistanceSqr() < 1.0E-4D) {
             away = new Vec3(this.random.nextDouble() - 0.5D, 0.0D, this.random.nextDouble() - 0.5D);
         }
-        Vec3 target = this.position().add(away.normalize().scale(6.0D)).add(0.0D, MIN_CLEARANCE, 0.0D);
+        Vec3 target = this.position().add(away.normalize().scale(6.0D)).add(0.0D, 2.0D, 0.0D);
         return target;
     }
 
@@ -473,7 +461,7 @@ public class GraveWarblerEntity extends Monster implements IAutoRenderableEntity
     @Override
     public boolean hurt(@NotNull DamageSource source, float amount) {
         if (!this.level().isClientSide() && this.rollCooldown <= 0 && this.rollTicks <= 0
-                && this.random.nextFloat() < DODGE_CHANCE) {
+                && this.random.nextFloat() < 0.45F) {
             Entity attacker = source.getDirectEntity();
             if (attacker == null) {
                 attacker = source.getEntity();
@@ -500,9 +488,9 @@ public class GraveWarblerEntity extends Monster implements IAutoRenderableEntity
             }
             side = side.add(forward.scale(0.45D)).normalize();
         }
-        this.setDeltaMovement(side.x * ROLL_SPEED, 0.22D, side.z * ROLL_SPEED);
+        this.setDeltaMovement(side.x * 0.85D, 0.22D, side.z * 0.85D);
         this.rollTicks = ROLL_TICKS;
-        this.rollCooldown = ROLL_COOLDOWN;
+        this.rollCooldown = 80;
         this.setRolling(true);
         this.hurtMarked = true;
         this.level().playSound(null, this.blockPosition(), SoundEvents.PHANTOM_FLAP, SoundSource.HOSTILE, 1.0F, 1.4F);

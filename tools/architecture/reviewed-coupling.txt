@@ -604,3 +604,4 @@ client-forge | client/gui/SilentBellHud.java -> net.minecraftforge.client.event.
 client-forge | client/gui/SilentBellHud.java -> net.minecraftforge.client.gui.overlay.VanillaGuiOverlay
 client-forge | client/gui/SilentBellHud.java -> net.minecraftforge.eventbus.api.SubscribeEvent
 client-forge | client/gui/SilentBellHud.java -> net.minecraftforge.fml.common.Mod
+common-client | overworld/registry/entities/population/hall/ecological/HeavyCrystalGuardianEntity.java -> org.bytechen.rottenruins.client.rend.GuardianShakeTrigger

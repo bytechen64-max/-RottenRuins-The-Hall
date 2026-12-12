@@ -47,7 +47,6 @@ public class FireBallEntity extends Fireball {
     public static final int FIRE_SECONDS_ON_HIT = 5;
 
     /** 出生点离眼睛的距离（格）：取 1.0 而非 0，避免与施法者碰撞箱重叠、贴脸炸自己。 */
-    private static final double SPAWN_OFFSET = 1.0d;
 
     /** 爆炸半径（格），由法术在生成时按法术强度算好。 */
     private double explosionRadius = DEFAULT_EXPLOSION_RADIUS;
@@ -86,7 +85,7 @@ public class FireBallEntity extends Fireball {
         }
 
         FireBallEntity ball = new FireBallEntity(EntityTypeRegistry.FIRE_BALL.get(), level);
-        Vec3 pos = caster.getEyePosition().add(look.scale(SPAWN_OFFSET));
+        Vec3 pos = caster.getEyePosition().add(look.scale(1.0d));
         ball.setPos(pos.x, pos.y, pos.z);
         ball.setRot(caster.getYRot() + yawGapDeg, caster.getXRot());
         ball.setOwner(caster);

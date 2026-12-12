@@ -39,7 +39,6 @@ public final class ArcaneMarkHandler {
     public static final int MAX_APPLY_PER_TICK = 1;
 
     /** 单轮队列长度上限（防止某些整合包效果数量爆表把队列撑得太长）。 */
-    private static final int MAX_QUEUE = 256;
 
     /** 队列条数上限，超过就整体丢弃（兜底，防止实体卸载导致的残留条目堆积）。 */
     private static final int MAX_PENDING = 512;
@@ -179,8 +178,8 @@ public final class ArcaneMarkHandler {
                 pool.add(effect);
             }
         }
-        if (pool.size() > MAX_QUEUE) {
-            return new ArrayList<>(pool.subList(0, MAX_QUEUE));
+        if (pool.size() > 256) {
+            return new ArrayList<>(pool.subList(0, 256));
         }
         return pool;
     }

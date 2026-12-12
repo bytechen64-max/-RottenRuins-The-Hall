@@ -29,7 +29,6 @@ public class InfEnderPearItem extends Item implements ITwitchItem {
     // 冷却时间（单位：Tick，20 Tick = 1秒），这里设置为5秒
     private static final int COOLDOWN_TICKS = 100;
     // 交互距离
-    private static final double REACH_DISTANCE = 24.0;
 
     public InfEnderPearItem(Properties properties) {
         super(properties);
@@ -45,7 +44,7 @@ public class InfEnderPearItem extends Item implements ITwitchItem {
         }
 
         // 1. 射线追踪：检测玩家看向的是实体还是方块
-        HitResult hitResult = player.pick(REACH_DISTANCE, 1.0F, false);
+        HitResult hitResult = player.pick(24.0, 1.0F, false);
 
         if (hitResult.getType() == HitResult.Type.ENTITY) {
             EntityHitResult entityHit = (EntityHitResult) hitResult;

@@ -24,9 +24,6 @@ import java.util.function.Consumer;
  */
 public class CorruptionBoneRuinsEntity extends BaseHostEntity {
 
-    private static final double TRIGGER_RADIUS = 8.0;
-    private static final int ERUPT_TICKS = 60;
-    private static final float EXPLOSION_DAMAGE = 5.0F;
 
     private int scanTimer = 20;
     private int eruptTimer = 0;
@@ -73,12 +70,12 @@ public class CorruptionBoneRuinsEntity extends BaseHostEntity {
         }
         scanTimer = 20;
 
-        AABB area = this.getBoundingBox().inflate(TRIGGER_RADIUS, 5.0, TRIGGER_RADIUS);
+        AABB area = this.getBoundingBox().inflate(8.0, 5.0, 8.0);
         boolean playerNear = this.level().getEntitiesOfClass(
                 net.minecraft.world.entity.player.Player.class, area, p -> p.isAlive() && !p.isCreative())
                 .stream().findAny().isPresent();
         if (playerNear) {
-            eruptTimer = ERUPT_TICKS;
+            eruptTimer = 60;
             bleedTimer = 20;
             CorruptionSkillUtil.burst(this, 1.8, 20, 0.3);
             CorruptionSkillUtil.playSoundPitched(this, SoundEvents.SKELETON_STEP, 1.2F, 0.7F, 0.1F);
@@ -121,7 +118,7 @@ public class CorruptionBoneRuinsEntity extends BaseHostEntity {
         CorruptionSkillUtil.playSoundPitched(this, SoundEvents.GENERIC_EXPLODE, 1.2F, 0.8F, 0.1F);
 
         for (LivingEntity target : CorruptionSkillUtil.findTargets(this, 4.0)) {
-            target.hurt(this.damageSources().explosion(this, this), EXPLOSION_DAMAGE);
+            target.hurt(this.damageSources().explosion(this, this), 5.0F);
         }
         this.discard();
     }

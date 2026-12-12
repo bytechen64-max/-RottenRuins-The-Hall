@@ -88,8 +88,7 @@ public class CollapseEntity extends Entity {
 
     private static final int DEF_SPAWN_DURATION = 20;
     private static final int DEF_END_DURATION = 20;
-    private static final int DEF_MAINTAIN_DURATION = 60;
-    private static final int DEF_MAX_LIVE_TIME = DEF_SPAWN_DURATION + DEF_MAINTAIN_DURATION + DEF_END_DURATION;
+    private static final int DEF_MAX_LIVE_TIME = DEF_SPAWN_DURATION + 60 + DEF_END_DURATION;
     private static final int DEF_COLOR1 = 0xFFFFFF;
     private static final int DEF_COLOR2 = 0x8888FF;
     private static final float DEF_CALLBACK_RADIUS = 16.0f;
@@ -98,17 +97,10 @@ public class CollapseEntity extends Entity {
     /** {@link CollapseType#WHITE_NOVA} 出场时末地烛粒子的汇聚半径（格）。 */
     public static final float NOVA_GATHER_RADIUS = 8.0f;
     /** 出场阶段每 tick 的末地烛基础数量（会随进度加密）。 */
-    private static final int NOVA_GATHER_PARTICLES = 6;
     /** 出场→持续那一帧的爆散粒子数量。 */
-    private static final int NOVA_BURST_PARTICLES = 56;
 
     /** 爆发冲击波：从坍缩中心炸开，比 6 格伤害球略快略大（视觉先到，判定仍留在 6 格）。 */
-    private static final float NOVA_BURST_WAVE_SPEED = 26.0f;
-    private static final float NOVA_BURST_WAVE_RADIUS = 10.0f;
-    private static final int NOVA_BURST_WAVE_LIFE = 14;
     /** 爆发音效的响度 / 音高。 */
-    private static final float NOVA_BURST_SOUND_VOLUME = 1.6f;
-    private static final float NOVA_BURST_SOUND_PITCH = 1.0f;
 
     private Entity owner;
     private final List<ICollapseCallback> callbacks = new ArrayList<>();
@@ -329,11 +321,11 @@ public class CollapseEntity extends Entity {
         if (to != CollapsePhase.MAINTAIN) return;
 
         ShockwaveEntity.spawn(level(), position(),
-                NOVA_BURST_WAVE_SPEED, NOVA_BURST_WAVE_RADIUS, NOVA_BURST_WAVE_LIFE, 1.0f);
+                26.0f, 10.0f, 14, 1.0f);
         // 坍缩中心广播：附近所有玩家听到同一声爆炸 crunch（不跟着某个玩家走，所以传 null）
         level().playSound(null, getX(), getY(), getZ(),
                 SoundEventRegistry.COLLAPSE_BURST.get(), SoundSource.HOSTILE,
-                NOVA_BURST_SOUND_VOLUME, NOVA_BURST_SOUND_PITCH);
+                1.6f, 1.0f);
     }
 
     private void tickClientEffects(CollapsePhase phase) {
@@ -357,7 +349,7 @@ public class CollapseEntity extends Entity {
     private void spawnGatherParticles() {
         int spawnDur = Math.max(1, getSpawnDuration());
         float progress = Mth.clamp((float) getElapsedTicks() / spawnDur, 0.0f, 1.0f);
-        int count = NOVA_GATHER_PARTICLES + Math.round(progress * NOVA_GATHER_PARTICLES);
+        int count = 6 + Math.round(progress * 6);
         double ring = NOVA_GATHER_RADIUS * (1.0 - progress) * (1.0 - progress);
         double centerY = getY() + 0.9;
 
@@ -379,8 +371,8 @@ public class CollapseEntity extends Entity {
 
     /** 爆发那一帧：一圈末地烛沿径向炸开，接住之后的白色星核。 */
     private void spawnBurstParticles() {
-        for (int i = 0; i < NOVA_BURST_PARTICLES; i++) {
-            double angle = Math.PI * 2.0 * i / NOVA_BURST_PARTICLES + this.random.nextDouble() * 0.2;
+        for (int i = 0; i < 56; i++) {
+            double angle = Math.PI * 2.0 * i / 56 + this.random.nextDouble() * 0.2;
             double speed = 0.45 + this.random.nextDouble() * 0.75;
             double px = getX() + Math.cos(angle) * 0.6;
             double pz = getZ() + Math.sin(angle) * 0.6;

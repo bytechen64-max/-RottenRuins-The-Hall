@@ -41,22 +41,17 @@ public final class CollapsarBossBar {
 
     /** 贴图基准尺寸：182 正好等于原版 boss 条宽度（横向对齐用）。 */
     private static final int TEX_W = 182;
-    private static final int TEX_H = 32;
 
     /** 贴图比例离谱时的绘制高度夹取范围：宽度锁死在 {@link #TEX_W}（与原版条横向对齐），高度按贴图比例推导。 */
-    private static final int MIN_BAR_H = 8;
-    private static final int MAX_BAR_H = 64;
 
     /** 实际绘制尺寸（GUI 像素），由贴图真实尺寸在 {@link #inspectMaskOnce()} 里推导（写死 182×32 会把别的比例图拉伸）。 */
     private static int barW = TEX_W;
-    private static int barH = TEX_H;
+    private static int barH = 32;
     /** 贴图真实宽高比，喂给着色器把星点画成圆而不是椭圆。 */
-    private static float barAspect = TEX_W / (float) TEX_H;
+    private static float barAspect = TEX_W / (float) 32;
 
     /** 星尘密度倍数：1.0 = 着色器基准密度。<b>不建议超过 1.25</b>，否则两层都"每格必有星"，观感变成规则网点阵。 */
-    private static final float STAR_DENSITY = 1.0F;
     /** 星尘亮度倍数。密度已经调高，亮度保持 1.0 免得整条糊成一片白。 */
-    private static final float STAR_STRENGTH = 1.0F;
 
     private static final ResourceLocation MASK = ResourceLocation.fromNamespaceAndPath(
             HallMod.MODID, "textures/gui/collapsar_health_fullmask.png");
@@ -108,8 +103,8 @@ public final class CollapsarBossBar {
         int dx = 0;
         int dy = 0;
         if (shake > 0.0F) {
-            dx = Math.round(jitter(time, 0.0F, 1.00F) * SHAKE_MAX_X * shake);
-            dy = Math.round(jitter(time, 5.0F, 1.31F) * SHAKE_MAX_Y * shake);
+            dx = Math.round(jitter(time, 0.0F, 1.00F) * 2.6F * shake);
+            dy = Math.round(jitter(time, 5.0F, 1.31F) * 1.5F * shake);
         }
         int bx = x + dx;
         int by = y + dy;
@@ -129,16 +124,13 @@ public final class CollapsarBossBar {
     /** 从多少血量比例开始抖（含以上不抖）。 */
     private static final float SHAKE_START = 0.55F;
     /** 抖到最大幅度的血量比例。 */
-    private static final float SHAKE_FULL = 0.12F;
     /** 最大水平位移（GUI 像素） */
-    private static final float SHAKE_MAX_X = 2.6F;
     /** 最大垂直位移（GUI 像素） */
-    private static final float SHAKE_MAX_Y = 1.5F;
 
     /** 颤抖强度：0 = 不抖，1 = 抖到最大。把 {@code [SHAKE_FULL, SHAKE_START]} 映射到 {@code [1, 0]}，再低不会更夸张。 */
     private static float shakeAmount(float fill) {
         if (fill >= SHAKE_START) return 0.0F;
-        return Mth.clamp((SHAKE_START - fill) / (SHAKE_START - SHAKE_FULL), 0.0F, 1.0F);
+        return Mth.clamp((SHAKE_START - fill) / (SHAKE_START - 0.12F), 0.0F, 1.0F);
     }
 
     /**
@@ -221,7 +213,7 @@ public final class CollapsarBossBar {
         if (texW <= 0 || texH <= 0) return;
         barAspect = texW / (float) texH;
         int raw = Math.round(TEX_W * texH / (float) texW);
-        barH = Mth.clamp(raw, MIN_BAR_H, MAX_BAR_H);
+        barH = Mth.clamp(raw, 8, 64);
         HallMod.LOGGER.info("[CollapsarBossBar] 贴图 {}x{} ⇒ 比例 {}，条按 {}x{} 绘制{}",
                 texW, texH, barAspect, barW, barH,
                 barH != raw ? "（原本算得 " + raw + "，已夹到合理范围）" : "");
@@ -251,8 +243,8 @@ public final class CollapsarBossBar {
         setUniform(shader, "uFill", fill);
         setUniform(shader, "uAlpha", 1.0F);
         setUniform(shader, "uShake", shake);
-        setUniform(shader, "uStarStrength", STAR_STRENGTH);
-        setUniform(shader, "uStarDensity", STAR_DENSITY);
+        setUniform(shader, "uStarStrength", 1.0F);
+        setUniform(shader, "uStarDensity", 1.0F);
         setUniform(shader, "uBarAspect", barAspect);
         // 几何兜底带：mask 读不到时按这张图真实亮行范围画，至少不会一片空白
         setUniform(shader, "uBandMin", bandMin);

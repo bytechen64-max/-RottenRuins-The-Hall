@@ -14,7 +14,6 @@ public final class ItemTwitchHelper {
 
     private static final float BURST_INTERVAL_TICKS = 60f;   // ~3s
     private static final float BURST_DURATION_TICKS = 5f;    // ~0.25s, shorter = more violent
-    private static final float JITTER_FREQ = 55f;
 
     /** 最大位移偏移（模型空间单位）。 */
     private static final float MAX_TRANSLATE = 0.30f;
@@ -73,7 +72,7 @@ public final class ItemTwitchHelper {
 
         float t = (float) (gameTime % Integer.MAX_VALUE);
         int itemSeed = stack.getItem().hashCode();
-        float jp = t * JITTER_FREQ;
+        float jp = t * 55f;
         float s0 = itemSeed;
         float s1 = itemSeed * 1.37f + 17f;
         float s2 = itemSeed * 2.71f + 31f;

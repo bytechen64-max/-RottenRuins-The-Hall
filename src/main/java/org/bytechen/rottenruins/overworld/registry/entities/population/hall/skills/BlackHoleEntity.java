@@ -50,17 +50,11 @@ public class BlackHoleEntity extends Entity {
 
     private static final float DEF_RADIUS = 1.5f;
     private static final float DEF_BEND = 3.0f;
-    private static final int DEF_LIFETIME = 400;
-    private static final float DEF_COLLIDER_VOLUME = 1.0f;
     private static final float DEF_GRAVITY_RADIUS = 40.0f;
-    private static final float DEF_KILL_RADIUS = 3.0f;
-    private static final float DEF_BC_DAMAGE_PER_TICK = 0.0f;
-    private static final int DEF_BC_DAMAGE_TICKS = 0;
 
     /** 本体碰撞箱尺寸（与 {@code EntityTypeRegistry.registerNoopEntity} 保持一致）。 */
     private static final float COLLIDER_W = 0.5f, COLLIDER_H = 0.5f;
     /** 碰撞箱体积 -> 质量的密度系数，与 BlackHolePhysicsHandler 的取值一致。 */
-    private static final float DENSITY = 24.0f;
 
     private int age;
     private UUID anomalyAttacker;
@@ -92,12 +86,12 @@ public class BlackHoleEntity extends Entity {
     public void defineSynchedData() {
         this.entityData.define(DATA_RADIUS, DEF_RADIUS);
         this.entityData.define(DATA_BEND, DEF_BEND);
-        this.entityData.define(DATA_LIFETIME, DEF_LIFETIME);
-        this.entityData.define(DATA_COLLIDER_VOLUME, DEF_COLLIDER_VOLUME);
+        this.entityData.define(DATA_LIFETIME, 400);
+        this.entityData.define(DATA_COLLIDER_VOLUME, 1.0f);
         this.entityData.define(DATA_GRAVITY_RADIUS, DEF_GRAVITY_RADIUS);
-        this.entityData.define(DATA_KILL_RADIUS, DEF_KILL_RADIUS);
-        this.entityData.define(DATA_BC_DAMAGE_PER_TICK, DEF_BC_DAMAGE_PER_TICK);
-        this.entityData.define(DATA_BC_DAMAGE_TICKS, DEF_BC_DAMAGE_TICKS);
+        this.entityData.define(DATA_KILL_RADIUS, 3.0f);
+        this.entityData.define(DATA_BC_DAMAGE_PER_TICK, 0.0f);
+        this.entityData.define(DATA_BC_DAMAGE_TICKS, 0);
     }
 
     /** 史瓦西半径（方块）。决定黑洞盘面大小与引力弯曲范围。 */
@@ -194,13 +188,13 @@ public class BlackHoleEntity extends Entity {
 
     /** 本体的质量代理量 = 碰撞箱体积 x 密度系数。 */
     public static float defaultMass() {
-        return DENSITY * (COLLIDER_W * COLLIDER_W * COLLIDER_H);
+        return 24.0f * (COLLIDER_W * COLLIDER_W * COLLIDER_H);
     }
 
     public static BlackHoleEntity spawn(Level level, Vec3 pos,
                                          float radius, float bend, int lifetime) {
         return spawn(level, pos, radius, bend, lifetime,
-                DEF_GRAVITY_RADIUS, DEF_KILL_RADIUS, defaultMass());
+                DEF_GRAVITY_RADIUS, 3.0f, defaultMass());
     }
 
     /** 小型黑洞：透镜强度按 {@code bend ∝ 1/Rs²} 配比（观感与默认黑洞一致），引力半径 40 格。 */
@@ -234,7 +228,7 @@ public class BlackHoleEntity extends Entity {
     }
 
     public static BlackHoleEntity spawn(Level level, Vec3 pos) {
-        return spawn(level, pos, DEF_RADIUS, DEF_BEND, DEF_LIFETIME);
+        return spawn(level, pos, DEF_RADIUS, DEF_BEND, 400);
     }
 
     /**

@@ -44,18 +44,12 @@ public final class PotentialCraftingTableRenderer implements BlockEntityRenderer
     private static final float ITEM_SCALE = 0.5f;
 
     /** 一圈用多少秒（正常环绕时）。 */
-    private static final float ORBIT_SECONDS_PER_TURN = 25.0f;
 
     /** 上下浮动幅度（格）与频率。 */
-    private static final float BOB_AMPLITUDE = 0.05f;
-    private static final float BOB_SPEED = 1.0f;
 
     /** 单帧最多推进多少秒：切窗口/掉帧回来时不会瞬移。 */
-    private static final float MAX_FRAME_DELTA = 0.1f;
 
     /** 一份材料碎裂时的碎片粒子与星点数量。 */
-    private static final int SHATTER_FRAGMENTS = 14;
-    private static final int SHATTER_SPARKS = 6;
 
     /** 每个方块实体累计的呼吸时间与上一帧时刻（客户端私有状态）。 */
     private static final Map<Long, Float> ANIMATION_SECONDS = new HashMap<>();
@@ -118,7 +112,7 @@ public final class PotentialCraftingTableRenderer implements BlockEntityRenderer
         double step = 360.0d / layout;
 
         // 平时整圈缓慢环绕；合成期间冻结在开始那一刻的角度，只保留碎裂。
-        float orbit = seconds * (360.0f / ORBIT_SECONDS_PER_TURN);
+        float orbit = seconds * (360.0f / 25.0f);
         if (station.isCrafting()) {
             Float frozen = ORBIT_FREEZE.get(key);
             if (frozen == null) {
@@ -139,7 +133,7 @@ public final class PotentialCraftingTableRenderer implements BlockEntityRenderer
             double angle = Math.toRadians(index * step + orbit);
             double x = Math.cos(angle) * RADIUS;
             double z = Math.sin(angle) * RADIUS;
-            double y = HEIGHT + Mth.sin(seconds * BOB_SPEED + index) * BOB_AMPLITUDE;
+            double y = HEIGHT + Mth.sin(seconds * 1.0f + index) * 0.05f;
 
             pose.pushPose();
             pose.translate(0.5d + x, y, 0.5d + z);
@@ -168,7 +162,7 @@ public final class PotentialCraftingTableRenderer implements BlockEntityRenderer
         Long lastFrame = ANIMATION_FRAME_MILLIS.get(key);
         float seconds = previous == null ? 0.0f : previous;
         if (lastFrame != null) {
-            float delta = Math.min(MAX_FRAME_DELTA, (now - lastFrame) / 1000.0f);
+            float delta = Math.min(0.1f, (now - lastFrame) / 1000.0f);
             if (delta > 0.0f) {
                 seconds += delta;
             }
@@ -193,13 +187,13 @@ public final class PotentialCraftingTableRenderer implements BlockEntityRenderer
             double pz = 0.5d + Math.sin(angle) * RADIUS;
             double py = HEIGHT;
             ItemParticleOption fragment = new ItemParticleOption(ParticleTypes.ITEM, stack);
-            for (int piece = 0; piece < SHATTER_FRAGMENTS; piece++) {
+            for (int piece = 0; piece < 14; piece++) {
                 double dx = (level.random.nextDouble() - 0.5d) * 0.22d;
                 double dy = (level.random.nextDouble() - 0.5d) * 0.22d + 0.08d;
                 double dz = (level.random.nextDouble() - 0.5d) * 0.22d;
                 level.addParticle(fragment, px + dx * 0.5d, py + dy * 0.5d, pz + dz * 0.5d, dx, dy, dz);
             }
-            for (int spark = 0; spark < SHATTER_SPARKS; spark++) {
+            for (int spark = 0; spark < 6; spark++) {
                 double dx = (level.random.nextDouble() - 0.5d) * 0.3d;
                 double dy = (level.random.nextDouble() - 0.5d) * 0.3d + 0.05d;
                 double dz = (level.random.nextDouble() - 0.5d) * 0.3d;

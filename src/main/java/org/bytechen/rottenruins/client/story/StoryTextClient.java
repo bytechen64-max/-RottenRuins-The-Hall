@@ -41,7 +41,6 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class StoryTextClient {
     private static final float SCALE = 0.0125f;
-    private static final int WRAP_WIDTH = 200;
     private static final int PAGE_LINES = 3;
     private static final ResourceLocation STORY_FONT = ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "story");
     private static final int MAX_PAGES = 128;
@@ -180,7 +179,7 @@ public final class StoryTextClient {
 
     private static List<Page> paginate(Paragraph paragraph) {
         List<FormattedCharSequence> lines = Minecraft.getInstance().font.split(paragraph.text().copy().withStyle(style ->
-                style.getFont().equals(Style.DEFAULT_FONT) ? style.withFont(STORY_FONT) : style), WRAP_WIDTH);
+                style.getFont().equals(Style.DEFAULT_FONT) ? style.withFont(STORY_FONT) : style), 200);
         int parts = Math.max(1, (lines.size() + PAGE_LINES - 1) / PAGE_LINES);
         List<Page> pages = new ArrayList<>();
         for (int i = 0; i < lines.size() && pages.size() < MAX_PAGES; i += PAGE_LINES) {

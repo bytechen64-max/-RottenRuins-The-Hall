@@ -48,8 +48,7 @@ import org.bytechen.rottenruins.overworld.registry.entities.base.RottenFaction;
 public class WindingColumnEntity extends AbstractRottenEntity {
 
     /** 抓取半径（格）。 */
-    private static final double GRAB_RADIUS = 2.0D;
-    private static final double GRAB_RADIUS_SQR = GRAB_RADIUS * GRAB_RADIUS;
+    private static final double GRAB_RADIUS_SQR = 2.0D * 2.0D;
 
     /** 潜地索敌半径（格）。 */
     private static final double DETECT_RADIUS = 25.0D;
@@ -66,9 +65,7 @@ public class WindingColumnEntity extends AbstractRottenEntity {
     private static final float NO_CHASE_DISTANCE = 64.0F;
 
     /** 每次结算伤害的间隔（tick）：20 tick = 1 秒。 */
-    private static final int DRAIN_INTERVAL = 20;
     /** 每次结算 5 点伤害（需求固定，不吃属性 / 难度倍率）。 */
-    private static final float DRAIN_DAMAGE = 5.0F;
 
     private static final int CHANCE_FULL_TRANSFER = 40; // 40%：自身 0 伤害，全额传导给抓取物。
     private static final int CHANCE_HALF_SPLIT = CHANCE_FULL_TRANSFER + 30; // 到 70% 为止的档：自身与抓取物各承担 50%。
@@ -76,32 +73,22 @@ public class WindingColumnEntity extends AbstractRottenEntity {
     /** 下潜深度（格）：柱体高 2.8，沉 3 格才真正看不见。 */
     private static final double BURROW_DEPTH = 3.0D;
     /** 下潜耗时（tick）。 */
-    private static final int DIVE_TICKS = 16;
     /** 完全没入后的潜伏耗时（tick）。 */
-    private static final int HIDDEN_TICKS = 12;
     /** 潜伏时最多再等目标落地多久（tick）：目标在空中时不能从它脚下冒出来，超过就放弃这次偷袭。 */
-    private static final int HIDDEN_MAX_WAIT = 60;
     /** 放弃偷袭后的索敌冷却（tick）：避免对着飞行中的目标每两秒潜一次地。 */
     private static final int AMBUSH_COOLDOWN = 100;
     /** 上浮耗时（tick）。 */
-    private static final int RISE_TICKS = 16;
     /** {@link #restorePhysics()} 向上找空位时最多扫几格（= 埋深 + 1 格余量）。 */
-    private static final int RESTORE_SCAN = 4;
 
     /** 红色 dust（抓取物身上持续渗出）。 */
     private static final ParticleOptions BLOOD_DUST =
             new DustParticleOptions(new Vector3f(0.86F, 0.06F, 0.08F), 1.3F);
 
     /** 抓取物身上 dust 的密度 / 初速度 / 范围系数（参数含义见 {@link EntityParticleUtils}）。 */
-    private static final double DRAIN_DUST_DENSITY = 4.0D;
-    private static final double DRAIN_DUST_SPEED = 0.08D;
-    private static final float DRAIN_DUST_RANGE = 0.9F;
     /** 每 5 tick 撒一次 dust —— 1 秒一次太稀，看不出「被持续抽取」。 */
-    private static final int DRAIN_DUST_INTERVAL = 5;
 
     /** 抓取物被拽回的最大距离（格）：钉住是每 tick 拉回抓取点，但目标一旦瞬移（末影珍珠 / 传送指令 / 换维度）就该直接松手，否则这个「陷阱」会变成无限距离的捕人网。 */
-    private static final double MAX_PIN_DISTANCE = 8.0D;
-    private static final double MAX_PIN_DISTANCE_SQR = MAX_PIN_DISTANCE * MAX_PIN_DISTANCE;
+    private static final double MAX_PIN_DISTANCE_SQR = 8.0D * 8.0D;
 
     /** 潜地流程的阶段：只在服务端推进；读档时一律回到 {@link Phase#IDLE}。 */
     private enum Phase {
@@ -327,7 +314,7 @@ public class WindingColumnEntity extends AbstractRottenEntity {
         this.moveFromY = this.getY();
         this.moveToY = this.getY() - BURROW_DEPTH;
         this.phase = Phase.DIVE;
-        this.phaseTicks = DIVE_TICKS;
+        this.phaseTicks = 16;
         this.setAnchored(true);
         this.setInvisible(false);
     }
@@ -335,7 +322,7 @@ public class WindingColumnEntity extends AbstractRottenEntity {
     /** 一边下沉一边撒「脚下这块方块」的 break 粒子。 */
     private void tickDive() {
         this.phaseTicks--;
-        double progress = 1.0D - this.phaseTicks / (double) DIVE_TICKS;
+        double progress = 1.0D - this.phaseTicks / (double) 16;
         this.setPos(this.moveX, Mth.lerp(progress, this.moveFromY, this.moveToY), this.moveZ);
         this.setDeltaMovement(Vec3.ZERO);
 
@@ -346,7 +333,7 @@ public class WindingColumnEntity extends AbstractRottenEntity {
         if (this.phaseTicks <= 0) {
             this.setInvisible(true);
             this.phase = Phase.HIDDEN;
-            this.phaseTicks = HIDDEN_TICKS;
+            this.phaseTicks = 12;
         }
     }
 
@@ -366,7 +353,7 @@ public class WindingColumnEntity extends AbstractRottenEntity {
 
         // 需求：只有在目标站在地面上时，才从它脚下冒出来
         if (!this.isStandingOnGround(target)) {
-            if (this.phaseTicks > -HIDDEN_MAX_WAIT) {
+            if (this.phaseTicks > -60) {
                 return; // 还没落地 —— 在地底继续等
             }
             this.abortAmbush(); // 等太久了，放弃这次偷袭
@@ -401,7 +388,7 @@ public class WindingColumnEntity extends AbstractRottenEntity {
         this.moveToY = surfaceY;
         this.moveFromY = surfaceY - BURROW_DEPTH;
         this.phase = Phase.RISE;
-        this.phaseTicks = RISE_TICKS;
+        this.phaseTicks = 16;
         this.setPos(x, this.moveFromY, z);
         this.setDeltaMovement(Vec3.ZERO);
         this.spawnBlockBurst(x, surfaceY, z, 24);
@@ -425,7 +412,7 @@ public class WindingColumnEntity extends AbstractRottenEntity {
             }
         }
 
-        double progress = 1.0D - this.phaseTicks / (double) RISE_TICKS;
+        double progress = 1.0D - this.phaseTicks / (double) 16;
         this.setPos(this.moveX, Mth.lerp(progress, this.moveFromY, this.moveToY), this.moveZ);
         this.setDeltaMovement(Vec3.ZERO);
 
@@ -488,12 +475,12 @@ public class WindingColumnEntity extends AbstractRottenEntity {
             mob.getNavigation().stop();
         }
 
-        if (++this.drainTimer % DRAIN_DUST_INTERVAL == 0) {
+        if (++this.drainTimer % 5 == 0) {
             this.spawnDrainDust(held);
         }
 
-        if (this.drainTimer % DRAIN_INTERVAL == 0) {
-            held.hurt(this.damageSources().mobAttack(this), DRAIN_DAMAGE);
+        if (this.drainTimer % 20 == 0) {
+            held.hurt(this.damageSources().mobAttack(this), 5.0F);
             // 这一下打死了：同一 tick 就松手把移速锁还掉（史莱姆 / 岩浆怪死后 20 tick 才 remove 并分裂，子体不该继承任何残留状态）
             if (!held.isAlive()) {
                 this.release();
@@ -617,7 +604,7 @@ public class WindingColumnEntity extends AbstractRottenEntity {
     /** 在抓取物身上撒红色 dust（服务端发送，所有玩家可见）。 */
     private void spawnDrainDust(LivingEntity target) {
         EntityParticleUtils.spawnParticles(target, BLOOD_DUST,
-                DRAIN_DUST_DENSITY, DRAIN_DUST_SPEED, DRAIN_DUST_RANGE);
+                4.0D, 0.08D, 0.9F);
     }
 
     /** 在 (x, y, z) 处撒「该处方块」的碎屑粒子：没有专门的粒子资源，直接取世界里的方块状态交给 {@code ParticleTypes.BLOCK} —— 沉进泥土就是泥土色、沉进石头就是石头色。 */
@@ -667,7 +654,7 @@ public class WindingColumnEntity extends AbstractRottenEntity {
         }
 
         // 卡在方块里：找最近一个放得下的高度，一次性挪过去
-        for (int dy = 1; dy <= RESTORE_SCAN; dy++) {
+        for (int dy = 1; dy <= 4; dy++) {
             AABB candidate = this.getBoundingBox().move(0.0D, dy, 0.0D);
             if (!this.level().noCollision(this, candidate)) continue;
             this.anchored = false;

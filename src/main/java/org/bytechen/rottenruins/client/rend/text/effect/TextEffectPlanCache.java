@@ -23,7 +23,6 @@ import java.util.Map;
 @OnlyIn(Dist.CLIENT)
 public final class TextEffectPlanCache {
 
-    private static final int MAX_ENTRIES = 256;
 
     private record Key(String text, int start) {}
 
@@ -31,7 +30,7 @@ public final class TextEffectPlanCache {
             new LinkedHashMap<>(64, 0.75F, true) {
                 @Override
                 protected boolean removeEldestEntry(Map.Entry<Key, EffectPlan> eldest) {
-                    return size() > MAX_ENTRIES;
+                    return size() > 256;
                 }
             };
 

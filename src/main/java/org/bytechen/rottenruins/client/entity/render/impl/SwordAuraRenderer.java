@@ -41,20 +41,16 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
     }
 
     /** 最外层的镶嵌密度：它是可见轮廓，圆周要给足；内层边界被渐变盖住，16 段够圆。 */
-    private static final int OUTER_SEGMENTS = 48;
-    private static final int OUTER_RINGS = 12;
-    private static final int INNER_SEGMENTS = 16;
-    private static final int INNER_RINGS = 8;
 
     /** 最外层：冰白轮廓，也是唯一一层穿透方块的。 */
     private static final FrostShell FROST_OUTER =
             new FrostShell(1.00f, 0xF6FEFF, 0xC9ECFF, 0.02f, 0.92f,
-                    OUTER_SEGMENTS, OUTER_RINGS);
+                    48, 12);
 
     private static FrostShell inner(float radiusScale, int tipColor, int midColor,
                                     float tipAlpha, float midAlpha) {
         return new FrostShell(radiusScale, tipColor, midColor, tipAlpha, midAlpha,
-                INNER_SEGMENTS, INNER_RINGS);
+                16, 8);
     }
 
     /**
@@ -78,15 +74,11 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
      * 弧形弯曲量（格）：锥尖相对中段沿本地 +X 的偏移。直的双锥读作"一根针"，按 {@code (1-t)²} 推开后
      * 两端弯、中间直，整条读作一道弧光。同一偏移量在更细长的刀身上显得更弯，所以它跟长宽比绑在一起。
      */
-    private static final float FROST_BEND = 0.90f;
 
     /** 高光脉冲的轴向宽度（σ，0~1 比例）：0.11 约等于覆盖整条刀光的 1/4 长度。 */
-    private static final float PULSE_WIDTH = 0.11f;
 
     /** 脉冲流速：0.075 ⇒ 约 13 tick 扫完一遍，与刀光 14 tick 的寿命基本对齐。 */
-    private static final float PULSE_SPEED = 0.075f;
 
-    private static final float PULSE_STRENGTH = 0.85f;
 
     /** 溶解边缘宽度（0~1 轴向比例）：前沿是一段过渡带而不是硬线，读作"烧穿 / 散掉"。 */
     private static final float DISSOLVE_EDGE = 0.20f;
@@ -136,7 +128,7 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
             float progress = entity.getLifeProgress(partialTick);
             // 寒霜<b>不</b>跟着全局 (1-p)² 淡出：收场交给方向性溶解，用原曲线会还没溶解就淡没了。
             alpha = entity.getAlpha() * (1f - 0.55f * progress);
-            float pulsePhase = ((entity.getAge() + Math.max(0f, partialTick)) * PULSE_SPEED) % 1f;
+            float pulsePhase = ((entity.getAge() + Math.max(0f, partialTick)) * 0.075f) % 1f;
             renderFrost(buffer, tesselator, matrix, halfHeight, baseRadius,
                     scale, entity.getOuterScale(), alpha, pulsePhase, progress);
         } else if (entity.getStyle() == SwordAuraEntity.STYLE_APOSTLE) {
@@ -197,7 +189,7 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
         // 以"最外层半径"为基准，内层按各自 radiusScale 收进去：外轮廓粗细只由 outerScale 决定。
         float shellBase = baseRadius * outerScale;
         // 弧度跟着实体缩放走，否则临近消失时会出现"弧还在、刀没了"
-        float bend = FROST_BEND * scale;
+        float bend = 0.90f * scale;
 
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
@@ -257,7 +249,7 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
     private static float pulseAt(float u, float phase) {
         float d = u - phase;
         d -= Math.round(d);
-        return (float) Math.exp(-(d * d) / (2f * PULSE_WIDTH * PULSE_WIDTH));
+        return (float) Math.exp(-(d * d) / (2f * 0.11f * 0.11f));
     }
 
     /**
@@ -298,7 +290,7 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
             float b = Mth.lerp(w, tipB, midB);
             // 该环在整条刀光上的位置：0 = 上锥尖（来袭端），0.5 = 中段，1 = 下锥尖
             float u = upper ? 0.5f * t : 1f - 0.5f * t;
-            float pulse = pulseAt(u, pulsePhase) * PULSE_STRENGTH;
+            float pulse = pulseAt(u, pulsePhase) * 0.85f;
             ringR[ring] = Mth.lerp(pulse, r, 1f);
             ringG[ring] = Mth.lerp(pulse, g, 1f);
             ringB[ring] = Mth.lerp(pulse, b, 1f);

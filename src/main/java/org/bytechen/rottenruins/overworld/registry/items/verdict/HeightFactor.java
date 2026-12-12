@@ -17,9 +17,6 @@ public final class HeightFactor {
 
     // 指数形态：光柱与领域线性（半径本来就是宽度 / 面积的代理）；突进用四次方压扁到 1.00~1.13 附近
     // —— 位移过头比范围过头更容易把人甩进虚空或卡进地形，所以只在窄区间内放大。三段的地表基准见下面 *_BASE（单位：格）。
-    private static final double BEAM_EXP = 1.0;
-    private static final double DASH_EXP = 0.25;
-    private static final double FIELD_EXP = 1.0;
 
     private HeightFactor() {}
 
@@ -44,16 +41,16 @@ public final class HeightFactor {
     }
 
     public static float beamRadius(Entity caster) {
-        return shaped(caster.getY(), BEAM_EXP);
+        return shaped(caster.getY(), 1.0);
     }
 
     /** 突进距离系数（开四次方，压到 0.90 ~ 1.13 附近）。 */
     public static float dashDistance(Entity caster) {
-        return shaped(caster.getY(), DASH_EXP);
+        return shaped(caster.getY(), 0.25);
     }
 
     public static float fieldRadius(Entity caster) {
-        return shaped(caster.getY(), FIELD_EXP);
+        return shaped(caster.getY(), 1.0);
     }
 
     public static final float BEAM_RADIUS_BASE = 2.6f;

@@ -32,11 +32,8 @@ public class MeteorEventRenderer extends EntityRenderer<MeteorEventEntity> {
             ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
     /** 拖尾圆柱沿高度的分环数。 */
-    private static final int TRAIL_RINGS = 28;
     /** 拖尾圆柱的分段数。 */
-    private static final int TRAIL_SEGMENTS = 40;
     /** 尾端半径相对头部的比例：0.10 让尾迹收成尖的，剪影是条火舌而非烟囱。 */
-    private static final float TRAIL_TIP_SCALE = 0.10f;
 
     // 火色盘：白热 → 橙 → 暗红
     private static final float[] HOT   = { 1.00f, 0.95f, 0.85f };
@@ -107,7 +104,7 @@ public class MeteorEventRenderer extends EntityRenderer<MeteorEventEntity> {
             CrimsonVowRenderSupport.emitTube(buffer, view,
                     (float) hp.x, (float) hp.y, (float) hp.z,
                     (float) te.x, (float) te.y, (float) te.z,
-                    radius, radius * TRAIL_TIP_SCALE, TRAIL_RINGS);
+                    radius, radius * 0.10f, 28);
             BufferUploader.drawWithShader(buffer.end());
 
             // 热浪折射：只扰动尾迹附近那几块四边形，四边形外一个像素都不碰

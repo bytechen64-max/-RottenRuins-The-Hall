@@ -10,10 +10,8 @@ public final class ScreenShake {
     private ScreenShake() {}
 
     /** 满强度时的 NDC 位移：0.020 在 1920 宽上约 19 像素（包络峰值 ~0.56）。 */
-    private static final float NDC_PER_STRENGTH = 0.020f;
 
     /** 衰减速率（1/秒）：约 0.5 秒归零。 */
-    private static final float DECAY = 9.0f;
     private static final float ATTACK = 55.0f;
     /** 超过这个时间直接当没有（省掉每帧的指数运算）。 */
     private static final float DURATION = 0.6f;
@@ -40,11 +38,11 @@ public final class ScreenShake {
     public static Matrix4f applyTo(Matrix4f projection) {
         if (!active()) return projection;
         float age = (Util.getMillis() - startMillis) / 1000f;
-        float env = (1f - (float) Math.exp(-age * ATTACK)) * (float) Math.exp(-age * DECAY);
+        float env = (1f - (float) Math.exp(-age * ATTACK)) * (float) Math.exp(-age * 9.0f);
         // 两个互质频率叠加：单频会读成"节拍器在摆"
         float nx = Mth.sin(age * 96f) * 0.68f + Mth.sin(age * 61f + 1.7f) * 0.32f;
         float ny = Mth.sin(age * 83f + 2.3f) * 0.68f + Mth.sin(age * 47f + 0.6f) * 0.32f;
-        float amp = env * strength * NDC_PER_STRENGTH;
+        float amp = env * strength * 0.020f;
 
         Matrix4f shift = new Matrix4f();
         shift.m30(nx * amp);

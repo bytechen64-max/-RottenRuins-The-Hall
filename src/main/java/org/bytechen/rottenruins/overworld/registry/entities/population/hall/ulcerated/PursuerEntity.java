@@ -84,11 +84,9 @@ public class PursuerEntity extends BaseUlceratedEntity implements RangeAttackCal
 
     // ------ 与溃烂纠察合体（见 {@link UlceratedFusion}） ------
     /** 合体探测间隔（tick），按实体 id 错开。 */
-    private static final int FUSION_SCAN_INTERVAL = 20;
 
     // ------ 扇形范围伤害参数（扇形轴 = 命中瞬间自身 → 主目标的水平方向） ------
     /** 扇面全角（度），不是半角：100 = 正前方左右各 50°。 */
-    private static final float AOE_ANGLE_DEGREES = 100.0F;
     /** 扇面垂直容差：目标碰撞箱与 origin.y ± 1.5 相交即算命中，坡上/台阶上的目标也扫得到。 */
     private static final float AOE_VERTICAL_RANGE = 1.5F;
     /**
@@ -228,7 +226,7 @@ public class PursuerEntity extends BaseUlceratedEntity implements RangeAttackCal
         }
         super.tick();
         // 与溃烂纠察合体成畸骸：无索敌时按 id 错开每 20 tick 探一次最近的纠察。
-        if (!this.level().isClientSide() && (this.tickCount + this.getId()) % FUSION_SCAN_INTERVAL == 0) {
+        if (!this.level().isClientSide() && (this.tickCount + this.getId()) % 20 == 0) {
             UlceratedFusion.tryFuse(this);
         }
     }
@@ -333,7 +331,7 @@ public class PursuerEntity extends BaseUlceratedEntity implements RangeAttackCal
                 .origin(this.getBoundingBox().getCenter())
                 .direction(direction)
                 .radius(Math.max(2.0F, this.getDoHurtDistance() + AOE_RADIUS_EXTRA))
-                .angleDegrees(AOE_ANGLE_DEGREES)
+                .angleDegrees(100.0F)
                 .verticalRange(AOE_VERTICAL_RANGE)
                 .damage(0.0F)
                 .filter(this::canHitByAoeAttack)

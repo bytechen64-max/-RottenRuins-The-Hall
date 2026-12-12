@@ -57,7 +57,6 @@ public class CrimsonVowChargeEntity extends Entity {
     /** 视线射线最长距离（格）。 */
     public static final double AIM_RANGE = 42.0;
     /** 落点找地面时向下最多扫描的格数。 */
-    private static final int GROUND_SCAN = 24;
 
     /** 生成后的存活上限（tick）—— 兜底，正常路径由 {@link #tick()} 提前结束。 */
     private static final int MAX_LIFE = CHARGE_TICKS + 200;
@@ -244,7 +243,7 @@ public class CrimsonVowChargeEntity extends Entity {
      */
     private static double groundYBelow(Level level, int x, int z, int fromY) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int limit = fromY - GROUND_SCAN;
+        int limit = fromY - 24;
         for (int y = fromY; y >= limit; y--) {
             pos.set(x, y, z);
             if (!level.hasChunkAt(pos)) return Double.NaN;

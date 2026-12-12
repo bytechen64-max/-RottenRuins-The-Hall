@@ -43,10 +43,8 @@ public final class BlockMaskOverlayRenderer {
     private static final int VERTEX_STRIDE = 8;
 
     /** BLOCK 顶点格式里 UV0 的起始 int 下标：position(3) + color(1) = 4。 */
-    private static final int UV_OFFSET = 4;
 
     /** 探测模型 quad 用的固定种子，避免每帧随机数导致 quad 顺序不稳定。 */
-    private static final long QUAD_SEED = 42L;
 
     /** 已提示过的问题，避免每帧刷屏。资源重载时由 {@link #resetWarnings()} 清空。 */
     private static final Set<String> WARNED = new HashSet<>();
@@ -97,9 +95,9 @@ public final class BlockMaskOverlayRenderer {
     private static List<BakedQuad> collectQuads(BakedModel model, @Nullable BlockState state) {
         List<BakedQuad> quads = new ArrayList<>(7);
         for (Direction direction : Direction.values()) {
-            quads.addAll(model.getQuads(state, direction, RandomSource.create(QUAD_SEED)));
+            quads.addAll(model.getQuads(state, direction, RandomSource.create(42L)));
         }
-        quads.addAll(model.getQuads(state, null, RandomSource.create(QUAD_SEED)));
+        quads.addAll(model.getQuads(state, null, RandomSource.create(42L)));
         // putBulkData 需要方向来算法线；无方向的 unculled quad 留到后续版本再支持。
         quads.removeIf(quad -> quad.getDirection() == null);
         return quads;
@@ -186,7 +184,7 @@ public final class BlockMaskOverlayRenderer {
         int[] src = quad.getVertices();
         int[] dst = src.clone();
         for (int v = 0; v < 4; v++) {
-            int uv = v * VERTEX_STRIDE + UV_OFFSET;
+            int uv = v * VERTEX_STRIDE + 4;
             float u = Float.intBitsToFloat(dst[uv]);
             float w = Float.intBitsToFloat(dst[uv + 1]);
             float localU = (u - su0) / suSpan;

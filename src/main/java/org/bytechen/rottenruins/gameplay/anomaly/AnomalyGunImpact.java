@@ -34,10 +34,6 @@ public final class AnomalyGunImpact {
     /** 同一攻击者对同一目标、同一异常类型的进度间隔（tick）。 */
     public static final int ANOMALY_INTERVAL_TICKS = 10;
 
-    private static final int HEAT_BURN_SECONDS = 4;
-    private static final int COLD_SLOW_TICKS = 100;
-    private static final int COLD_FREEZE_TICKS = 100;
-    private static final int ACID_ARMOR_DAMAGE = 20;
 
     private AnomalyGunImpact() {}
 
@@ -66,10 +62,10 @@ public final class AnomalyGunImpact {
     /** 非玩家生物的即时异常残留；玩家走 AnomalyEngine 的持续结算。 */
     private static void applyResidue(LivingEntity victim, AnomalyType type) {
         switch (type) {
-            case HEAT -> victim.setSecondsOnFire(HEAT_BURN_SECONDS);
+            case HEAT -> victim.setSecondsOnFire(4);
             case COLD -> {
-                victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, COLD_SLOW_TICKS, 1));
-                victim.setTicksFrozen(Math.min(victim.getTicksRequiredToFreeze(), victim.getTicksFrozen() + COLD_FREEZE_TICKS));
+                victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 1));
+                victim.setTicksFrozen(Math.min(victim.getTicksRequiredToFreeze(), victim.getTicksFrozen() + 100));
             }
             case ACID -> corrodeArmor(victim);
         }
@@ -83,7 +79,7 @@ public final class AnomalyGunImpact {
         for (EquipmentSlot slot : slots) {
             ItemStack stack = victim.getItemBySlot(slot);
             if (!stack.isEmpty() && stack.isDamageableItem()) {
-                stack.hurtAndBreak(ACID_ARMOR_DAMAGE, victim, entity -> {});
+                stack.hurtAndBreak(20, victim, entity -> {});
                 return;
             }
         }

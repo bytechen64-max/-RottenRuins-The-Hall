@@ -37,10 +37,8 @@ public class VerdictSwordDropRenderer extends EntityRenderer<VerdictSwordDropEnt
     private static final float TWO_PI = (float) (2.0 * Math.PI);
 
     /** 刃的厚度 / 宽度。0.22 让侧转时有明显的宽度变化，又不会看起来像根木棍。 */
-    private static final float THICKNESS_RATIO = 0.22f;
 
     /** 刃宽 / 剑长。 */
-    private static final float BLADE_WIDTH_RATIO = 0.16f;
 
     /** 剑尖入地的深度（格）。太大就变成"只露出半截"。 */
     private static final float BURIED_TIP = 0.42f;
@@ -67,7 +65,7 @@ public class VerdictSwordDropRenderer extends EntityRenderer<VerdictSwordDropEnt
         // 刃宽由剑长推出来（不是实体给的 radius）：固定成 1:6 之后剪影总读得出是刃而不是针
         //（真实长剑约 1:10，那个比例在游戏里会细到看不见）。
         float height = entity.getSwordHeight() * entity.getSwordScale();
-        float width = height * BLADE_WIDTH_RATIO;
+        float width = height * 0.16f;
         if (height <= 0.05f || width <= 0.01f) return;
 
         // 落点以上的高度偏移：progress=0 时在 fallFrom 处，=1 时贴地
@@ -127,7 +125,7 @@ public class VerdictSwordDropRenderer extends EntityRenderer<VerdictSwordDropEnt
                                   float height, float width,
                                   float red, float green, float blue, float alpha) {
         float halfWidth = width * 0.5f;
-        float halfThick = halfWidth * THICKNESS_RATIO;
+        float halfThick = halfWidth * 0.22f;
 
         for (int ring = 0; ring < AXIAL_RINGS; ring++) {
             float h0 = ring / (float) AXIAL_RINGS;

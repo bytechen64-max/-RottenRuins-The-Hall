@@ -18,10 +18,9 @@ import java.util.Map;
 public class DomeriteHoe extends HoeItem {
 
     /** Netherite hoe uses -4 to cancel the 4.0 tier bonus → 0 net attack. */
-    private static final float BASE_OFFSET = -4.0F;
 
     public DomeriteHoe(Properties properties) {
-        super(Tiers.NETHERITE, (int) BASE_OFFSET, 0.0f, properties);
+        super(Tiers.NETHERITE, (int) -4.0F, 0.0f, properties);
     }
 
     @Override
@@ -42,7 +41,7 @@ public class DomeriteHoe extends HoeItem {
         if (slot != EquipmentSlot.MAINHAND) return original;
 
         float scaledBonus = DomeriteStatsHelper.getScaledAttackBonus(stack);
-        float total = Math.max(0.0F, BASE_OFFSET + scaledBonus);
+        float total = Math.max(0.0F, -4.0F + scaledBonus);
 
         HashMultimap<Attribute, AttributeModifier> dynamic = HashMultimap.create();
         for (Map.Entry<Attribute, AttributeModifier> entry : original.entries()) {

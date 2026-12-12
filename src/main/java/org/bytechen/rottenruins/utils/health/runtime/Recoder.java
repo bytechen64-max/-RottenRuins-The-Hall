@@ -71,7 +71,6 @@ public final class Recoder {
     }
 
     private static final float EPS = 0.005f;
-    private static final int MAX_CLASSES = 24;
 
     private Recoder() {}
 
@@ -343,7 +342,7 @@ public final class Recoder {
                     String owner = ownerOf(insn);
                     if (owner == null || !MutatorFinder.worthBorrowing(owner)) continue;
                     addClass(out, MemberResolver.load(owner, loader));
-                    if (out.size() >= MAX_CLASSES) break outer;
+                    if (out.size() >= 24) break outer;
                 }
             }
         }

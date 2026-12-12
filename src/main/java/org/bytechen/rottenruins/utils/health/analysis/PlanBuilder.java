@@ -11,9 +11,7 @@ import java.util.Set;
 
 public final class PlanBuilder {
 
-    private static final int MAX_INLINE = 6;
 
-    private static final int MAX_INLINE_INSNS = 400;
 
     private final Names names;
     private final ClassResolver resolver;
@@ -106,7 +104,7 @@ public final class PlanBuilder {
     }
 
     private void inlineCall(Sym call, OutExpr want, String boxedHint, int depth, List<WritePlan> out) {
-        if (resolver == null || inlining.size() >= MAX_INLINE) return;
+        if (resolver == null || inlining.size() >= 6) return;
         if (call.owner == null || call.name == null || call.desc == null) return;
         char ret = call.desc.charAt(call.desc.indexOf(')') + 1);
         if ("V".equals(String.valueOf(ret))) return;
@@ -118,7 +116,7 @@ public final class PlanBuilder {
             if (call.name.equals(m.name) && call.desc.equals(m.desc)) { callee = m; break; }
         }
         if (callee == null) return;
-        if (callee.instructions == null || callee.instructions.size() > MAX_INLINE_INSNS) return;
+        if (callee.instructions == null || callee.instructions.size() > 400) return;
 
         String key = call.owner + '.' + call.name + call.desc;
         if (!inlining.add(key)) return;

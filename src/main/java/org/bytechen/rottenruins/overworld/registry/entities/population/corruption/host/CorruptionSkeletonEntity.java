@@ -33,11 +33,6 @@ public class CorruptionSkeletonEntity extends BaseHostEntity implements RangedAt
 
     private static final UUID ATTACK_SPEED_BOOST_UUID = UUID.fromString("6a0a9d4e-3f0c-4a0e-9a1f-2b6f6d3c8a11");
 
-    private static final int RAIN_COOLDOWN = 160;
-    private static final double RAIN_MIN_RANGE = 6.0;
-    private static final double RAIN_MAX_RANGE = 24.0;
-    private static final int RAIN_COUNT = 5;
-    private static final float RAIN_DAMAGE = 4.0F;
 
     private int rainCooldown = 80;
     private boolean speedBoosted = false;
@@ -102,7 +97,7 @@ public class CorruptionSkeletonEntity extends BaseHostEntity implements RangedAt
         if (target == null || !target.isAlive()) return;
 
         double dist = Math.sqrt(this.distanceToSqr(target));
-        if (dist < RAIN_MIN_RANGE || dist > RAIN_MAX_RANGE) return;
+        if (dist < 6.0 || dist > 24.0) return;
 
         Vec3 landing = CorruptionSkillUtil.telegraphGround(this.level(), target, 3.5);
         if (landing == null) return;
@@ -110,19 +105,19 @@ public class CorruptionSkeletonEntity extends BaseHostEntity implements RangedAt
         CorruptionSkillFx.pillar(this.level(), landing, 2.5, CorruptionSkillUtil.CORRUPTION_RED, 16);
         CorruptionSkillUtil.playSoundPitched(this, SoundEvents.SKELETON_AMBIENT, 1.0F, 0.7F, 0.1F);
 
-        for (int i = 0; i < RAIN_COUNT; i++) {
+        for (int i = 0; i < 5; i++) {
             CorruptionDart dart = CorruptionDart
                     .shoot(this.level(), this, target, 1.1F, CorruptionDart.RED, 0.5F, true)
-                    .setDamage(RAIN_DAMAGE)
+                    .setDamage(4.0F)
                     .setMaxLifetime(60)
                     .withPool(2.2F, 80, 3.0F);
             dart.setHitEffect(CorruptionEffects.CORRUPTION.get(), 120, 0);
-            double spread = (i - RAIN_COUNT / 2) * 0.55;
+            double spread = (i - 5 / 2) * 0.55;
             dart.setPos(landing.x + spread, landing.y + 8, landing.z + spread);
             this.level().addFreshEntity(dart);
         }
 
-        rainCooldown = RAIN_COOLDOWN;
+        rainCooldown = 160;
     }
 
     /** B7 射速强化：血量 ≤ 50% 时攻击速度 +60%（只加一次）。 */

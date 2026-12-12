@@ -29,13 +29,9 @@ import java.util.function.Consumer;
 public class OriginalBugEntity extends BaseOriginalEntity {
 
     // C11 酸液喷射参数
-    private static final int SPRAY_COOLDOWN = 130;
     private static final double SPRAY_RANGE = 5.5;
     /** 喷射锥的角宽（度） */
-    private static final double SPRAY_ANGLE = 60.0;
     /** 蓄力（吸气）时长 —— 玩家反应窗口 */
-    private static final int SPRAY_WINDUP = 14;
-    private static final float SPRAY_DAMAGE = 5.5F;
     /** 破甲时长 */
     private static final int SHATTER_DURATION = 120;
 
@@ -72,7 +68,7 @@ public class OriginalBugEntity extends BaseOriginalEntity {
         if (sprayWindup >= 0) {
             sprayWindup--;
 
-            float progress = 1.0F - (float) sprayWindup / SPRAY_WINDUP;
+            float progress = 1.0F - (float) sprayWindup / 14;
             CorruptionSkillUtil.chargeIn(this, 1.4, 4, progress);
             // 吸气音：升调提示"要喷了"
             if (sprayWindup % 5 == 0) {
@@ -97,7 +93,7 @@ public class OriginalBugEntity extends BaseOriginalEntity {
         double dist = Math.sqrt(this.distanceToSqr(target));
         if (dist > SPRAY_RANGE + 2.0) return;
 
-        sprayWindup = SPRAY_WINDUP;
+        sprayWindup = 14;
     }
 
     /** 释放：锥形酸雾，命中者腐蚀 + 破甲（虚弱 + 溶解）。 */
@@ -109,9 +105,9 @@ public class OriginalBugEntity extends BaseOriginalEntity {
                 CorruptionDart.ACID, 40);
         CorruptionSkillUtil.playSoundPitched(this, SoundEvents.PUFFER_FISH_BLOW_OUT, 1.3F, 0.8F, 0.1F);
 
-        List<LivingEntity> hits = CorruptionSkillUtil.findTargetsInSector(this, SPRAY_RANGE, SPRAY_ANGLE);
+        List<LivingEntity> hits = CorruptionSkillUtil.findTargetsInSector(this, SPRAY_RANGE, 60.0);
         for (LivingEntity target : hits) {
-            if (CorruptionSkillUtil.strike(this, target, SPRAY_DAMAGE, 0.15)) {
+            if (CorruptionSkillUtil.strike(this, target, 5.5F, 0.15)) {
                 // 破甲：先削抗性再叠溶解，形成"越打越脆"的短期窗口
                 CorruptionSkillUtil.applyEffect(target, MobEffects.WEAKNESS, SHATTER_DURATION, 1);
                 CorruptionSkillUtil.lysis(target, SHATTER_DURATION, 0);
@@ -120,7 +116,7 @@ public class OriginalBugEntity extends BaseOriginalEntity {
             }
         }
 
-        sprayCooldown = SPRAY_COOLDOWN;
+        sprayCooldown = 130;
     }
 
     /** 禁止被其他实体推动。 */

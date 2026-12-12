@@ -123,7 +123,6 @@ public class DeathHunterEntity extends AbstractDeathEntity {
     private static final float EYE_OFFSET_FROM_TOP = 0.28125F * (float) SCALE;
 
     /** 近战判定距离（格，箱到箱）。恼鬼是"碰撞箱相交就打到"，这里给一点点余量。 */
-    private static final float HURT_DISTANCE = 1.2F;
 
     /** 冲刺时朝目标瞄准的距离上限（格）—— 和恼鬼一样取 3 格。 */
     private static final double CHARGE_CHASE_DISTANCE = 3.0D;
@@ -200,7 +199,7 @@ public class DeathHunterEntity extends AbstractDeathEntity {
         this.setNoGravity(true);
         this.xpReward = XP_REWARD;
         // 伤害交给基类的近战钩子（见 getAttack）；冲刺目标只管移动
-        this.setDoHurtDistance(HURT_DISTANCE);
+        this.setDoHurtDistance(1.2F);
         // 基类会在构造期用 walk/run 速度覆盖 MOVEMENT_SPEED（默认 0.6 / 1.2），
         // 所以必须把两者都设成"恼鬼 × 1.2"，否则属性表里那个 0.84 立刻被冲掉。
         this.setWalkSpeed((float) MOVEMENT_SPEED);

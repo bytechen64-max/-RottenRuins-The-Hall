@@ -26,13 +26,11 @@ public final class VoidSwordStrikePacket {
     public static final String ACTION = "rotten_ruins:void_sword_strike";
 
     /** 服务端允许的最大攻击距离（格）。 */
-    private static final double MAX_RANGE = 100.0D;
 
     /**
      * 容错余量（格）。发包到服务端处理之间双方位置会往前走（冲刺 / 坐骑），
      * 卡在正好 100.0 会把合法攻击判成超距；8 格既吸收延迟差又不会放过隔着半张图的包。
      */
-    private static final double RANGE_SLACK = 8.0D;
 
     private VoidSwordStrikePacket() {}
 
@@ -70,7 +68,7 @@ public final class VoidSwordStrikePacket {
         // 按"眼睛 → 目标碰撞箱最近点"算，与原版一致：大体型生物中心在外面，
         // 按中心点算会让"贴着它砍"反而判成超距。
         double distance = distanceToBox(player.getEyePosition(), target);
-        if (distance > MAX_RANGE + RANGE_SLACK) {
+        if (distance > 100.0D + 8.0D) {
             ModUtils.LOGGER.warn("[VoidSword] 拒绝一次超距斩杀请求：{} → {} ({} 格)",
                     player.getName().getString(), target.getName().getString(),
                     String.format("%.1f", distance));

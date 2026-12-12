@@ -36,7 +36,6 @@ import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
 public class HallTreeFeature extends Feature<NoneFeatureConfiguration> {
 
     /** 树干高度范围（含）。树干越高，伞状树冠越显得挺拔 */
-    private static final int TRUNK_MIN = 5;
     private static final int TRUNK_MAX = 8;
 
     /** 树冠半径。半径 2 = 5×5，配合间距校验能让树彼此分明 */
@@ -57,7 +56,6 @@ public class HallTreeFeature extends Feature<NoneFeatureConfiguration> {
     private static final int MIN_TREE_SPACING = 6;
 
     /** 间距扫描时向下延伸的格数（覆盖附近较低地表的树冠） */
-    private static final int SCAN_DOWN = 4;
 
     /**
      * 生成时使用的 setBlock 标志。
@@ -81,7 +79,7 @@ public class HallTreeFeature extends Feature<NoneFeatureConfiguration> {
         BlockState log = RegisterBlock.HALL_LOG.get().defaultBlockState();
         BlockState leaves = RegisterBlock.HALL_LEAVES.get().defaultBlockState();
 
-        int trunkHeight = TRUNK_MIN + random.nextInt(TRUNK_MAX - TRUNK_MIN + 1);
+        int trunkHeight = 5 + random.nextInt(TRUNK_MAX - 5 + 1);
 
         BlockPos below = origin.below();
 
@@ -165,7 +163,7 @@ public class HallTreeFeature extends Feature<NoneFeatureConfiguration> {
 
         for (int dx = -MIN_TREE_SPACING; dx <= MIN_TREE_SPACING; dx++) {
             for (int dz = -MIN_TREE_SPACING; dz <= MIN_TREE_SPACING; dz++) {
-                for (int dy = -SCAN_DOWN; dy <= TRUNK_MAX + LEAF_RADIUS + 2; dy++) {
+                for (int dy = -4; dy <= TRUNK_MAX + LEAF_RADIUS + 2; dy++) {
                     BlockPos pos = origin.offset(dx, dy, dz);
                     BlockState state = level.getBlockState(pos);
                     if (state.is(logState.getBlock()) || state.is(leafState.getBlock())) {

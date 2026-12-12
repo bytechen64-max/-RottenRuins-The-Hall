@@ -26,12 +26,7 @@ import java.util.function.Consumer;
 public class LongArmBeastEntity extends BaseRefactoredEntity {
 
     // C7 钩刺拖拽参数
-    private static final int HOOK_COOLDOWN = 140;
-    private static final double HOOK_MIN_RANGE = 4.0;
-    private static final double HOOK_MAX_RANGE = 13.0;
-    private static final int HOOK_WINDUP = 20;
     private static final int HOOK_TRAVEL = 10;
-    private static final float HOOK_DAMAGE = 7.0F;
 
     private int hookCooldown = 60;
     private int hookWindup = -1;
@@ -73,7 +68,7 @@ public class LongArmBeastEntity extends BaseRefactoredEntity {
         if (hookWindup >= 0) {
             hookWindup--;
 
-            float progress = 1.0F - (float) hookWindup / HOOK_WINDUP;
+            float progress = 1.0F - (float) hookWindup / 20;
             CorruptionSkillUtil.chargeIn(this, 2.0, 5, progress);
 
             LivingEntity target = this.getTarget();
@@ -96,8 +91,8 @@ public class LongArmBeastEntity extends BaseRefactoredEntity {
             LivingEntity target = this.getTarget();
             if (target != null && target.isAlive()) {
                 double dist = Math.sqrt(this.distanceToSqr(target));
-                if (dist >= HOOK_MIN_RANGE && dist <= HOOK_MAX_RANGE) {
-                    hookWindup = HOOK_WINDUP;
+                if (dist >= 4.0 && dist <= 13.0) {
+                    hookWindup = 20;
                 }
             }
         }
@@ -125,7 +120,7 @@ public class LongArmBeastEntity extends BaseRefactoredEntity {
         hookTarget = target;
         hookLanded = false;
         hookContactTimer = HOOK_TRAVEL + 4;
-        hookCooldown = HOOK_COOLDOWN;
+        hookCooldown = 140;
 
         CorruptionSkillFx.breath(this.level(), spawn,
                 target.position().subtract(spawn).normalize(), 4.0,
@@ -162,7 +157,7 @@ public class LongArmBeastEntity extends BaseRefactoredEntity {
 
         hookLanded = true;
 
-        if (!CorruptionSkillUtil.strike(this, target, HOOK_DAMAGE, 0)) return;
+        if (!CorruptionSkillUtil.strike(this, target, 7.0F, 0)) return;
 
         // 拉到身前 2 格，避免直接贴脸导致模型穿模
         Vec3 anchor = this.position().add(

@@ -32,9 +32,7 @@ public class InfSkeletonEntity extends BaseInfectedEntity {
     private final SkeletonShotCycle shotCycle = new SkeletonShotCycle();
 
     /** 与目标保持距离的最小值 */
-    private static final double MIN_TARGET_DISTANCE = 8.0D;
     /** 与目标保持距离的最大值 */
-    private static final double MAX_TARGET_DISTANCE = 20.0D;
     /** 与地面保持的最小高度（格） */
     private static final double MIN_GROUND_CLEARANCE = 2.0D;
     /** 距离调整时的飞行速度倍率 */
@@ -122,14 +120,14 @@ public class InfSkeletonEntity extends BaseInfectedEntity {
         if (hasTarget) {
             double dist = distanceTo(target);
 
-            if (dist < MIN_TARGET_DISTANCE) {
+            if (dist < 8.0D) {
                 // 太近：水平拉开距离
                 Vec3 away = new Vec3(getX() - target.getX(), 0, getZ() - target.getZ());
                 if (away.lengthSqr() < 1.0E-4D) {
                     away = new Vec3(random.nextDouble() - 0.5D, 0, random.nextDouble() - 0.5D);
                 }
                 desired = desired.add(away.normalize().scale(4.0D));
-            } else if (dist > MAX_TARGET_DISTANCE) {
+            } else if (dist > 20.0D) {
                 // 太远：飞近一点
                 Vec3 toward = target.position().subtract(position()).normalize();
                 desired = desired.add(toward.scale(4.0D));

@@ -53,7 +53,6 @@ public final class PotentialCraftingScreen extends AbstractContainerScreen<Poten
     private static final int PANEL_W = PotentialCraftingMenu.IMAGE_WIDTH;
     private static final int PANEL_H = PotentialCraftingMenu.IMAGE_HEIGHT;
     /** 四角切斜边的边长。 */
-    private static final int CHAMFER = 7;
 
     private static final int RING_X = PotentialCraftingMenu.RING_CENTER_X;
     private static final int RING_Y = PotentialCraftingMenu.RING_CENTER_Y;
@@ -65,9 +64,6 @@ public final class PotentialCraftingScreen extends AbstractContainerScreen<Poten
     private static final int BTN_W = PotentialCraftingMenu.BUTTON_WIDTH;
     private static final int BTN_H = PotentialCraftingMenu.BUTTON_HEIGHT;
 
-    private static final int INV_X = 8;
-    private static final int INV_Y = 182;
-    private static final int HOT_Y = 236;
     private static final int PITCH = 18;
 
     /** 状态行（按钮正下方居中；旧版在 y=168 与背包标题压字，这里独占一行）。 */
@@ -83,8 +79,6 @@ public final class PotentialCraftingScreen extends AbstractContainerScreen<Poten
     private static final float HEX_R = 10.8F;
     /** 晶盘外接半径 / 晶格带内外压边。 */
     private static final float PLATE_R = 60.5F;
-    private static final float BAND_IN = 38.2F;
-    private static final float BAND_OUT = 58.4F;
 
     // 左：进度柱（面板外）—— 与星象仪稿同名同值
     private static final int BAR_X = -22;
@@ -295,7 +289,7 @@ public final class PotentialCraftingScreen extends AbstractContainerScreen<Poten
         int y = topPos;
         int w = PANEL_W;
         int h = PANEL_H;
-        int c = CHAMFER;
+        int c = 7;
 
         g.fillGradient(x + c, y, x + w - c, y + c, C_GLASS_TOP, C_GLASS_TOP);
         g.fillGradient(x, y + c, x + w, y + h - c, C_GLASS_TOP, C_GLASS_BOT);
@@ -320,7 +314,7 @@ public final class PotentialCraftingScreen extends AbstractContainerScreen<Poten
     /** 1px 切角描边。 */
     private void chromaticEdge(GuiGraphics g, int x, int y, int w, int h, int color, int alpha) {
         int argb = withAlpha(color, alpha);
-        int c = CHAMFER;
+        int c = 7;
         g.fill(x + c, y, x + w - c, y + 1, argb);
         g.fill(x + c, y + h - 1, x + w - c, y + h, argb);
         g.fill(x, y + c, x + 1, y + h - c, argb);
@@ -440,8 +434,8 @@ public final class PotentialCraftingScreen extends AbstractContainerScreen<Poten
                     0.5F, withAlpha(C_CYAN, 90));
         }
 
-        bandRing(g, cx, cy, BAND_IN, 1.2F, withAlpha(C_CYAN_LO, 80));
-        bandRing(g, cx, cy, BAND_OUT, 1.2F, withAlpha(C_CYAN_LO, 100));
+        bandRing(g, cx, cy, 38.2F, 1.2F, withAlpha(C_CYAN_LO, 80));
+        bandRing(g, cx, cy, 58.4F, 1.2F, withAlpha(C_CYAN_LO, 100));
 
         for (int i = 0; i < 24; i++) {
             float a0 = -time * 0.05F + i * TAU / 24.0F;
@@ -555,11 +549,11 @@ public final class PotentialCraftingScreen extends AbstractContainerScreen<Poten
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                cell(g, leftPos + INV_X + col * PITCH, topPos + INV_Y + row * PITCH, false);
+                cell(g, leftPos + 8 + col * PITCH, topPos + 182 + row * PITCH, false);
             }
         }
         for (int col = 0; col < 9; col++) {
-            cell(g, leftPos + INV_X + col * PITCH, topPos + HOT_Y, true);
+            cell(g, leftPos + 8 + col * PITCH, topPos + 236, true);
         }
     }
 

@@ -19,7 +19,6 @@ import org.bytechen.rottenruins.overworld.registry.effect.customEffect.CustomEff
  */
 public class HolyWingsEffect extends CustomEffectBase {
 
-    private static final double DASH_SPEED = 1.7d;
     private static final double DASH_LIFT = 0.18d;
     private static final int DASH_COOLDOWN = 20;
 
@@ -41,7 +40,7 @@ public class HolyWingsEffect extends CustomEffectBase {
         boolean airborne = !player.onGround() && !player.isPassenger();
         if (jumping && state[1] == 0 && airborne && player.tickCount - state[0] >= DASH_COOLDOWN) {
             player.setSharedFlag(7, true);
-            Vec3 dash = player.getLookAngle().scale(DASH_SPEED).add(0.0d, DASH_LIFT, 0.0d);
+            Vec3 dash = player.getLookAngle().scale(1.7d).add(0.0d, DASH_LIFT, 0.0d);
             player.setDeltaMovement(dash);
             player.hurtMarked = true;
             player.hasImpulse = true;

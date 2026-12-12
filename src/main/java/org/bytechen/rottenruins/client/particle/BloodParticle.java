@@ -26,11 +26,8 @@ public class BloodParticle extends TextureSheetParticle {
 
     private static final float DEFAULT_GRAVITY = 1.0F;
 
-    private static final float DEFAULT_FRICTION = 0.97F;
 
-    private static final float BASE_QUAD_SIZE = 0.16F;
 
-    private static final float QUAD_SIZE_RANDOM = 0.08F;
 
     private static final int FADE_OUT_TICKS = 20;
 
@@ -39,10 +36,8 @@ public class BloodParticle extends TextureSheetParticle {
 
     private static final double MIN_BOUNCE_SPEED = 0.06D;
 
-    private static final double GROUND_HORIZONTAL_DAMPING = 0.7D;
 
     /** 第一次贴地时播放滴答声的概率（防止一簇血滴同时落地时音效糊成一片）。 */
-    private static final float LANDING_SOUND_CHANCE = 0.4F;
 
     private boolean landingSoundHandled = false;
 
@@ -51,8 +46,8 @@ public class BloodParticle extends TextureSheetParticle {
 
         this.lifetime = DEFAULT_LIFETIME;
         this.gravity = DEFAULT_GRAVITY;
-        this.friction = DEFAULT_FRICTION;
-        this.quadSize = BASE_QUAD_SIZE + this.random.nextFloat() * QUAD_SIZE_RANDOM;
+        this.friction = 0.97F;
+        this.quadSize = 0.16F + this.random.nextFloat() * 0.08F;
 
         // hasPhysics 只是语义标记：真正的碰撞在本类 move() 里做，父类会写入私有冻结标记
         this.hasPhysics = true;
@@ -98,8 +93,8 @@ public class BloodParticle extends TextureSheetParticle {
             }
             if (this.onGround) {
                 // 落地：水平方向额外衰减，让血滴很快滚停；顺便处理一次落地音效
-                this.xd *= GROUND_HORIZONTAL_DAMPING;
-                this.zd *= GROUND_HORIZONTAL_DAMPING;
+                this.xd *= 0.7D;
+                this.zd *= 0.7D;
                 this.playLandingSoundOnce();
             }
         }
@@ -110,7 +105,7 @@ public class BloodParticle extends TextureSheetParticle {
         if (this.landingSoundHandled) return;
         this.landingSoundHandled = true;
 
-        if (this.random.nextFloat() > LANDING_SOUND_CHANCE) return;
+        if (this.random.nextFloat() > 0.4F) return;
 
         float volume = Mth.randomBetween(this.random, 0.2F, 0.6F);
         SoundEvent drip = SoundEvents.BEEHIVE_DRIP;

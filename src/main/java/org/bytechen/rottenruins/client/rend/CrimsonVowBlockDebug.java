@@ -19,7 +19,6 @@ public final class CrimsonVowBlockDebug {
     public static boolean enabled = false;
 
     /** 只记录前若干次，避免每帧刷屏。 */
-    private static final int MAX_LINES = 60;
 
     private static int written = 0;
 
@@ -31,7 +30,7 @@ public final class CrimsonVowBlockDebug {
 
     public static void log(String message) {
         if (!enabled) return;
-        if (written >= MAX_LINES) return;
+        if (written >= 60) return;
         try {
             Path path = logPath();
             Files.createDirectories(path.getParent());
@@ -46,13 +45,11 @@ public final class CrimsonVowBlockDebug {
     }
 
     // 原版 applyItemArmTransform 在 equipProgress=1、主手（RIGHT）时的落点，作为"正常拿剑"的参照系。
-    private static final float VANILLA_BASE_X = 0.56F;
     private static final float VANILLA_BASE_Y = -0.52F - 0.6F;
-    private static final float VANILLA_BASE_Z = -0.72F;
 
     /** 记录姿态：把物品局部空间关键点经 projMat 投成屏幕像素，回答"这些点落不落在 viewport 里"。 */
     public static void logPose(org.joml.Matrix4f pose, int viewportWidth, int viewportHeight) {
-        if (!enabled || written >= MAX_LINES) return;
+        if (!enabled || written >= 60) return;
 
         org.joml.Matrix4f proj = new org.joml.Matrix4f(
                 com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix());
@@ -91,7 +88,7 @@ public final class CrimsonVowBlockDebug {
 
             sb.append(String.format("| 原点相机空间=(%.3f, %.3f, %.3f) delta_vs_vanilla=(%.3f, %.3f, %.3f)",
                     pose.m30(), pose.m31(), pose.m32(),
-                    pose.m30() - VANILLA_BASE_X, pose.m31() - VANILLA_BASE_Y, pose.m32() - VANILLA_BASE_Z));
+                    pose.m30() - 0.56F, pose.m31() - VANILLA_BASE_Y, pose.m32() - -0.72F));
             label = sb.toString();
         } catch (Throwable t) {
             label = "POSE 投影计算失败: " + t;

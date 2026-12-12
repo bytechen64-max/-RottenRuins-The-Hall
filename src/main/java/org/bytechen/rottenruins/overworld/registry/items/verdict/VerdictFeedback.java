@@ -28,16 +28,14 @@ public final class VerdictFeedback {
     private static final Map<UUID, Float> FOV_KICK = new ConcurrentHashMap<>();
 
     /** 单次抖动的强度上限。再高就会晕，而不是"更有力"。 */
-    private static final float MAX_SHAKE = 1.0f;
     /** FOV 追加的上限（度）。原版疾跑冲刺是 +10 左右，这里刻意压在它以下。 */
-    private static final float MAX_FOV_KICK = 9.0f;
 
     private VerdictFeedback() {}
 
     /** 请求一次相机抖动。取 {@code max} 而不是累加：连续命中不该把镜头摇成筛子；方向与可见性判定在 {@code VerdictCameraEffects}。 */
     public static void shake(@Nullable Player player, float strength) {
         if (player == null) return;
-        float s = Mth.clamp(strength, 0f, MAX_SHAKE);
+        float s = Mth.clamp(strength, 0f, 1.0f);
         if (s <= 0.001f) return;
         SHAKE.merge(player.getUUID(), s, Math::max);
     }
@@ -45,7 +43,7 @@ public final class VerdictFeedback {
     /** 请求一次 FOV 冲击（视野瞬间撑大再收回，建议 3~6 度）。 */
     public static void fovKick(@Nullable Player player, float degrees) {
         if (player == null) return;
-        float d = Mth.clamp(degrees, -MAX_FOV_KICK, MAX_FOV_KICK);
+        float d = Mth.clamp(degrees, -9.0f, 9.0f);
         if (Math.abs(d) <= 0.01f) return;
         FOV_KICK.merge(player.getUUID(), d, (a, b) -> Math.abs(b) > Math.abs(a) ? b : a);
     }

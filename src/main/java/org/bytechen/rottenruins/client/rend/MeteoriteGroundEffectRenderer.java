@@ -28,16 +28,13 @@ public class MeteoriteGroundEffectRenderer
     /** 生长动画持续 tick 数 */
     private static final int GROW_TICKS = 6;
     /** 完全可见持续 tick 数 */
-    private static final int VISIBLE_TICKS = 40;
     /** 淡出开始时刻 = GROW + VISIBLE */
-    private static final int FADE_START = GROW_TICKS + VISIBLE_TICKS;
+    private static final int FADE_START = GROW_TICKS + 40;
     /** 淡出持续 tick 数 */
-    private static final int FADE_TICKS = 30;
     /** 全生命周期 */
-    private static final int TOTAL_TICKS = GROW_TICKS + VISIBLE_TICKS + FADE_TICKS;
+    private static final int TOTAL_TICKS = GROW_TICKS + 40 + 30;
 
     /** 统一矩形尺寸 */
-    private static final float RECT_HALF_WIDTH = 1.95f;
     private static final float RECT_HALF_HEIGHT = 1.08f; // 离地高度 2.16 格 (2.4×)
 
     static {
@@ -80,7 +77,7 @@ public class MeteoriteGroundEffectRenderer
         if (inst.age < FADE_START) {
             fadeAlpha = 1.0f;
         } else {
-            fadeAlpha = 1.0f - (float)(inst.age - FADE_START) / FADE_TICKS;
+            fadeAlpha = 1.0f - (float)(inst.age - FADE_START) / 30;
         }
 
         for (RectData rect : inst.rectangles) {
@@ -210,7 +207,7 @@ public class MeteoriteGroundEffectRenderer
                 rect.centerZ = (float)(impactPos.z + Math.sin(angle) * dist);
                 rect.centerY = (float) impactPos.y;
 
-                rect.halfWidth = RECT_HALF_WIDTH;
+                rect.halfWidth = 1.95f;
                 rect.halfHeight = RECT_HALF_HEIGHT;
 
                 double faceAngle = random.nextDouble() * 2.0 * Math.PI;

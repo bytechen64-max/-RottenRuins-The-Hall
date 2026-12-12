@@ -106,18 +106,14 @@ public class DomeriteLongsword extends SwordItem implements ICustomOutline, org.
     public static final double HIGH_ALTITUDE_Y = 150.0;
 
     /** 突进持续（tick）。0.6 秒 —— 原版三叉戟激流是 0.9 秒，这个更快更"轻"。 */
-    private static final int DASH_TICKS = 12;
     /**
      * 突进用的速度衰减系数，<b>必须是空中值</b>：地面是 {@code 方块摩擦 × 0.91}（草方块 = 0.546），用错那个同样一次突进在地面只能滑 2 格、空中能滑 12 格。
      */
     private static final double DASH_DRAG = 0.91;
     /** 突进路径判定的采样步长（格）。每 ~2 格取一个采样盒，兼顾覆盖与开销。 */
-    private static final double DASH_SAMPLE_STEP = 2.0;
 
     /** 贴地突进时额外给的向上初速，让"连按升空"成立。 */
     private static final double DASH_LIFT = 0.42;
-    private static final double DASH_HIT_RADIUS = 0.9;
-    private static final int DASH_DURABILITY = 2;
 
     public static final int BUFF_TICKS = 60;
     /** 每层 buff 给的光柱半径加成。{@code VerdictEffect} 要用，必须 public。 */
@@ -491,7 +487,7 @@ public class DomeriteLongsword extends SwordItem implements ICustomOutline, org.
 
         // 沿途判定：早期实现只在释放那一瞬膨胀一个盒子、路径中段的怪全漏掉；正确做法是扫掠体。这里离散取样近似（每 ~2 格一个采样点），
         // 且用 Mth.ceil 而不是固定段数，让采样密度与距离无关（突进距离随 Y 变化 12~15.6 格，固定段数高空会漏怪）。
-        int samples = Math.max(2, Mth.ceil(distance / DASH_SAMPLE_STEP));
+        int samples = Math.max(2, Mth.ceil(distance / 2.0));
         AABB box = player.getBoundingBox();
 
         // 去重：同一个生物可能同时落在两个相邻采样点的盒子里，那只该吃一次伤害。
@@ -502,7 +498,7 @@ public class DomeriteLongsword extends SwordItem implements ICustomOutline, org.
             double t = i / (double) samples;
             Vec3 center = player.position().add(look.scale(distance * t));
             AABB sweep = box.move(center.x - player.getX(), center.y - player.getY(),
-                    center.z - player.getZ()).inflate(DASH_HIT_RADIUS, 0.6, DASH_HIT_RADIUS);
+                    center.z - player.getZ()).inflate(0.9, 0.6, 0.9);
 
             var inSlice = new java.util.ArrayList<>(
                     level.getEntities(player, sweep, DomeriteLongsword::isVerdictTarget));
@@ -520,7 +516,7 @@ public class DomeriteLongsword extends SwordItem implements ICustomOutline, org.
 
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.8f, 1.25f);
-        stack.hurtAndBreak(DASH_DURABILITY, player,
+        stack.hurtAndBreak(2, player,
                 e -> e.broadcastBreakEvent(EquipmentSlot.MAINHAND));
 
         // 表现：拖尾复用已有的白色发光剑气，刻意不做新着色器（突进是高频动作，每发都跑一套新特效管线是纯浪费）。
@@ -580,7 +576,7 @@ public class DomeriteLongsword extends SwordItem implements ICustomOutline, org.
     /** 沿突进方向铺一串剑气作为拖尾：原本固定 3 道、12 格上间距 3 格，读成"三个孤立的箭头" —— <b>拖尾的第一要义是连续</b>。 */
     private static void spawnDashTrail(Level level, Player player, Vec3 look,
                                        float distance, int hits) {
-        int steps = Math.max(4, (int) Math.ceil(distance / TRAIL_SPACING));
+        int steps = Math.max(4, (int) Math.ceil(distance / 2.2f));
         float boost = hits > 0 ? 1.18f : 1.0f;
         for (int i = 1; i <= steps; i++) {
             float t = i / (float) (steps + 1);
@@ -594,13 +590,12 @@ public class DomeriteLongsword extends SwordItem implements ICustomOutline, org.
     }
 
     /** 拖尾剑气的间距（格）。2.2 格在 12 格突进上给出 6 道，肉眼刚好连成一条线。 */
-    private static final float TRAIL_SPACING = 2.2f;
 
     /**
      * 把一个目标水平距离反解成"本 tick 该给多少初速"：{@code v = distance · (1 - DRAG) / (1 - DRAG^n)}，DRAG 用 {@link #DASH_DRAG}（空中）。
      */
     private static double dashSpeedForDistance(double distance) {
-        double decay = 1.0 - Math.pow(DASH_DRAG, DASH_TICKS);
+        double decay = 1.0 - Math.pow(DASH_DRAG, 12);
         return distance * (1.0 - DASH_DRAG) / Math.max(decay, 1e-4);
     }
 

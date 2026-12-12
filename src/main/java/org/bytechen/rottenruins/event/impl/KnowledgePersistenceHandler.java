@@ -24,7 +24,6 @@ import org.bytechen.rottenruins.content.item.KnowledgeTome;
 public final class KnowledgePersistenceHandler {
 
     /** 兜底检查间隔（tick）。 */
-    private static final int VERIFY_INTERVAL = 100;
 
     private KnowledgePersistenceHandler() {
     }
@@ -65,7 +64,7 @@ public final class KnowledgePersistenceHandler {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
-        if (event.player.tickCount % VERIFY_INTERVAL != 0) {
+        if (event.player.tickCount % 100 != 0) {
             return;
         }
         if (event.player instanceof ServerPlayer player && KnowledgeTome.bonusMissing(player)) {

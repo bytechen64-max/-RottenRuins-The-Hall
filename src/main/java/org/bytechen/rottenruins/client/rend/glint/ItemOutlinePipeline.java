@@ -1791,8 +1791,6 @@ public final class ItemOutlinePipeline {
     // ──────────────────────────────────────────────────────────────
 
     /** 体积火焰盒的固定世界尺寸（"火大小固定"：不随物品大小/距离缩放）。 */
-    private static final float FIRE_VOLUME_HALF = 0.45F;
-    private static final float FIRE_VOLUME_HEIGHT = 1.0F;
 
     /** 捕获点 blit 下来的场景深度（世界批用；一手用前会再 blit 一次手部深度）。 */
     @Nullable
@@ -2008,8 +2006,8 @@ public final class ItemOutlinePipeline {
         float itemH = Math.abs(viewBox[4] - viewBox[1]);
         float itemD = Math.abs(viewBox[5] - viewBox[2]);
         float maxDim = Math.max(itemW, Math.max(itemH, itemD));
-        float half = Math.max(FIRE_VOLUME_HALF, maxDim * 0.75F);
-        float height = Math.max(FIRE_VOLUME_HEIGHT, itemH * 1.6F + 0.20F);
+        float half = Math.max(0.45F, maxDim * 0.75F);
+        float height = Math.max(1.0F, itemH * 1.6F + 0.20F);
 
         float cx = (viewBox[0] + viewBox[3]) * 0.5F;
         float cz = (viewBox[2] + viewBox[5]) * 0.5F;

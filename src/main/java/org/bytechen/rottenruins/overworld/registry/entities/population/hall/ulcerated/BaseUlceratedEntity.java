@@ -26,20 +26,13 @@ import java.util.function.Consumer;
 public abstract class BaseUlceratedEntity extends BaseInfectedEntity {
 
     /** 掉肉屑的周期（tick） */
-    private static final int MEAT_DRIP_INTERVAL = 40;
     /** 粒子密度：实际数量 = 碰撞箱体积 × 密度 + 5（上限 200，见 EntityParticleUtils） */
-    private static final double MEAT_DRIP_DENSITY = 1.0D;
     /** 粒子初速度随机范围（格/tick） */
-    private static final double MEAT_DRIP_SPEED = 0.06D;
     /** 生成范围系数：碰撞箱缩放，1.0 = 正好贴着碰撞箱 */
-    private static final float MEAT_DRIP_RANGE_SCALE = 0.85F;
 
     /** 受伤溅射：密度 */
-    private static final double HURT_DRIP_DENSITY = 2.0D;
     /** 受伤溅射：初速度随机范围（格/tick） */
-    private static final double HURT_DRIP_SPEED = 0.12D;
     /** 受伤溅射：生成范围系数 */
-    private static final float HURT_DRIP_RANGE_SCALE = 1.0F;
 
     protected BaseUlceratedEntity(EntityType<? extends BaseInfectedEntity> entityType, Level level,
                                   Consumer<AbstractRottenEntity> consumer) {
@@ -68,10 +61,10 @@ public abstract class BaseUlceratedEntity extends BaseInfectedEntity {
         if (this.level().isClientSide()) return; // 粒子由服务端发送，客户端不重复生成
         if (this.isFakeDying()) return;
 
-        if (!TickUtils.tickCountTimerWithoutStart(this.tickCount, MEAT_DRIP_INTERVAL)) return;
+        if (!TickUtils.tickCountTimerWithoutStart(this.tickCount, 40)) return;
 
         EntityParticleUtils.spawnParticles(this, RegisterParticles.ULCERATED_MEAT.get(),
-                MEAT_DRIP_DENSITY, MEAT_DRIP_SPEED, MEAT_DRIP_RANGE_SCALE);
+                1.0D, 0.06D, 0.85F);
     }
 
     /**
@@ -89,7 +82,7 @@ public abstract class BaseUlceratedEntity extends BaseInfectedEntity {
 
         if (hurt && firstHitOfWindow && !this.level().isClientSide() && !this.isFakeDying()) {
             EntityParticleUtils.spawnParticles(this, RegisterParticles.ULCERATED_MEAT.get(),
-                    HURT_DRIP_DENSITY, HURT_DRIP_SPEED, HURT_DRIP_RANGE_SCALE);
+                    2.0D, 0.12D, 1.0F);
         }
         return hurt;
     }

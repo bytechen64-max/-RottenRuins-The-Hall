@@ -30,8 +30,6 @@ public class CrimsonVowChargeRenderer extends EntityRenderer<CrimsonVowChargeEnt
             ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
     /** 立柱最高到几格（满蓄时）。 */
-    private static final float BEAM_MAX_HEIGHT = 6.5f;
-    private static final float BEAM_RADIUS_RATIO = 0.42f;
 
     public CrimsonVowChargeRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
@@ -115,8 +113,8 @@ public class CrimsonVowChargeRenderer extends EntityRenderer<CrimsonVowChargeEnt
         // 1.8 倍：终末柱亮度按三层叠加标的，这里只画主体一层（uLayer = 0），不补会暗一半。
         float beamI = s.intensity * s.charge * s.charge * 1.8f;
         if (beamI > 0.01f) {
-            float beamR = Math.max(0.25f, s.radius * BEAM_RADIUS_RATIO);
-            float beamH = 1.0f + BEAM_MAX_HEIGHT * s.charge;
+            float beamR = Math.max(0.25f, s.radius * 0.42f);
+            float beamH = 1.0f + 6.5f * s.charge;
             CrimsonVowRenderSupport.setUniform(shader, "uIntensity", beamI);
             CrimsonVowRenderSupport.setUniform(shader, "uMode", 3f);
             CrimsonVowRenderSupport.setUniform(shader, "uProgress", s.charge);

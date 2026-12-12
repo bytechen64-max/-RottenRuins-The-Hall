@@ -79,15 +79,11 @@ public final class SpellLoadoutScreen extends Screen {
             "rotten_ruins.wheel.loadout.button.autofill",
             "rotten_ruins.wheel.loadout.button.save"};
 
-    private static final int BTN_CLEAR = 0;
-    private static final int BTN_AUTOFILL = 1;
-    private static final int BTN_SAVE = 2;
 
     private static final int CODEX_ACTIVE = 0;
     private static final int CODEX_PASSIVE = 1;
 
     /** 卡片高度与行距（文字固定 9px 行高，不能跟 GUI 缩放一起缩）。 */
-    private static final int CARD_H = 30;
     private static final int CARD_STEP = 34;
 
     // 面板 / 文字 token（与 WheelRenderer / 设计文档同一套）
@@ -562,7 +558,7 @@ public final class SpellLoadoutScreen extends Screen {
                 break;
             }
             int y = listTop + row * CARD_STEP;
-            drawCard(gui, slots[index], index, cardX, y, cardW, CARD_H);
+            drawCard(gui, slots[index], index, cardX, y, cardW, 30);
         }
 
         // 底部计数 + 滚动提示（面板太矮时省略，避免压住最后一张卡）
@@ -796,7 +792,7 @@ public final class SpellLoadoutScreen extends Screen {
 
         for (int i = 0; i < BUTTON_KEYS.length; i++) {
             drawButton(gui, buttonRect(i), tr(BUTTON_KEYS[i]), i == hoveredButton,
-                    i == BTN_SAVE, isButtonEnabled(i));
+                    i == 2, isButtonEnabled(i));
         }
 
         String hint = tr("rotten_ruins.wheel.loadout.hint", PAGE_LABELS[page]);
@@ -811,7 +807,7 @@ public final class SpellLoadoutScreen extends Screen {
     }
 
     private boolean isButtonEnabled(int index) {
-        if (index == BTN_CLEAR) {
+        if (index == 0) {
             if (selectedSocket >= 0 && draft[page][selectedSocket] >= 0) {
                 return true;
             }
@@ -1223,9 +1219,9 @@ public final class SpellLoadoutScreen extends Screen {
 
     private void onButton(int index) {
         switch (index) {
-            case BTN_CLEAR -> clearSelection();
-            case BTN_AUTOFILL -> autoFill();
-            case BTN_SAVE -> save();
+            case 0 -> clearSelection();
+            case 1 -> autoFill();
+            case 2 -> save();
             default -> {
             }
         }

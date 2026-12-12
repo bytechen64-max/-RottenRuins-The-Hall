@@ -41,13 +41,9 @@ public class HumusColumnEntity extends BaseLinkedEntity {
     private static final EntityDataAccessor<Integer> GLOW_TIMER =
             SynchedEntityData.defineId(HumusColumnEntity.class, EntityDataSerializers.INT);
 
-    private static final int BUFF_COOLDOWN_TICKS = 100;
-    private static final double BUFF_RANGE = 10.0;
 
     /** 净化脉冲冷却（约 8 秒） */
-    private static final int PURIFY_COOLDOWN = 160;
     /** 净化半径 */
-    private static final double PURIFY_RADIUS = 14.0;
 
     private static final List<BuffEntry> POSITIVE_BUFFS = new ArrayList<>();
     private static final List<BuffEntry> NEGATIVE_BUFFS = new ArrayList<>();
@@ -75,7 +71,7 @@ public class HumusColumnEntity extends BaseLinkedEntity {
     }
 
     private int buffCooldown = 0;
-    private int purifyCooldown = PURIFY_COOLDOWN / 2;
+    private int purifyCooldown = 160 / 2;
 
     public HumusColumnEntity(EntityType<? extends HumusColumnEntity> entityType, Level level,
                              Consumer<AbstractRottenEntity> resources) {
@@ -114,7 +110,7 @@ public class HumusColumnEntity extends BaseLinkedEntity {
 
         if (buffCooldown <= 0) {
             applySingleTargetBuffs();
-            buffCooldown = BUFF_COOLDOWN_TICKS;
+            buffCooldown = 100;
         } else {
             buffCooldown--;
         }
@@ -124,7 +120,7 @@ public class HumusColumnEntity extends BaseLinkedEntity {
             purifyCooldown--;
         } else {
             performPurifyPulse();
-            purifyCooldown = PURIFY_COOLDOWN;
+            purifyCooldown = 160;
         }
 
         if (getGlowTimer() > 0) {
@@ -134,7 +130,7 @@ public class HumusColumnEntity extends BaseLinkedEntity {
 
     /** 净化脉冲：清掉半径内所有盟友的负面效果，并短暂回血。 */
     private void performPurifyPulse() {
-        int purified = CorruptionSkillUtil.purifyAllies(this, PURIFY_RADIUS);
+        int purified = CorruptionSkillUtil.purifyAllies(this, 14.0);
         if (purified <= 0) return;
 
         CorruptionSkillFx.pillar(this.level(), this.position(), 3.0,
@@ -143,12 +139,12 @@ public class HumusColumnEntity extends BaseLinkedEntity {
                 CorruptionSkillUtil.CORRUPTION_RED, 24);
         CorruptionSkillUtil.playSoundPitched(this, SoundEvents.BEACON_POWER_SELECT, 1.0F, 1.2F, 0.1F);
 
-        CorruptionSkillUtil.buffAllies(this, PURIFY_RADIUS, MobEffects.REGENERATION, 120, 0);
+        CorruptionSkillUtil.buffAllies(this, 14.0, MobEffects.REGENERATION, 120, 0);
         this.setGlowTimer(GLOW_DURATION_TICKS);
     }
 
     private void applySingleTargetBuffs() {
-        AABB area = this.getBoundingBox().inflate(BUFF_RANGE);
+        AABB area = this.getBoundingBox().inflate(10.0);
         List<LivingEntity> entities = this.level().getEntitiesOfClass(LivingEntity.class, area, LivingEntity::isAlive);
 
         List<LivingEntity> allies = new ArrayList<>();

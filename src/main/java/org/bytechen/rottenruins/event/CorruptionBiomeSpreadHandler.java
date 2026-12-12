@@ -31,7 +31,6 @@ public final class CorruptionBiomeSpreadHandler {
     private static final ResourceLocation CORRUPTION_SPREAD_TYPE = CorruptionSpreadHelper.SPREAD_TYPE;
 
     /** 腐土被感染时顶部长出腐化草的概率（只在转换瞬间判定一次） */
-    private static final float GRASS_ON_CONVERT_CHANCE = 0.10F;
 
     private CorruptionBiomeSpreadHandler() {}
 
@@ -49,7 +48,7 @@ public final class CorruptionBiomeSpreadHandler {
         // （密度由 GRASS_ON_CONVERT_CHANCE 控制）
         if (event.getNewState().is(CorruptionBlocks.SPREAD_DIRT.get())
                 && serverLevel.getBlockState(event.getPos().above()).isAir()
-                && serverLevel.random.nextFloat() < GRASS_ON_CONVERT_CHANCE) {
+                && serverLevel.random.nextFloat() < 0.10F) {
             serverLevel.setBlockAndUpdate(event.getPos().above(),
                     CorruptionBlocks.CORRUPTION_GRASS.get().defaultBlockState());
         }

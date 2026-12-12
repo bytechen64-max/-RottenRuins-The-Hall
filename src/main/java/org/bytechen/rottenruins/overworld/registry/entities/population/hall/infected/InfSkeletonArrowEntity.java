@@ -45,16 +45,12 @@ import java.util.Comparator;
 public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEntity {
     private static final EntityDataAccessor<Boolean> GHOST =
             SynchedEntityData.defineId(InfSkeletonArrowEntity.class, EntityDataSerializers.BOOLEAN);
-    private static final float GHOST_CONTACT_DAMAGE = 2.0F;
 
     private static final float SPEED = 0.55F;
     private static final float EXPLOSION_RADIUS = 1.5F;
     private static final int MAX_LIFE = 200;
-    private static final int GHOST_MAX_LIFE = 100;
     /** 转向强度：越小转弯越柔和 */
-    private static final double STEER_STRENGTH = 0.035D;
     /** 速度阻尼：让速度变化更平滑 */
-    private static final double DAMPING = 0.985D;
 
     private static final ResourceLocation MODEL =
             ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "geo/hall_skeleton_arrow.geo.json");
@@ -151,7 +147,7 @@ public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEnt
             return;
         }
 
-        if (++life > (isGhost() ? GHOST_MAX_LIFE : MAX_LIFE)) {
+        if (++life > (isGhost() ? 100 : MAX_LIFE)) {
             discard();
             return;
         }
@@ -178,7 +174,7 @@ public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEnt
             Vec3 current = getDeltaMovement();
             Vec3 desired = toTarget.normalize().scale(SPEED);
             // 加速度式转向：先阻尼旧速度，再叠加目标方向，避免瞬间改变方向
-            Vec3 motion = current.scale(DAMPING).add(desired.scale(STEER_STRENGTH));
+            Vec3 motion = current.scale(0.985D).add(desired.scale(0.035D));
             double speed = motion.length();
             if (speed > SPEED) {
                 motion = motion.scale(SPEED / speed);
@@ -193,7 +189,7 @@ public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEnt
             // Ghosts pass through terrain and creatures without detonating or stopping pursuit.
             setPos(position().add(motion));
             damageGhostContacts(start, getBoundingBox().getCenter(), motion);
-            if (life >= GHOST_MAX_LIFE) discard();
+            if (life >= 100) discard();
             return;
         }
 
@@ -250,7 +246,7 @@ public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEnt
             if (!expanded.contains(start) && expanded.clip(start, end).isEmpty()) continue;
             victim.invulnerableTime = 0;
             victim.hurt(new AnomalyDamageSource(damageSources().mobProjectile(this, owner),
-                    ownerUUID == null ? getUUID() : ownerUUID, HallAnomalyAttacks.GHOST), GHOST_CONTACT_DAMAGE);
+                    ownerUUID == null ? getUUID() : ownerUUID, HallAnomalyAttacks.GHOST), 2.0F);
             victim.invulnerableTime = 0;
         }
     }

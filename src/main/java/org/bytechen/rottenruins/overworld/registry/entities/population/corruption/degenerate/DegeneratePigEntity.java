@@ -30,19 +30,11 @@ public class DegeneratePigEntity extends BaseDegenerateEntity {
 
     // C3 蓄力冲锋参数
 
-    private static final int TOTAL_CHARGES = 3;
     private static final double CHARGE_MIN_RANGE = 3.0;
-    private static final double CHARGE_RANGE = 11.0;
-    private static final int WINDUP_TICKS = 24;
     private static final int CHARGE_TICKS = 26;
-    private static final int GAP_TICKS = 10;
     private static final int RECOVERY_TICKS = 50;
     /** 每段冲锋的基础速度，按段数递增 */
-    private static final double CHARGE_SPEED_BASE = 0.55;
-    private static final double CHARGE_SPEED_STEP = 0.1;
     /** 每段冲锋的基础伤害，按段数递增 */
-    private static final float CHARGE_DAMAGE_BASE = 6.5F;
-    private static final float CHARGE_DAMAGE_STEP = 2.5F;
 
     private enum ChargePhase { IDLE, WINDUP, DASH, GAP, RECOVERY }
 
@@ -96,10 +88,10 @@ public class DegeneratePigEntity extends BaseDegenerateEntity {
         if (target == null || !target.isAlive()) return;
 
         double dist = Math.sqrt(this.distanceToSqr(target));
-        if (dist < CHARGE_MIN_RANGE || dist > CHARGE_RANGE) return;
+        if (dist < CHARGE_MIN_RANGE || dist > 11.0) return;
 
         phase = ChargePhase.WINDUP;
-        phaseTimer = WINDUP_TICKS;
+        phaseTimer = 24;
         chargeIndex = 0;
     }
 
@@ -107,7 +99,7 @@ public class DegeneratePigEntity extends BaseDegenerateEntity {
     private void tickWindup() {
         phaseTimer--;
 
-        float progress = 1.0F - (float) phaseTimer / WINDUP_TICKS;
+        float progress = 1.0F - (float) phaseTimer / 24;
         CorruptionSkillUtil.chargeIn(this, 2.0, 5, progress);
 
         if (this.tickCount % 5 == 0) {
@@ -126,7 +118,7 @@ public class DegeneratePigEntity extends BaseDegenerateEntity {
         chargeIndex++;
 
         Vec3 forward = Vec3.directionFromRotation(0, this.getYRot());
-        double speed = CHARGE_SPEED_BASE + CHARGE_SPEED_STEP * (chargeIndex - 1);
+        double speed = 0.55 + 0.1 * (chargeIndex - 1);
         this.setDeltaMovement(forward.x * speed, 0.12, forward.z * speed);
         this.hasImpulse = true;
         this.hurtMarked = true;
@@ -145,7 +137,7 @@ public class DegeneratePigEntity extends BaseDegenerateEntity {
         // 保持水平速度，避免被上坡或台阶吃掉
         Vec3 motion = this.getDeltaMovement();
         Vec3 forward = Vec3.directionFromRotation(0, this.getYRot());
-        double speed = CHARGE_SPEED_BASE + CHARGE_SPEED_STEP * (chargeIndex - 1);
+        double speed = 0.55 + 0.1 * (chargeIndex - 1);
         this.setDeltaMovement(forward.x * speed, motion.y, forward.z * speed);
         this.hasImpulse = true;
         this.hurtMarked = true;
@@ -163,11 +155,11 @@ public class DegeneratePigEntity extends BaseDegenerateEntity {
                 return;
             }
 
-            if (chargeIndex >= TOTAL_CHARGES) {
+            if (chargeIndex >= 3) {
                 endCombo();
             } else {
                 phase = ChargePhase.GAP;
-                phaseTimer = GAP_TICKS;
+                phaseTimer = 10;
             }
         }
     }
@@ -199,7 +191,7 @@ public class DegeneratePigEntity extends BaseDegenerateEntity {
     /** 冲撞命中判定。 */
     private void ram() {
         AABB box = this.getBoundingBox().inflate(0.35, 0.2, 0.35);
-        float damage = CHARGE_DAMAGE_BASE + CHARGE_DAMAGE_STEP * (chargeIndex - 1);
+        float damage = 6.5F + 2.5F * (chargeIndex - 1);
 
         List<LivingEntity> hits = this.level().getEntitiesOfClass(LivingEntity.class, box);
         for (LivingEntity target : hits) {

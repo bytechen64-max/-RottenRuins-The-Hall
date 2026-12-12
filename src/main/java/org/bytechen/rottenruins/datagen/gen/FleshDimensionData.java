@@ -114,10 +114,8 @@ public final class FleshDimensionData {
     private static final float OCEAN_BOUNDARY = 0.05F;
 
     /** 陆地起伏增益；深海使用较小增益，避免海床变成尖山。 */
-    private static final double TERRAIN_GAIN = 4.0D;
 
     /** 细节噪声增益。只做表面质感，不宜过大。 */
-    private static final double DETAIL_GAIN = 0.8D;
 
     private FleshDimensionData() {}
 
@@ -157,11 +155,11 @@ public final class FleshDimensionData {
                 DensityFunctions.add(landBlend, DensityFunctions.constant(-1.0D)));
         // 海床起伏较缓，陆地保留原有山脊幅度。
         DensityFunction terrainGain = DensityFunctions.add(DensityFunctions.constant(1.0D),
-                DensityFunctions.mul(DensityFunctions.constant(TERRAIN_GAIN - 1.0D), landBlend));
+                DensityFunctions.mul(DensityFunctions.constant(4.0D - 1.0D), landBlend));
         DensityFunction shaped = DensityFunctions.add(
                 DensityFunctions.add(coast, oceanOffset),
                 DensityFunctions.add(DensityFunctions.mul(terrainGain, terrainNoise),
-                        DensityFunctions.mul(DensityFunctions.constant(DETAIL_GAIN), detailNoise)));
+                        DensityFunctions.mul(DensityFunctions.constant(0.8D), detailNoise)));
 
         DensityFunction finalDensity = DensityFunctions.interpolated(
                 DensityFunctions.blendDensity(new org.bytechen.rottenruins.platform.minecraft.worldgen.SurrealTerrainDensity(

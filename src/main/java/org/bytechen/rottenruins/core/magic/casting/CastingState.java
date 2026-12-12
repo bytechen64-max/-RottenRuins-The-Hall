@@ -8,7 +8,6 @@ public final class CastingState {
     public enum Source { RIGHT_CLICK, WHEEL }
     public record ChargeDecision(int heldTicks, float ratio, boolean allowed) {}
 
-    private static final int KEEP_BILLING_INTERVAL = 20;
     private Phase phase = Phase.IDLE;
     private Source source = Source.RIGHT_CLICK;
     private int heldTicks;
@@ -41,7 +40,7 @@ public final class CastingState {
 
     public boolean tickBilling() {
         if (!isChanneling()) return false;
-        if (++billingTicks < KEEP_BILLING_INTERVAL) return false;
+        if (++billingTicks < 20) return false;
         billingTicks = 0;
         return true;
     }

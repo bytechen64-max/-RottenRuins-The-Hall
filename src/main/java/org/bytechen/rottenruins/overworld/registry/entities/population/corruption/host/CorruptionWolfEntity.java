@@ -25,17 +25,9 @@ import java.util.function.Consumer;
  */
 public class CorruptionWolfEntity extends BaseHostEntity {
 
-    private static final int HOWL_COOLDOWN = 260;
     private static final double HOWL_RADIUS = 16.0;
-    private static final int HOWL_MAX_SUMMONS = 2;
-    private static final int PACK_CAP = 6;
 
-    private static final int LATCH_WINDUP = 14;
-    private static final int LATCH_TICKS = 40;
-    private static final double LATCH_MIN_RANGE = 3.0;
     private static final double LATCH_MAX_RANGE = 9.0;
-    private static final float BITE_DAMAGE = 6.0F;
-    private static final int LATCH_COOLDOWN = 120;
 
     private int howlCooldown = 120;
     private int latchWindup = -1;
@@ -93,7 +85,7 @@ public class CorruptionWolfEntity extends BaseHostEntity {
         CorruptionSkillFx.shockwaveRing(this.level(), this.position(), 3.0,
                 CorruptionSkillUtil.CORRUPTION_RED, 16);
 
-        int summons = Math.min(HOWL_MAX_SUMMONS, Math.max(0, PACK_CAP - pack));
+        int summons = Math.min(2, Math.max(0, 6 - pack));
         for (int i = 0; i < summons; i++) {
             CorruptionWolfEntity wolf = CorruptionEntityTypes.CORRUPTION_WOLF.get().create(this.level());
             if (wolf == null) continue;
@@ -107,7 +99,7 @@ public class CorruptionWolfEntity extends BaseHostEntity {
                     CorruptionSkillUtil.CORRUPTION_RED, 8);
         }
 
-        howlCooldown = HOWL_COOLDOWN;
+        howlCooldown = 260;
     }
 
     // B3 扑咬锁喉
@@ -139,9 +131,9 @@ public class CorruptionWolfEntity extends BaseHostEntity {
             if (latchWindup < 0) {
                 if (target != null && target.isAlive()
                         && this.distanceToSqr(target) <= LATCH_MAX_RANGE * LATCH_MAX_RANGE) {
-                    CorruptionSkillUtil.strike(this, target, BITE_DAMAGE, 0);
+                    CorruptionSkillUtil.strike(this, target, 6.0F, 0);
                     latchTarget = target;
-                    latchTicks = LATCH_TICKS;
+                    latchTicks = 40;
                     CorruptionSkillFx.impact(this.level(), target.position(),
                             CorruptionSkillUtil.CORRUPTION_RED, 0.7F);
                     CorruptionSkillUtil.playSoundPitched(this, SoundEvents.WOLF_HURT, 1.2F, 0.9F, 0.1F);
@@ -156,15 +148,15 @@ public class CorruptionWolfEntity extends BaseHostEntity {
         LivingEntity target = this.getTarget();
         if (target == null || !target.isAlive()) return;
         double dist = Math.sqrt(this.distanceToSqr(target));
-        if (dist < LATCH_MIN_RANGE || dist > LATCH_MAX_RANGE) return;
-        latchWindup = LATCH_WINDUP;
+        if (dist < 3.0 || dist > LATCH_MAX_RANGE) return;
+        latchWindup = 14;
     }
 
     private void endLatch(boolean fling) {
         LivingEntity target = this.latchTarget;
         latchTarget = null;
         latchTicks = 0;
-        latchCooldown = LATCH_COOLDOWN;
+        latchCooldown = 120;
         if (fling && target != null) {
             Vec3 away = target.position().subtract(this.position()).multiply(1, 0, 1).normalize();
             target.setDeltaMovement(away.x * 0.9, 0.42, away.z * 0.9);

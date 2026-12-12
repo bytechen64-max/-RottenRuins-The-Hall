@@ -56,32 +56,21 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
             SynchedEntityData.defineId(InfPlayerEntity.class, EntityDataSerializers.FLOAT);
 
     /** 大跳：冷却 15s（300 tick）、触发半径 8 格、垂直初速度 0.7、水平速度系数 0.18。 */
-    private static final int LEAP_COOLDOWN_MAX = 300;
-    private static final float LEAP_RANGE = 8.0f;
-    private static final float LEAP_UPWARD = 0.7f;
     private static final float LEAP_H_SPEED = 0.18f;
 
     // 坍缩（白色星核）—— 独立于近战/剑气：不占攻击动画，也不吃 doHurtCooldown
 
     /** 坍缩冷却 15s：和大跳同档，玩家在近身战里稳定能见到。 */
-    private static final int COLLAPSE_COOLDOWN_MAX = 300;
     /** 起手距离：改成原地蓄力后，必须等目标进到爆炸圈边缘附近才开，否则远处开读条等于白放。 */
     private static final float COLLAPSE_TRIGGER_RANGE = 9.0F;
     /** 坍缩满径（格）：与特效里那颗白色二十面体、以及伤害球半径同源。 */
     private static final float COLLAPSE_RADIUS = 6.0F;
     /** 出场 4s（80 tick）：前 3s 末地烛在 8 格内向心汇聚，最后 1s 是过渡段（白核高频脉动）。 */
-    private static final int COLLAPSE_SPAWN_TICKS = 80;
     /** 持续 4s：白色填充二十面体保持，范围内每 tick 结算一次真伤。 */
-    private static final int COLLAPSE_MAINTAIN_TICKS = 80;
     /** 结束 1s。 */
-    private static final int COLLAPSE_END_TICKS = 20;
     /** 爆发伤害倍率（乘 effectiveAttackDamage）。 */
-    private static final float COLLAPSE_DAMAGE_MULT = 3.0F;
     /** 维持阶段每 tick 的范围真伤（点）。 */
-    private static final float COLLAPSE_MAINTAIN_DAMAGE = 2.0F;
     /** 爆发冲击波的击退：水平强度 / 抬升。 */
-    private static final float COLLAPSE_KNOCKBACK = 1.6F;
-    private static final float COLLAPSE_KNOCKBACK_UP = 0.35F;
 
     private int getMadnessCooldown()  { return entityData.get(MADNESS_COOLDOWN); }
     private void setMadnessCooldown(int v) { entityData.set(MADNESS_COOLDOWN, v); }
@@ -135,9 +124,6 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
     private static final float SWORD_AURA_SCALE = 1.5f;
 
     /** GUI horror shader：总时长 100 tick（~5s）、淡入 10、淡出 30。 */
-    private static final int HORROR_SHADER_DURATION = 100;
-    private static final int HORROR_SHADER_FADE_IN = 10;
-    private static final int HORROR_SHADER_FADE_OUT = 30;
 
     // 命中时机不是 0.58*20 tick：GeckoLib 4 的 AnimationController 第三个构造参数是 transitionLength，
     // triggerAnim 后的头 ATTACK_TRANSITION_TICKS 个 tick 只做骨骼混合、动画时钟被钉在 0，过渡结束才开始播。
@@ -176,10 +162,7 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
     // 命中瞬间不是只打 pendingAttackTarget 一个，而是以起手锁定的方向为轴扫一个扇形：
     // 三个招式本来都是横扫 / 单臂挥砍，只打一个目标会出现「手臂从旁边怪身上扫过、它却一点血没掉」。
     /** 双手横扫扇形全角 140°，单手挥击 90°（单臂覆盖更窄）。 */
-    private static final float AOE_ANGLE_BOTH = 140.0F;
-    private static final float AOE_ANGLE_SINGLE = 90.0F;
     /** 单手招式的扇形中心相对目标方向的偏移（度）：+ = 角色左手侧，- = 右手侧；不偏移会让一半扇面落在身体另一侧。 */
-    private static final float AOE_SINGLE_SIDE_OFFSET = 30.0F;
     /** 扇形垂直容差（格）：用碰撞箱区间而不是目标中心，坡上 / 台阶上的目标才不会被漏掉。 */
     private static final float AOE_VERTICAL_RANGE = 2.0F;
     /** 扇形半径在基类触发距离之上的额外放宽（0.75s 前摇的位移容差）；不放大出手触发距离。 */
@@ -231,9 +214,9 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
             NetworkHelper.sendGuiShaderToPlayer(player,
                     org.bytechen.rottenruins.api.render.GuiEffectTypes.TYPE_HORROR_VORONOI,
                     UUID.randomUUID(),
-                    HORROR_SHADER_DURATION,
-                    HORROR_SHADER_FADE_IN,
-                    HORROR_SHADER_FADE_OUT);
+                    100,
+                    10,
+                    30);
         }
 
         return true;
@@ -280,15 +263,15 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
         switch (variant) {
             case BOTH -> {
                 pendingAttackDirection = aim;
-                pendingAttackAngleDegrees = AOE_ANGLE_BOTH;
+                pendingAttackAngleDegrees = 140.0F;
             }
             case LEFT -> {
-                pendingAttackDirection = rotateY(aim, AOE_SINGLE_SIDE_OFFSET);
-                pendingAttackAngleDegrees = AOE_ANGLE_SINGLE;
+                pendingAttackDirection = rotateY(aim, 30.0F);
+                pendingAttackAngleDegrees = 90.0F;
             }
             case RIGHT -> {
-                pendingAttackDirection = rotateY(aim, -AOE_SINGLE_SIDE_OFFSET);
-                pendingAttackAngleDegrees = AOE_ANGLE_SINGLE;
+                pendingAttackDirection = rotateY(aim, -30.0F);
+                pendingAttackAngleDegrees = 90.0F;
             }
         }
 
@@ -371,7 +354,7 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
         }
         LivingEntity target = getTarget();
         if (target != null && getLeapCooldown() <= 0 && this.onGround()
-                && this.distanceToSqr(target) <= LEAP_RANGE * LEAP_RANGE) {
+                && this.distanceToSqr(target) <= 8.0f * 8.0f) {
             performLeap(target);
         }
 
@@ -455,14 +438,14 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
         Vec3 diff = dest.subtract(this.position());
         double hDist = Math.sqrt(diff.x * diff.x + diff.z * diff.z);
         double hSpeed = Math.min(hDist * LEAP_H_SPEED, 2.0);
-        Vec3 vel = new Vec3(diff.x * LEAP_H_SPEED, LEAP_UPWARD, diff.z * LEAP_H_SPEED);
+        Vec3 vel = new Vec3(diff.x * LEAP_H_SPEED, 0.7f, diff.z * LEAP_H_SPEED);
         this.setDeltaMovement(vel);
         this.hurtMarked = true; // 通知客户端
 
         this.getLookControl().setLookAt(target, 30, 30);
         this.yBodyRot = this.getYRot();
 
-        setLeapCooldown(LEAP_COOLDOWN_MAX);
+        setLeapCooldown(300);
 
         if (level() instanceof ServerLevel serverLevel) {
             for (int i = 0; i < 20; i++) {
@@ -520,8 +503,8 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
     private void castCollapse() {
         Vec3 center = this.position();
         collapseCenter = center;
-        collapseBurstTimer = COLLAPSE_SPAWN_TICKS;
-        collapseCooldown = COLLAPSE_COOLDOWN_MAX;
+        collapseBurstTimer = 80;
+        collapseCooldown = 300;
 
         playSound(SoundEvents.RESPAWN_ANCHOR_CHARGE, 1.2F, 0.7F);
 
@@ -531,7 +514,7 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
         // 不写就退回实体默认 4 格（指令那侧也有同样的坑，见 CollapseCommand）。
         CollapseEntity volume = CollapseEntity.spawn(serverLevel, center,
                 CollapseEntity.CollapseType.WHITE_NOVA,
-                COLLAPSE_SPAWN_TICKS, COLLAPSE_MAINTAIN_TICKS, COLLAPSE_END_TICKS,
+                80, 80, 20,
                 0xFFFFFF, 0xFFFFFF, COLLAPSE_RADIUS, this, null);
         volume.setRadius(COLLAPSE_RADIUS);
         collapseVolume = volume;
@@ -564,7 +547,7 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
             return;
         }
 
-        float damage = HallDifficultyAttributes.effectiveAttackDamage(this, 15.0F) * COLLAPSE_DAMAGE_MULT;
+        float damage = HallDifficultyAttributes.effectiveAttackDamage(this, 15.0F) * 3.0F;
         DamageSource source = new org.bytechen.rottenruins.api.anomaly.AnomalyDamageSource(
                 this.damageSources().indirectMagic(this, this), getUUID(),
                 org.bytechen.rottenruins.content.anomaly.HallAnomalyAttacks.COLD_HEAVY);
@@ -587,7 +570,7 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
                 40, COLLAPSE_RADIUS * 0.4D, 0.8D, COLLAPSE_RADIUS * 0.4D, 0.06D);
 
         // 开启维持阶段的持续伤害窗口：中心留在爆发点（星核不再跟随本体）
-        collapseMaintainTicks = COLLAPSE_MAINTAIN_TICKS;
+        collapseMaintainTicks = 80;
     }
 
     /**
@@ -609,7 +592,7 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
         double radiusSqr = (double) COLLAPSE_RADIUS * COLLAPSE_RADIUS;
         for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, box, this::canHitWithRangeAttack)) {
             if (victim.getBoundingBox().distanceToSqr(center) > radiusSqr) continue;
-            SetHealthDieUnti.damage(victim, this, COLLAPSE_MAINTAIN_DAMAGE);
+            SetHealthDieUnti.damage(victim, this, 2.0F);
         }
     }
 
@@ -629,8 +612,8 @@ public class InfPlayerEntity extends BaseInfectedEntity implements RangeAttackCa
             dx /= horizontal;
             dz /= horizontal;
         }
-        victim.knockback(COLLAPSE_KNOCKBACK, dx, dz);
-        victim.push(0.0D, COLLAPSE_KNOCKBACK_UP, 0.0D);
+        victim.knockback(1.6F, dx, dz);
+        victim.push(0.0D, 0.35F, 0.0D);
     }
 
     private void discardCollapseVolume() {

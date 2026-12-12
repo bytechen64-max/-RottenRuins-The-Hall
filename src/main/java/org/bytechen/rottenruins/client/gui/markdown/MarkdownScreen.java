@@ -19,8 +19,6 @@ import java.util.List;
 /** A standalone reader. Other GUIs can embed {@link MarkdownView} directly. */
 public final class MarkdownScreen extends Screen {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final int MAX_PANEL_WIDTH = 416;
-    private static final int OUTER_MARGIN = 12;
     private static final int CONTENT_PADDING = 16;
     private static final int HEADER_HEIGHT = 28;
     private static final int ERROR_LINE_HEIGHT = MarkdownTheme.TEXT_BOX_HEIGHT + 3;
@@ -57,10 +55,10 @@ public final class MarkdownScreen extends Screen {
                 error = Component.translatable("rotten_ruins.gui.markdown.unreadable", document.toString());
             }
         }
-        panelWidth = Math.max(1, Math.min(MAX_PANEL_WIDTH, width - 2 * OUTER_MARGIN));
+        panelWidth = Math.max(1, Math.min(416, width - 2 * 12));
         panelLeft = (width - panelWidth) / 2;
         int contentWidth = Math.max(1, panelWidth - 2 * CONTENT_PADDING);
-        int maxContentHeight = Math.max(1, height - 2 * OUTER_MARGIN - HEADER_HEIGHT - 2 * CONTENT_PADDING);
+        int maxContentHeight = Math.max(1, height - 2 * 12 - HEADER_HEIGHT - 2 * CONTENT_PADDING);
         int contentHeight;
         if (view != null) {
             view.fitToContent(contentWidth, maxContentHeight);

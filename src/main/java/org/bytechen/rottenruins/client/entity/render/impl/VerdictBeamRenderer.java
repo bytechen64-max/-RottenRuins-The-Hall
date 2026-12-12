@@ -38,14 +38,12 @@ public class VerdictBeamRenderer extends EntityRenderer<VerdictBeamEntity> {
     private static final int RINGS = 32;
     private static final float TWO_PI = (float) (2.0 * Math.PI);
 
-    private static final float BEAM_BRIGHTNESS = 0.72f;
 
     private static float brightness() {
-        return BEAM_BRIGHTNESS * VerdictTuning.beamBrightness();
+        return 0.72f * VerdictTuning.beamBrightness();
     }
 
     /** 相机离中轴多近时开始放弃背面剔除：取当前（扩散后）半径的 1.6 倍。 */
-    private static final float INSIDE_SOFTEN = 1.6f;
 
     /**
      * 背面剔除强度：0 = 全保留（看得到内壁），1 = 完全剔除。相机在柱内时所有面外法线都背对相机，
@@ -58,7 +56,7 @@ public class VerdictBeamRenderer extends EntityRenderer<VerdictBeamEntity> {
         double dz = cam.z - entity.getZ();
         double dist = Math.sqrt(dx * dx + dz * dz);
 
-        float outer = radius * INSIDE_SOFTEN;
+        float outer = radius * 1.6f;
         float inner = radius * 0.5f;
         if (dist >= outer) return 1f;
         if (dist <= inner) return 0f;

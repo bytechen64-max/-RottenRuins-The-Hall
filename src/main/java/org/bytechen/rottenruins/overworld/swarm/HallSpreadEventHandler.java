@@ -39,7 +39,6 @@ public class HallSpreadEventHandler {
     private static final float VINE_CHANCE = 0.3F;
 
     /** 树叶连锁扩散：每次扫描最大数量 */
-    private static final int MAX_LEAF_CASCADE = 20;
 
     /** 树叶连锁扩散：总时间（tick） */
     private static final int LEAF_CASCADE_TICKS = 60;
@@ -107,7 +106,7 @@ public class HallSpreadEventHandler {
 
             List<BlockPos> found = new ArrayList<>();
 
-            while (!queue.isEmpty() && found.size() < MAX_LEAF_CASCADE) {
+            while (!queue.isEmpty() && found.size() < 20) {
                 BlockPos pos = queue.poll();
                 for (Direction dir : Direction.values()) {
                     BlockPos neighbor = pos.relative(dir);
@@ -203,7 +202,6 @@ public class HallSpreadEventHandler {
     }
 
     /** 扩散后生成植物的概率 */
-    private static final float PLANT_CHANCE = 0.15F;
 
     private static void tryGrowVines(ServerLevel level, BlockPos pos, RandomSource random) {
         BlockState state = level.getBlockState(pos);
@@ -228,7 +226,7 @@ public class HallSpreadEventHandler {
                         .setValue(HallVineBlock.GROWTH_DIR, HallVineBlock.GrowthDirection.UP)
                         .setValue(HallVineBlock.SECTION, HallVineBlock.VineSection.TOP)
                         .setValue(HallVineBlock.AGE, 0));
-            } else if (r < VINE_CHANCE + PLANT_CHANCE) {
+            } else if (r < VINE_CHANCE + 0.15F) {
                 // 王庭草植物
                 level.setBlockAndUpdate(abovePos, RegisterBlock.HALL_GRASS.get().defaultBlockState());
             }

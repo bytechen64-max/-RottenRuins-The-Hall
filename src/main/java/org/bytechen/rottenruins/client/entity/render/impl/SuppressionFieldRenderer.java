@@ -52,7 +52,6 @@ public final class SuppressionFieldRenderer {
     private static final float SPIN_DEG_PER_SECOND = 12.0f;
 
     /** 脉冲周期（秒）：对齐法术 10 tick 的结算节奏，每跳一次亮一下。 */
-    private static final double PULSE_PERIOD_SECONDS = 0.5D;
 
     /** 正方体的 12 条棱（顶点索引 0..7）。 */
     private static final int[][] EDGES = {
@@ -145,7 +144,7 @@ public final class SuppressionFieldRenderer {
         double seconds = (player.level().getGameTime() + partialTick) / 20.0D;
         float spin = (float) Math.toRadians(seconds * SPIN_DEG_PER_SECOND);
 
-        double phase = (seconds % PULSE_PERIOD_SECONDS) / PULSE_PERIOD_SECONDS;
+        double phase = (seconds % 0.5D) / 0.5D;
         float pulse = 0.55f + 0.45f * (float) Math.pow(1.0D - phase, 1.6D);
 
         Vec3[] vertices = cubeVertices(center, radius, spin);

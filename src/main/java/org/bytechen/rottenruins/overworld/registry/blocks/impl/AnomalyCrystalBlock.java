@@ -34,7 +34,6 @@ public class AnomalyCrystalBlock extends Block {
             box(5.0D, 0.0D, 5.0D, 11.0D, 6.0D, 11.0D),
             box(4.0D, 0.0D, 4.0D, 12.0D, 9.0D, 12.0D),
             box(2.0D, 0.0D, 2.0D, 14.0D, 12.0D, 14.0D));
-    private static final int GROW_CHANCE = 5;
     private static final double SPREAD_CHANCE = 1.0E-10D;
 
     private final AnomalyType anomalyType;
@@ -79,7 +78,7 @@ public class AnomalyCrystalBlock extends Block {
     public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         int age = state.getValue(AGE);
         if (age < 3) {
-            if (random.nextInt(GROW_CHANCE) == 0) {
+            if (random.nextInt(5) == 0) {
                 level.setBlock(pos, state.setValue(AGE, age + 1), 2);
             }
             return;

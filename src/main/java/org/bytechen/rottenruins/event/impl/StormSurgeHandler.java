@@ -45,7 +45,6 @@ public final class StormSurgeHandler {
     public static final int SLOW_TICKS = 60;
 
     /** 减速等级（0 = 缓慢 I）。 */
-    private static final int SLOW_AMPLIFIER = 1;
 
     /** 飞行阶段的击退强度（每 tick 叠加到速度上）。 */
     /** ????????????????"?????"?? */
@@ -54,13 +53,10 @@ public final class StormSurgeHandler {
     /** ?????????????? */
 
     /** 漩涡的向心拉力。 */
-    private static final double POOL_PULL = 0.09D;
 
     /** 漩涡的切向甩动。 */
-    private static final double POOL_SWIRL = 0.10D;
 
     /** 漩涡每 tick 允许的最大速度增量。 */
-    private static final double POOL_MAX_DV = 0.14D;
 
     private static final UUID REACH_MODIFIER_ID = UUID.fromString("7c7a4a52-9f4e-4a45-8f3a-6f1d2b9e5c10");
     private static final UUID ATTACK_SPEED_MODIFIER_ID = UUID.fromString("2d1f9b64-3a7c-4c8e-9b52-1e5f7a3d9c21");
@@ -123,7 +119,7 @@ public final class StormSurgeHandler {
         boolean hurtTick = manta.tickCount % DAMAGE_INTERVAL == 0;
         for (LivingEntity target : targets) {
             // ??? + ???????????????????"?"????
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, SLOW_AMPLIFIER, false, false));
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, 1, false, false));
             if (hurtTick && damagePlayerSpell(owner, target, source, DAMAGE)) {
                 level.playSound(null, target.blockPosition(), SoundEvents.PLAYER_SPLASH,
                         SoundSource.PLAYERS, 0.5F, 1.5F);
@@ -156,14 +152,14 @@ public final class StormSurgeHandler {
             Vec3 radial = new Vec3(offset.x / dist, 0.0D, offset.z / dist);
             Vec3 tangent = new Vec3(-radial.z, 0.0D, radial.x);
             // 外沿甩得凶、中心拉得狠：越靠外切向越大，越靠里向心越大。
-            double swirl = POOL_SWIRL * Math.min(1.0D, dist / StormWhirlpoolEntity.RADIUS);
-            Vec3 dv = tangent.scale(swirl).subtract(radial.scale(POOL_PULL));
-            if (dv.length() > POOL_MAX_DV) {
-                dv = dv.normalize().scale(POOL_MAX_DV);
+            double swirl = 0.10D * Math.min(1.0D, dist / StormWhirlpoolEntity.RADIUS);
+            Vec3 dv = tangent.scale(swirl).subtract(radial.scale(0.09D));
+            if (dv.length() > 0.14D) {
+                dv = dv.normalize().scale(0.14D);
             }
             target.setDeltaMovement(target.getDeltaMovement().add(dv));
             target.hurtMarked = true;
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, SLOW_AMPLIFIER, false, false));
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, 1, false, false));
             if (hurtTick) {
                 // 无视无敌帧：清零后再打，打完再清零。前者保证每 10 tick 必定结一次账，
                 // 后者避免领域把目标的无敌帧一直占着、让玩家自己的攻击被吞。

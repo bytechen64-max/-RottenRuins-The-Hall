@@ -30,13 +30,7 @@ import java.util.function.Consumer;
 public class GrovelerEntity extends BaseDeterioratedEntity {
 
     // C10 地底突袭参数
-    private static final double BURROW_MIN_RANGE = 5.0;
-    private static final double BURROW_MAX_RANGE = 20.0;
-    private static final int BURROW_TICKS = 30;
     private static final int EMERGE_WARNING = 14;
-    private static final float EMERGE_DAMAGE = 9.0F;
-    private static final int EMERGE_RECOVERY = 30;
-    private static final int BURROW_COOLDOWN = 220;
 
     private enum BurrowPhase { NONE, BURROWING, WARNING, RECOVERY }
 
@@ -91,7 +85,7 @@ public class GrovelerEntity extends BaseDeterioratedEntity {
         if (target == null || !target.isAlive()) return;
 
         double dist = Math.sqrt(this.distanceToSqr(target));
-        if (dist < BURROW_MIN_RANGE || dist > BURROW_MAX_RANGE) return;
+        if (dist < 5.0 || dist > 20.0) return;
         if (!this.onGround()) return;
 
         // 入地：粒子下沉 + 音效，明确"它钻进去了"
@@ -103,13 +97,13 @@ public class GrovelerEntity extends BaseDeterioratedEntity {
         CorruptionSkillUtil.playSoundPitched(this, SoundEvents.SILVERFISH_HURT, 1.2F, 0.6F, 0.1F);
 
         this.addEffect(new MobEffectInstance(
-                MobEffects.INVISIBILITY, BURROW_TICKS + EMERGE_WARNING + 10, 0, false, false));
+                MobEffects.INVISIBILITY, 30 + EMERGE_WARNING + 10, 0, false, false));
         this.setInvulnerable(true);
         this.setInvisible(true);
         invulnerableWhileBurrowed = true;
 
         burrowPhase = BurrowPhase.BURROWING;
-        burrowTimer = BURROW_TICKS;
+        burrowTimer = 30;
     }
 
     /** 钻地移动：以高于常规的速度贴近目标，但保留先兆窗口。 */
@@ -177,7 +171,7 @@ public class GrovelerEntity extends BaseDeterioratedEntity {
         CorruptionSkillUtil.playSoundPitched(this, SoundEvents.RAVAGER_STEP, 1.3F, 0.7F, 0.1F);
         CorruptionSkillFx.bloodMist(this.level(), this.position(), 12);
 
-        int hits = CorruptionSkillUtil.areaTrueDamage(this, 2.6, EMERGE_DAMAGE * 0.5F, EMERGE_DAMAGE, 1.1);
+        int hits = CorruptionSkillUtil.areaTrueDamage(this, 2.6, 9.0F * 0.5F, 9.0F, 1.1);
         if (hits > 0) {
             for (LivingEntity target : CorruptionSkillUtil.findTargets(this, 2.6)) {
                 CorruptionSkillUtil.slow(target, 60, 1);
@@ -186,14 +180,14 @@ public class GrovelerEntity extends BaseDeterioratedEntity {
         }
 
         burrowPhase = BurrowPhase.RECOVERY;
-        burrowTimer = EMERGE_RECOVERY;
+        burrowTimer = 30;
     }
 
     private void tickEmergeRecovery() {
         burrowTimer--;
         if (burrowTimer <= 0) {
             burrowPhase = BurrowPhase.NONE;
-            burrowCooldown = BURROW_COOLDOWN;
+            burrowCooldown = 220;
         }
     }
 

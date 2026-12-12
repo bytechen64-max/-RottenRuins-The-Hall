@@ -81,15 +81,12 @@ public final class NullScreenCover {
      * <p>改模型 / 贴图的时候总得看得见它长什么样：把这里改成 {@code false}
      * 重新编译即可，其它逻辑全部原样保留。</p>
      */
-    private static final boolean COVER_ENABLED = true;
 
     /** 矩形四周额外外扩的像素数：把抗锯齿产生的半透明边缘也盖干净。 */
     private static final float PADDING_PIXELS = 2.0F;
 
     /** 一条遮挡采样射线最多穿透几层透明方块（玻璃 / 树叶 / 冰）。 */
-    private static final int MAX_TRANSPARENT_HITS = 4;
     /** 兜底扫描半径（格）：渲染器没登记时，在这个范围内找附近的 null 本体。 */
-    private static final double SCAN_RADIUS = 96.0D;
     /** 遮挡采样：3×3×3 网格（取 0.25 / 0.5 / 0.75 的内插位置，不贴边）。 */
     private static final int OCCLUSION_GRID = 3;
 
@@ -116,7 +113,7 @@ public final class NullScreenCover {
     /** 渲染器开始画这个实体前调用。 */
     public static void beginCapture(NullEntity entity) {
         CAPTURE = null;
-        if (!COVER_ENABLED) return;
+        if (!(true)) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.gameRenderer == null) return;
         // 光影的 shadow pass 也会调实体渲染器，但那个相机 / 帧缓冲不是玩家看到的画面。
@@ -190,7 +187,7 @@ public final class NullScreenCover {
         // 如果模型/渲染器这一侧出了问题，至少在玩家附近的 null 本体还在时，
         // 黑块也要出现（这种登记没有顶点数据，矩形退回碰撞箱投影）。
         if (mc.level != null && mc.player != null) {
-            AABB search = mc.player.getBoundingBox().inflate(SCAN_RADIUS);
+            AABB search = mc.player.getBoundingBox().inflate(96.0D);
             for (NullEntity entity : mc.level.getEntitiesOfClass(NullEntity.class, search)) {
                 if (PENDING.containsKey(entity.getId())) continue;
                 if (entity.isInvisibleTo(mc.player) && !mc.shouldEntityAppearGlowing(entity)) continue;
@@ -472,7 +469,7 @@ public final class NullScreenCover {
         Vec3 unit = direction.scale(1.0D / length);
 
         Vec3 from = eye;
-        for (int pass = 0; pass < MAX_TRANSPARENT_HITS; pass++) {
+        for (int pass = 0; pass < 4; pass++) {
             BlockHitResult hit = level.clip(new ClipContext(
                     from, sample, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
             if (hit.getType() == HitResult.Type.MISS) {

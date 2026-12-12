@@ -60,7 +60,7 @@ public final class MaskLayerRenderUtils {
     public static TextureAtlasSprite baseSpriteOf(@Nullable BakedModel model) {
         if (model == null) return null;
         try {
-            List<BakedQuad> quads = model.getQuads(null, null, RandomSource.create(BASE_PROBE_SEED));
+            List<BakedQuad> quads = model.getQuads(null, null, RandomSource.create(42L));
             for (BakedQuad quad : quads) {
                 TextureAtlasSprite sprite = quad.getSprite();
                 if (sprite != null) return sprite;
@@ -76,7 +76,6 @@ public final class MaskLayerRenderUtils {
     }
 
     /** 探测本体贴图用的固定种子，避免每帧换随机数导致 quad 顺序不稳定。 */
-    private static final long BASE_PROBE_SEED = 42L;
 
     private MaskLayerRenderUtils() {}
 }

@@ -21,8 +21,6 @@ import java.util.UUID;
  */
 public final class WitheredBladeVolley {
     private static final Map<UUID, Integer> SWINGS = new HashMap<>();
-    private static final double SPAWN_FORWARD = 0.9D;
-    private static final double SPAWN_DROP = 0.2D;
 
     private WitheredBladeVolley() {}
 
@@ -53,9 +51,9 @@ public final class WitheredBladeVolley {
         if (!(player.level() instanceof ServerLevel level)) return;
         Vec3 look = player.getViewVector(1.0F).normalize();
         WitherSkull skull = new WitherSkull(level, player, look.x, look.y, look.z);
-        skull.setPos(player.getX() + look.x * SPAWN_FORWARD,
-                player.getEyeY() - SPAWN_DROP,
-                player.getZ() + look.z * SPAWN_FORWARD);
+        skull.setPos(player.getX() + look.x * 0.9D,
+                player.getEyeY() - 0.2D,
+                player.getZ() + look.z * 0.9D);
         // dangerous = 原版渲染器取 wither_invulnerable 贴图，也就是那颗蓝色头颅。
         skull.setDangerous(true);
         double perTick = Math.max(0.05D, power);

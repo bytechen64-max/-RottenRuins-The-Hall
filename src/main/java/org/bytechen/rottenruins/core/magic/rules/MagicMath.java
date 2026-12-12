@@ -51,11 +51,8 @@ public final class MagicMath {
     }
 
     /** 0～10 段的斜率。 */
-    private static final double CURVE_SLOPE = 0.3d;
     /** 10～16 段的起点。 */
-    private static final double CURVE_KNEE = 10.0d;
     /** 10～16 段的终点，也是之后直线的起点。 */
-    private static final double CURVE_ELBOW = 16.0d;
 
     /**
      * 增伤附加值曲线（不含开头的 1.0）。
@@ -66,14 +63,14 @@ public final class MagicMath {
      */
     public static double powerCurve(double power) {
         double x = Math.max(0.0d, power);
-        if (x < CURVE_KNEE) {
-            return CURVE_SLOPE * x;
+        if (x < 10.0d) {
+            return 0.3d * x;
         }
-        if (x <= CURVE_ELBOW) {
-            double t = x - CURVE_KNEE;
+        if (x <= 16.0d) {
+            double t = x - 10.0d;
             return 3.0d + 0.7d * t - t * t / 30.0d;
         }
-        return 6.0d + CURVE_SLOPE * (x - CURVE_ELBOW);
+        return 6.0d + 0.3d * (x - 16.0d);
     }
 
     /** 法术增伤倍率：{@code 1 + powerCurve(通用法强 + 流派法强 × 0.75)}，0 法强时正好 1.0。 */

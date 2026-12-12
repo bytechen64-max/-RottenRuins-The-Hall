@@ -27,7 +27,6 @@ import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConf
 public class HallPatchFeature extends Feature<NoneFeatureConfiguration> {
 
     /** 每次尝试撒出的格数 */
-    private static final int PLACEMENT_ATTEMPTS = 48;
 
     /** 撒播的水平半径 */
     private static final int SPREAD_RADIUS = 5;
@@ -52,7 +51,7 @@ public class HallPatchFeature extends Feature<NoneFeatureConfiguration> {
         BlockState state = plant.defaultBlockState();
         boolean placedAny = false;
 
-        for (int i = 0; i < PLACEMENT_ATTEMPTS; i++) {
+        for (int i = 0; i < 48; i++) {
             int dx = random.nextInt(SPREAD_RADIUS * 2 + 1) - SPREAD_RADIUS;
             int dz = random.nextInt(SPREAD_RADIUS * 2 + 1) - SPREAD_RADIUS;
             // 垂直方向 ±2，让植被能顺着坡度分布，而不是只贴一个平面

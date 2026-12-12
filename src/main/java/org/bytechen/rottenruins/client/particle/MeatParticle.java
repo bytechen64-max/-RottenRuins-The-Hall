@@ -26,7 +26,6 @@ public class MeatParticle extends TextureSheetParticle {
     private static final float DEFAULT_SIZE = 0.4F;
 
     /** 贴地滑动的额外阻尼：原版在 {@code onGround} 已乘 0.7，这里再补 0.99 让它更快停稳。 */
-    private static final float GROUND_FRICTION = 0.99F;
 
     private static final double BOUNCE_RETAIN = 0.6D;
 
@@ -98,8 +97,8 @@ public class MeatParticle extends TextureSheetParticle {
 
         // 竖直速度几乎为 0 才算贴住地面；仍在下落时不加，避免把下落中的肉块横向拖住
         if (this.onGround && Math.abs(this.yd) < 0.01D) {
-            this.xd *= GROUND_FRICTION;
-            this.zd *= GROUND_FRICTION;
+            this.xd *= 0.99F;
+            this.zd *= 0.99F;
         }
 
         this.setSpriteFromAge(this.sprites);

@@ -72,11 +72,8 @@ public class VerdictBeamEntity extends Entity {
     public static final int WAVE3_TICK = DEFAULT_GROW_TICKS;
 
     /** 后两波的横向收紧系数（相对<b>当时</b>的扩散半径）：避免"边缘蹭到"也按满半径结算。 */
-    private static final double WAVE2_RADIUS_SCALE = 0.78;
-    private static final double WAVE3_RADIUS_SCALE = 0.62;
 
     /** 单波最多处理的目标数（性能闸门）：超出部分直接不打，让伤害在人特别多时自然饱和。 */
-    private static final int MAX_TARGETS_PER_WAVE = 20;
 
     private int age;
     private boolean wave1Done;
@@ -178,12 +175,12 @@ public class VerdictBeamEntity extends Entity {
         }
         if (!wave2Done && age >= WAVE2_TICK) {
             wave2Done = true;
-            strikeWave(WAVE2_RADIUS_SCALE);
+            strikeWave(0.78);
         }
         // 第三波落在"扩散完成"那一刻：那时柱子最宽，该结算的范围也最大
         if (!wave3Done && age >= WAVE3_TICK) {
             wave3Done = true;
-            strikeWave(WAVE3_RADIUS_SCALE);
+            strikeWave(0.62);
         }
 
         if (age >= getMaxAge()) discard();
@@ -204,8 +201,8 @@ public class VerdictBeamEntity extends Entity {
                                 && (caster == null || !e.getUUID().equals(caster.getUUID()))));
 
         // 性能闸门：极端场景能捞到几十个实体，与其让一次技能造成几百点伤害，不如让它在这里饱和。
-        if (hits.size() > MAX_TARGETS_PER_WAVE) {
-            hits = hits.subList(0, MAX_TARGETS_PER_WAVE);
+        if (hits.size() > 20) {
+            hits = hits.subList(0, 20);
         }
 
         // 伤害按波次取：第一波最重，后两波是"扩散到更大范围之后的追加判定"。

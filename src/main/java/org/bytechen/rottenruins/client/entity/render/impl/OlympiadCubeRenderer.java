@@ -50,7 +50,6 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
             ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
     /** 飞行阶段的外接球半径（格）—— 与寂寒白日那颗三棱锥同量级。 */
-    private static final float FLY_RADIUS = 0.25f;
 
     /** 辉光层棱宽（格，半宽）；展开后按比例放大。 */
     private static final float GLOW_HALF_WIDTH = 0.026f;
@@ -72,24 +71,18 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
     private static final float SPIN_DEG_PER_SECOND = 140.0f;
 
     /** 展开后每秒自转角度（度）—— 慢下来，读作"领域"而不是"陀螺"。 */
-    private static final float EXPANDED_SPIN_DEG_PER_SECOND = 18.0f;
 
     // ── 拖尾 ──
 
     /** 拖尾辉光层半宽（格）：比立方体的棱粗一截，形成"光晕尾巴"。 */
-    private static final float TRAIL_GLOW_HALF_WIDTH = 0.055f;
 
     /** 拖尾芯层半宽（格）。 */
-    private static final float TRAIL_CORE_HALF_WIDTH = 0.018f;
 
     /** 拖尾辉光层不透明度。 */
-    private static final float TRAIL_GLOW_ALPHA = 0.30f;
 
     /** 拖尾芯层不透明度。 */
-    private static final float TRAIL_CORE_ALPHA = 0.75f;
 
     /** 兜底直尾的长度（格）：只在刚发射、还没攒到轨迹采样的那 1~2 tick 用。 */
-    private static final float FALLBACK_TRAIL_LENGTH = 0.9f;
 
     // ── 正二十面体的顶点（必须声明在 ICO_EDGES 之前） ──
     //
@@ -149,7 +142,7 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
         float fieldAge = expanded ? entity.getExpandAge(partialTick) : 0.0f;
         float openness = expanded ? OlympiadFieldTimeline.openness(fieldAge) : 0.0f;
         float opacity = expanded ? OlympiadFieldTimeline.opacity(fieldAge) : 1.0f - burstT * burstT;
-        float radius = Mth.lerp(openness, FLY_RADIUS, (float) OlympiadCubeEntity.EXPAND_RADIUS) * burstScale;
+        float radius = Mth.lerp(openness, 0.25f, (float) OlympiadCubeEntity.EXPAND_RADIUS) * burstScale;
         // 棱宽<b>不随尺寸变化</b>：展开到 8 格时棱还是飞行时那么细。
         // 按比例放大的话 3 格→8 格的场会出现几十格长、几十厘米粗的光柱，糊满屏幕。
 
@@ -158,7 +151,7 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
         double startSeconds = entity.getExpandStartTime() / 20.0d;
         float spin = (float) Math.toRadians(expanded
                 ? startSeconds * SPIN_DEG_PER_SECOND + fieldRotation(fieldAge,
-                        SPIN_DEG_PER_SECOND, EXPANDED_SPIN_DEG_PER_SECOND)
+                        SPIN_DEG_PER_SECOND, 18.0f)
                 : seconds * SPIN_DEG_PER_SECOND);
         float tilt = (float) Math.toRadians(expanded
                 ? startSeconds * 37.0d + fieldRotation(fieldAge, 37.0f, 6.0f)
@@ -482,19 +475,19 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
             if (dir.lengthSqr() < 1.0E-6d) {
                 return;
             }
-            points.add(0, dir.normalize().scale(-FALLBACK_TRAIL_LENGTH));
+            points.add(0, dir.normalize().scale(-0.9f));
         }
 
         Matrix4f matrix = poseStack.last().pose();
 
         buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        emitTrailLayer(buffer, matrix, points, TRAIL_GLOW_HALF_WIDTH,
-                GLOW_R, GLOW_G, GLOW_B, TRAIL_GLOW_ALPHA);
+        emitTrailLayer(buffer, matrix, points, 0.055f,
+                GLOW_R, GLOW_G, GLOW_B, 0.30f);
         tesselator.end();
 
         buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        emitTrailLayer(buffer, matrix, points, TRAIL_CORE_HALF_WIDTH,
-                CORE_R, CORE_G, CORE_B, TRAIL_CORE_ALPHA);
+        emitTrailLayer(buffer, matrix, points, 0.018f,
+                CORE_R, CORE_G, CORE_B, 0.75f);
         tesselator.end();
     }
 

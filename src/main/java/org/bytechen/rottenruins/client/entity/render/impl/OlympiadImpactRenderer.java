@@ -34,7 +34,6 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class OlympiadImpactRenderer {
     private static final int LIFE = 5;
-    private static final int MAX_VISIBLE = 256;
     private static final Deque<Impact> IMPACTS = new ArrayDeque<>();
     private static ClientLevel currentLevel;
 
@@ -53,7 +52,7 @@ public final class OlympiadImpactRenderer {
             for (int i = 0; i < Math.min(hits.size(), OlympiadImpactPacket.MAX_HITS); i++) {
                 CompoundTag hit = hits.getCompound(i);
                 if (!hit.hasUUID("uuid")) continue;
-                while (IMPACTS.size() >= MAX_VISIBLE) IMPACTS.removeFirst();
+                while (IMPACTS.size() >= 256) IMPACTS.removeFirst();
                 IMPACTS.addLast(new Impact(hit.getInt("entity"), hit.getUUID("uuid"),
                         new Vec3(hit.getDouble("x"), hit.getDouble("y"), hit.getDouble("z")),
                         Mth.clamp(hit.getFloat("size"), 0.18f, 0.7f), level.getGameTime()));

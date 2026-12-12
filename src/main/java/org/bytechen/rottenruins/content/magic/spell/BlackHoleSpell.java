@@ -20,7 +20,6 @@ public class BlackHoleSpell extends CMagicBaseItem {
 
     private static final int LIFETIME = 400;
     private static final float RADIUS = 2.4f;
-    private static final float GRAVITY_RADIUS = 96.0f;
     /** 伤害半径 = 视界半径。改血引擎只在 killRadius 内结算，传 0 就完全不打人。 */
     private static final float DAMAGE_RADIUS = RADIUS;
     private static final float DAMAGE_PER_TICK = 15.0f;
@@ -39,7 +38,7 @@ public class BlackHoleSpell extends CMagicBaseItem {
                         @NotNull MagicCastContext ctx) {
         ServerLevel level = caster.serverLevel();
         Vec3 pos = caster.getEyePosition().add(caster.getLookAngle().scale(SPAWN_DISTANCE));
-        BlackHoleEntity.spawnSkill(level, pos, LIFETIME, RADIUS, GRAVITY_RADIUS, DAMAGE_RADIUS,
+        BlackHoleEntity.spawnSkill(level, pos, LIFETIME, RADIUS, 96.0f, DAMAGE_RADIUS,
                         DAMAGE_PER_TICK, LIFETIME)
                 .setAnomalyAttacker(caster.getUUID());
 

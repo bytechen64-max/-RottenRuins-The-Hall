@@ -21,12 +21,11 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class HeldItemOutlineColorSampler {
-    private static final int CACHE_LIMIT = 128;
     private static final int COLOR_QUANTIZE_STEP = 24;
-    private static final Map<String, SampledColors> CACHE = new LinkedHashMap<>(CACHE_LIMIT, 0.75F, true) {
+    private static final Map<String, SampledColors> CACHE = new LinkedHashMap<>(128, 0.75F, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, SampledColors> eldest) {
-            return size() > CACHE_LIMIT;
+            return size() > 128;
         }
     };
 

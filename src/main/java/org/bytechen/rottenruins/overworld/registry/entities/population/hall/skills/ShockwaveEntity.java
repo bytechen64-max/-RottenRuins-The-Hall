@@ -38,7 +38,6 @@ public class ShockwaveEntity extends Entity {
      * {@code rendertype_shockwave.fsh} 里的 BAND_BASE / BAND_PER_RING）。
      */
     private static final float DEF_RING_POS = 0.10f, DEF_RING_WID = 0.95f;
-    private static final int DEF_LIFE = 60;
 
     private int age;
 
@@ -47,7 +46,7 @@ public class ShockwaveEntity extends Entity {
     @Override public void defineSynchedData() {
         entityData.define(DATA_SPREAD_SPEED, DEF_SPEED);
         entityData.define(DATA_MAX_RADIUS, DEF_RADIUS);
-        entityData.define(DATA_LIFETIME, DEF_LIFE);
+        entityData.define(DATA_LIFETIME, 60);
         entityData.define(DATA_ALPHA, DEF_ALPHA);
         entityData.define(DATA_RING_POS, DEF_RING_POS);
         entityData.define(DATA_RING_WID, DEF_RING_WID);

@@ -48,11 +48,8 @@ public class VerdictFieldRenderer extends EntityRenderer<VerdictFieldEntity> {
     static final float HALO_RATIO = 1.28f;
 
     /** 从施法高度向上最多找几格地表（允许领域放在比自己高的台地上）。 */
-    private static final int SCAN_UP = 6;
     /** 从施法高度向下最多找几格地表。超过这个深度的落差视为"没地面"。 */
-    private static final int SCAN_DEPTH = 24;
     /** 找到地表后抬高的量，避免与地面共面产生 z-fighting。 */
-    private static final float SURFACE_LIFT = 0.02f;
 
     /** 与 DomeriteLongsword 视觉语言一致的两个色值。 */
     private static final float[] FIELD_COLOR = { 0.529f, 0.808f, 0.980f };   // 0x87CEFA
@@ -91,7 +88,7 @@ public class VerdictFieldRenderer extends EntityRenderer<VerdictFieldEntity> {
         float ownerDim = entity.isOwnerPresent() ? 1.0f : 0.45f;
 
         // 地表高度只在中心采一次，整块圆盘统一落在这一层（逐列贴地会变成起皱的薄膜，已按反馈去掉）。
-        float yOff = groundOffset(level, entity) + SURFACE_LIFT;
+        float yOff = groundOffset(level, entity) + 0.02f;
 
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
 
@@ -201,9 +198,9 @@ public class VerdictFieldRenderer extends EntityRenderer<VerdictFieldEntity> {
 
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
-        float down = scanColumn(level, pos, bx, bz, baseYFloor, baseYFloor - SCAN_DEPTH, -1, baseY);
+        float down = scanColumn(level, pos, bx, bz, baseYFloor, baseYFloor - 24, -1, baseY);
         if (!Float.isNaN(down)) return down;
-        float up = scanColumn(level, pos, bx, bz, baseYFloor + 1, baseYFloor + SCAN_UP, 1, baseY);
+        float up = scanColumn(level, pos, bx, bz, baseYFloor + 1, baseYFloor + 6, 1, baseY);
         if (!Float.isNaN(up)) return up;
         return 0f;
     }
@@ -275,12 +272,11 @@ public class VerdictFieldRenderer extends EntityRenderer<VerdictFieldEntity> {
 
     /** 限频诊断：同一 key 每 {@value #NOTE_INTERVAL_MS} 毫秒最多写一行（按内容去重不行 —— 相机每帧都在动）。 */
     private static final java.util.Map<String, Long> NOTE_LAST = new java.util.HashMap<>();
-    private static final long NOTE_INTERVAL_MS = 500L;
 
     private static void noteOnce(String key, String what) {
         long now = System.currentTimeMillis();
         Long last = NOTE_LAST.get(key);
-        if (last != null && now - last < NOTE_INTERVAL_MS) return;
+        if (last != null && now - last < 500L) return;
         NOTE_LAST.put(key, now);
         VerdictDebug.log("FieldRenderer[%s] %s", key, what);
     }

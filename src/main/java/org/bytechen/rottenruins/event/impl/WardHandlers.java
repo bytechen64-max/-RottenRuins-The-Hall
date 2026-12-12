@@ -33,7 +33,6 @@ import org.bytechen.rottenruins.utils.SpellDamageUtil;
 public final class WardHandlers {
 
     private static final double SLASH_RANGE = 3.5d;
-    private static final double SLASH_MIN_DOT = 0.5d;
 
     private WardHandlers() {
     }
@@ -108,7 +107,7 @@ public final class WardHandlers {
             if (delta.lengthSqr() > SLASH_RANGE * SLASH_RANGE) {
                 continue;
             }
-            if (delta.normalize().dot(look) < SLASH_MIN_DOT) {
+            if (delta.normalize().dot(look) < 0.5d) {
                 continue;
             }
             result.add(target);

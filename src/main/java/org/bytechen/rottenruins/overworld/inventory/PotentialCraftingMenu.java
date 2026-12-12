@@ -42,8 +42,6 @@ public final class PotentialCraftingMenu extends AbstractContainerMenu {
     public static final int BUTTON_WIDTH = 60;
     public static final int BUTTON_HEIGHT = 18;
 
-    private static final int INVENTORY_Y = 182;
-    private static final int HOTBAR_Y = 236;
 
     private final Container container;
     private final ContainerData data;
@@ -94,11 +92,11 @@ public final class PotentialCraftingMenu extends AbstractContainerMenu {
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 addSlot(new Slot(playerInventory, column + row * 9 + 9,
-                        8 + column * 18, INVENTORY_Y + row * 18));
+                        8 + column * 18, 182 + row * 18));
             }
         }
         for (int column = 0; column < 9; column++) {
-            addSlot(new Slot(playerInventory, column, 8 + column * 18, HOTBAR_Y));
+            addSlot(new Slot(playerInventory, column, 8 + column * 18, 236));
         }
     }
 

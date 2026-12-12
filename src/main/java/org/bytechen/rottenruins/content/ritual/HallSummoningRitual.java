@@ -39,7 +39,6 @@ public final class HallSummoningRitual {
     /** 每次齐射的陨石数量。 */
     public static final int METEORS_PER_BURST = 2;
     /** 陨石生成高度（地表以上）。 */
-    private static final int METEOR_HEIGHT = 45;
 
     private static final int TOTAL_COLUMNS = (int) Math.round(Math.PI * RADIUS * RADIUS);
     private static final double GOLDEN_ANGLE = Math.PI * (3.0d - Math.sqrt(5.0d));
@@ -68,7 +67,7 @@ public final class HallSummoningRitual {
             BlockPos probe = new BlockPos(x, center.getY(), z);
             if (!level.isLoaded(probe)) continue;
             int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            double startY = ground + METEOR_HEIGHT + level.random.nextInt(15);
+            double startY = ground + 45 + level.random.nextInt(15);
             Vec3 spawn = new Vec3(x + 0.5d, startY, z + 0.5d);
             Vec3 velocity = new Vec3(level.random.nextDouble() * 0.2d - 0.1d, -1.1d,
                     level.random.nextDouble() * 0.2d - 0.1d);

@@ -19,7 +19,6 @@ import org.jetbrains.annotations.NotNull;
 public class ShieldWard extends CMagicBaseItem {
 
     private static final int BASE_CHARGES = 10;
-    private static final int CHARGES_PER_POWER = 3;
     private static final int DURATION = 600;
 
     public ShieldWard() {
@@ -35,7 +34,7 @@ public class ShieldWard extends CMagicBaseItem {
     public boolean cast(@NotNull ServerPlayer caster, @NotNull ItemStack stack,
                         @NotNull MagicCastContext ctx) {
         double power = MagicStats.spellPower(caster, stack);
-        int charges = BASE_CHARGES + (int) Math.floor(CHARGES_PER_POWER * power);
+        int charges = BASE_CHARGES + (int) Math.floor(3 * power);
         ShieldEffect.grant(caster, charges, DURATION);
 
         ServerLevel level = caster.serverLevel();

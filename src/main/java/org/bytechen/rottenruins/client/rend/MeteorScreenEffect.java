@@ -33,7 +33,6 @@ public final class MeteorScreenEffect {
 
     private MeteorScreenEffect() {}
 
-    private static final long DURATION_MS = 1900L;
     private static long startMillis = Long.MIN_VALUE;
     private static float seed;
     /** 爆炸点（世界坐标）：屏效的扩散中心由它投影得到。 */
@@ -50,7 +49,7 @@ public final class MeteorScreenEffect {
     public static float intensity() {
         if (startMillis == Long.MIN_VALUE) return 0f;
         long age = System.currentTimeMillis() - startMillis;
-        if (age < 0 || age > DURATION_MS) {
+        if (age < 0 || age > 1900L) {
             startMillis = Long.MIN_VALUE;
             return 0f;
         }

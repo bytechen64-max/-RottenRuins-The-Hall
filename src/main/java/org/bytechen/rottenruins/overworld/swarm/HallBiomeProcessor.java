@@ -39,9 +39,7 @@ public final class HallBiomeProcessor {
     private static ExecutorService IO_EXECUTOR;
 
     private static final int QUEUE_HARD_LIMIT = 10000;
-    private static final int MAX_PER_TICK = 40;
 
-    private static final int MAX_CACHED_CHUNKS = 2000;
 
     private HallBiomeProcessor() {}
 
@@ -64,7 +62,7 @@ public final class HallBiomeProcessor {
                     new LinkedHashMap<>(256, 0.75f, true) {
                         @Override
                         protected boolean removeEldestEntry(Map.Entry<ChunkPos, Map<BlockPos, String>> eldest) {
-                            return size() > MAX_CACHED_CHUNKS;
+                            return size() > 2000;
                         }
                     }
             );
@@ -178,7 +176,7 @@ public final class HallBiomeProcessor {
         int attempted = 0;
         Set<ChunkPos> dirtyChunks = new HashSet<>();
 
-        while (!st.taskQueue.isEmpty() && attempted < MAX_PER_TICK) {
+        while (!st.taskQueue.isEmpty() && attempted < 40) {
             SpreadTask task = st.taskQueue.poll();
             if (task == null) continue;
             attempted++;

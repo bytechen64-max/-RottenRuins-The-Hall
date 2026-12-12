@@ -46,7 +46,6 @@ import java.util.List;
 public final class CustomEffects {
 
     /** 每多少 tick 兜底同步一次（给"剩余时长"这类会变但没触发 dirty 的东西）。 */
-    private static final int RESYNC_INTERVAL = 40;
 
     private CustomEffects() {
     }
@@ -222,7 +221,7 @@ public final class CustomEffects {
             }
         }
 
-        if (changed || entity.tickCount % RESYNC_INTERVAL == 0) {
+        if (changed || entity.tickCount % 40 == 0) {
             syncToClients(entity, holder, changed);
         }
     }

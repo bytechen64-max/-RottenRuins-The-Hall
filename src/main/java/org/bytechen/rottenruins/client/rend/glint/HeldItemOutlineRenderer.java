@@ -29,19 +29,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class HeldItemOutlineRenderer {
-    private static final long RULE_SWITCH_DELAY_MILLIS = 200L;
-    private static final long ANIMATION_TIME_WRAP_TICKS = 240000L;
-    private static final float BLOOM_BLUR_PASS_RADIUS = 2.5F;
-    private static final float BLOOM_BLUR_KERNEL_RADIUS = 6.9230769F;
-    private static final float SMALL_BLOOM_FAST_PATH_RADIUS = 1.0F;
-    private static final int MIN_BLOOM_TARGET_SIZE = 64;
     // Increased from 8 to 28 to prevent outline clipping for items whose display
     // transform places them near the edge of the scissor rect (e.g. "handheld"
     // parent models with large first-person translations).
-    private static final int SCISSOR_BASE_PADDING = 28;
-    private static final int SCISSOR_BLOOM_PADDING = 4;
     private static final boolean ENABLE_COMPAT_DEBUG_LOG = Boolean.getBoolean("rotten_ruins.debugCompat");
-    private static final float OCULUS_HAND_DEPTH = 0.125F;
     private static final float[][] HAND_RENDER_BOUNDS_SAMPLES = createHandRenderBoundsSamples();
     @Nullable
     private static Object oculusHandRendererInstance;
@@ -184,7 +175,7 @@ public final class HeldItemOutlineRenderer {
                 || !(camera.getEntity() instanceof net.minecraft.world.entity.player.Player) || minecraft.gameMode == null) return;
 
         MultiBufferSource.BufferSource captureBufferSource = getEmbeddiumCaptureBufferSource();
-        Matrix4f scaledProjection = new Matrix4f().scale(1F, 1F, OCULUS_HAND_DEPTH)
+        Matrix4f scaledProjection = new Matrix4f().scale(1F, 1F, 0.125F)
                 .mul(gameRenderer.getProjectionMatrix(accessor.invokeGetFov(camera, tickDelta, false)));
         beginItemInHandRender(scaledProjection);
         int packedLight = minecraft.getEntityRenderDispatcher().getPackedLightCoords(camera.getEntity(), tickDelta);
@@ -255,7 +246,7 @@ public final class HeldItemOutlineRenderer {
     @Nullable private static ResolvedRenderState resolveCachedRenderState(CaptureState st, boolean en, ItemStack os, ItemStack ls) { HeldItemOutlineEffectProfile bp = HeldItemOutlineEffectProfile.captureCurrent(); long rev = HeldItemRuleManager.getRevision(); if (st.cachedBaseProfile != null && st.cachedRuleRevision == rev && st.cachedObservedHandEnabled == en && st.cachedBaseProfile.equals(bp) && ItemStack.isSameItemSameTags(st.cachedObservedResolvedStack, os)) return st.cachedResolvedState; st.cachedObservedHandEnabled = en; st.cachedObservedResolvedStack = os.copy(); st.cachedBaseProfile = bp; st.cachedRuleRevision = rev; HeldItemRuleManager.ResolvedMatch m = en && !ls.isEmpty() ? HeldItemRuleManager.resolveMatch(ls, bp) : HeldItemRuleManager.ResolvedMatch.NO_MATCH; st.cachedResolvedState = createResolvedRenderState(ls, m.profile()); return st.cachedResolvedState; }
     @Nullable private static HandEffectTarget toHandEffectTarget(InteractionHand h, @Nullable ResolvedRenderState s) { return s == null ? null : new HandEffectTarget(h, s.profile(), s.sampledColors()); }
     private static void completePendingTransition(CaptureState s) { s.lastEffectiveState = s.pendingState; s.pendingState = null; s.transitionEndMillis = 0L; }
-    private static void beginRenderTransition(CaptureState s, @Nullable ResolvedRenderState ns, long now) { ResolvedRenderState cs = s.lastEffectiveState; boolean cr = cs != null, nr = ns != null; boolean se = sameRenderedEffect(cs, ns); if (cr == nr && se) { s.lastEffectiveState = ns; s.pendingState = null; s.transitionEndMillis = 0L; return; } if (!HeldItemOutlineSettings.isRuleSwitchDelayEnabled()) { s.lastEffectiveState = ns; s.pendingState = null; s.transitionEndMillis = 0L; return; } s.pendingState = ns; s.transitionEndMillis = now + RULE_SWITCH_DELAY_MILLIS; }
+    private static void beginRenderTransition(CaptureState s, @Nullable ResolvedRenderState ns, long now) { ResolvedRenderState cs = s.lastEffectiveState; boolean cr = cs != null, nr = ns != null; boolean se = sameRenderedEffect(cs, ns); if (cr == nr && se) { s.lastEffectiveState = ns; s.pendingState = null; s.transitionEndMillis = 0L; return; } if (!HeldItemOutlineSettings.isRuleSwitchDelayEnabled()) { s.lastEffectiveState = ns; s.pendingState = null; s.transitionEndMillis = 0L; return; } s.pendingState = ns; s.transitionEndMillis = now + 200L; }
     private static boolean sameRenderedEffect(@Nullable ResolvedRenderState a, @Nullable ResolvedRenderState b) { if (a == b) return true; if (a == null || b == null) return false; return a.profile().equals(b.profile()) && sameSampledColors(a.sampledColors(), b.sampledColors()); }
     private static boolean sameSampledColors(HeldItemOutlineColorSampler.SampledColors a, HeldItemOutlineColorSampler.SampledColors b) { if (a == b) return true; if (a == null || b == null || a.size() != b.size()) return false; for (int i = 0; i < a.size(); i++) { float[] ca = a.color(i), cb = b.color(i); if (ca.length != cb.length) return false; for (int j = 0; j < ca.length; j++) if (Float.compare(ca[j], cb[j]) != 0) return false; } return true; }
     private static CaptureState stateFor(InteractionHand h) { return h == InteractionHand.MAIN_HAND ? MAIN_HAND_STATE : OFF_HAND_STATE; }
@@ -267,8 +258,8 @@ public final class HeldItemOutlineRenderer {
     }
 
     private static void ensureBloomTargets(RenderTarget mt, HeldItemOutlineEffectProfile p) {
-        int bw = Math.max(MIN_BLOOM_TARGET_SIZE, Math.max(1, mt.width / Math.max(1, p.bloomResolution().downsampleFactor())));
-        int bh = Math.max(MIN_BLOOM_TARGET_SIZE, Math.max(1, mt.height / Math.max(1, p.bloomResolution().downsampleFactor())));
+        int bw = Math.max(64, Math.max(1, mt.width / Math.max(1, p.bloomResolution().downsampleFactor())));
+        int bh = Math.max(64, Math.max(1, mt.height / Math.max(1, p.bloomResolution().downsampleFactor())));
         if (bloomBlurTargetA == null) { bloomBlurTargetA = new TextureTarget(bw, bh, false, Minecraft.ON_OSX); bloomBlurTargetA.setFilterMode(9729); } else if (bloomBlurTargetA.width != bw || bloomBlurTargetA.height != bh) { bloomBlurTargetA.resize(bw, bh, Minecraft.ON_OSX); bloomBlurTargetA.setFilterMode(9729); }
         if (bloomBlurTargetB == null) { bloomBlurTargetB = new TextureTarget(bw, bh, false, Minecraft.ON_OSX); bloomBlurTargetB.setFilterMode(9729); } else if (bloomBlurTargetB.width != bw || bloomBlurTargetB.height != bh) { bloomBlurTargetB.resize(bw, bh, Minecraft.ON_OSX); bloomBlurTargetB.setFilterMode(9729); }
         if (bloomBlurNearTarget == null) { bloomBlurNearTarget = new TextureTarget(bw, bh, false, Minecraft.ON_OSX); bloomBlurNearTarget.setFilterMode(9729); } else if (bloomBlurNearTarget.width != bw || bloomBlurNearTarget.height != bh) { bloomBlurNearTarget.resize(bw, bh, Minecraft.ON_OSX); bloomBlurNearTarget.setFilterMode(9729); }
@@ -325,11 +316,11 @@ public final class HeldItemOutlineRenderer {
         RenderSystem.disableBlend();
         if (bs.getUniform("ScreenSize") != null) bs.getUniform("ScreenSize").set((float) bloomBlurTargetA.width, (float) bloomBlurTargetA.height);
         float nr = Math.max(1F, 1.2F + p.width() * 0.35F), fr = Math.max(1F, p.bloomRadius() * 3.25F);
-        int fp = Mth.clamp((int) Math.ceil(fr / BLOOM_BLUR_PASS_RADIUS), HeldItemOutlineSettings.MIN_BLOOM_MAX_PASSES, p.bloomMaxPasses());
+        int fp = Mth.clamp((int) Math.ceil(fr / 2.5F), HeldItemOutlineSettings.MIN_BLOOM_MAX_PASSES, p.bloomMaxPasses());
         float fpr = fr / fp;
         ScissorRect bsr = scaleScissorRect(sr, omt, bloomBlurTargetA);
         int nt = applyBlurChain(bs, omt.getColorTextureId(), bloomBlurTargetA, bloomBlurNearTarget, nr, 1, bsr);
-        int ft = (p.bloomRadius() <= SMALL_BLOOM_FAST_PATH_RADIUS && fp <= 2) ? nt : applyBlurChain(bs, omt.getColorTextureId(), bloomBlurTargetA, bloomBlurTargetB, fpr, fp, bsr);
+        int ft = (p.bloomRadius() <= 1.0F && fp <= 2) ? nt : applyBlurChain(bs, omt.getColorTextureId(), bloomBlurTargetA, bloomBlurTargetB, fpr, fp, bsr);
         mt.bindWrite(true); RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc();
         bls.setSampler("DiffuseSampler", omt.getColorTextureId()); bls.setSampler("NearBlurSampler", nt); bls.setSampler("FarBlurSampler", ft);
         if (bls.getUniform("OutlineColor") != null) bls.getUniform("OutlineColor").set(p.red(), p.green(), p.blue(), 1F);
@@ -359,8 +350,8 @@ public final class HeldItemOutlineRenderer {
         int x1 = Mth.ceil((Mth.clamp(maxX, -1.3F, 1.3F) * 0.5F + 0.5F) * mt.width), y1 = Mth.ceil((Mth.clamp(maxY, -1.3F, 1.3F) * 0.5F + 0.5F) * mt.height);
         ScissorRect pr = ScissorRect.fromCorners(x0, y0, x1, y1, mt.width, mt.height);
         if (pr == null) return null;
-        int pad = SCISSOR_BASE_PADDING;
-        if (rs != null) { pad += Mth.ceil(rs.profile().width() * 10F + rs.profile().softness() * 12F); if (rs.profile().bloom()) pad += Mth.ceil(BLOOM_BLUR_KERNEL_RADIUS * (rs.profile().bloomRadius() <= SMALL_BLOOM_FAST_PATH_RADIUS && Mth.clamp((int) Math.ceil(Math.max(1F, rs.profile().bloomRadius() * 3.25F) / BLOOM_BLUR_PASS_RADIUS), HeldItemOutlineSettings.MIN_BLOOM_MAX_PASSES, rs.profile().bloomMaxPasses()) <= 2 ? Math.max(1F, 1.2F + rs.profile().width() * 0.35F) : Math.max(1F, rs.profile().bloomRadius() * 3.25F)) * rs.profile().bloomResolution().downsampleFactor()) + SCISSOR_BLOOM_PADDING; }
+        int pad = 28;
+        if (rs != null) { pad += Mth.ceil(rs.profile().width() * 10F + rs.profile().softness() * 12F); if (rs.profile().bloom()) pad += Mth.ceil(6.9230769F * (rs.profile().bloomRadius() <= 1.0F && Mth.clamp((int) Math.ceil(Math.max(1F, rs.profile().bloomRadius() * 3.25F) / 2.5F), HeldItemOutlineSettings.MIN_BLOOM_MAX_PASSES, rs.profile().bloomMaxPasses()) <= 2 ? Math.max(1F, 1.2F + rs.profile().width() * 0.35F) : Math.max(1F, rs.profile().bloomRadius() * 3.25F)) * rs.profile().bloomResolution().downsampleFactor()) + 4; }
         return pr.expand(pad, mt.width, mt.height);
     }
 
@@ -386,7 +377,7 @@ public final class HeldItemOutlineRenderer {
 
     private static void applySamplePalette(ShaderInstance s, HeldItemOutlineColorSampler.SampledColors sc, HeldItemOutlineEffectProfile p) { int sz = Math.max(0, Math.min(8, sc.size())); if (sz <= 0) { setPaletteColor(s, 0, new float[]{p.red(), p.green(), p.blue()}); setPaletteColor(s, 1, new float[]{p.secondaryRed(), p.secondaryGreen(), p.secondaryBlue()}); sz = 2; } else { for (int i = 0; i < 8; i++) setPaletteColor(s, i, sc.color(Math.min(i, sz - 1))); } if (s.getUniform("PaletteSize") != null) s.getUniform("PaletteSize").set((float) sz); }
     private static void setPaletteColor(ShaderInstance s, int i, float[] c) { if (s.getUniform("PaletteColor" + i) != null) s.getUniform("PaletteColor" + i).set(c[0], c[1], c[2], 1F); }
-    private static float resolveAnimationTime(Minecraft mc) { if (mc.level == null) return 0F; long wgt = Math.floorMod(mc.level.getGameTime(), ANIMATION_TIME_WRAP_TICKS); return (wgt + mc.getFrameTime()) * 0.05F; }
+    private static float resolveAnimationTime(Minecraft mc) { if (mc.level == null) return 0F; long wgt = Math.floorMod(mc.level.getGameTime(), 240000L); return (wgt + mc.getFrameTime()) * 0.05F; }
 
     public record HandEffectTarget(InteractionHand hand, HeldItemOutlineEffectProfile profile, HeldItemOutlineColorSampler.SampledColors sampledColors) {}
     private record ResolvedRenderState(HeldItemOutlineEffectProfile profile, HeldItemOutlineColorSampler.SampledColors sampledColors) {}

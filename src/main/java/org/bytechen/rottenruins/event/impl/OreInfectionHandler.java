@@ -20,9 +20,7 @@ import java.util.Map;
 public final class OreInfectionHandler {
 
     private static final int INTERVAL = 40;
-    private static final int SAMPLES = 32;
     private static final int RADIUS = 24;
-    private static final float CHANCE = 0.12F;
 
     private static final class Holder {
             private static final Map<Block, Block> HOSTILE = Map.ofEntries(
@@ -58,7 +56,7 @@ public final class OreInfectionHandler {
         }
         RandomSource random = level.random;
         for (ServerPlayer player : level.players()) {
-            for (int i = 0; i < SAMPLES; i++) {
+            for (int i = 0; i < 32; i++) {
                 BlockPos pos = player.blockPosition().offset(
                         random.nextInt(RADIUS * 2 + 1) - RADIUS,
                         random.nextInt(32) - 16,
@@ -71,7 +69,7 @@ public final class OreInfectionHandler {
     private static void tryInfect(ServerLevel level, BlockPos pos, RandomSource random) {
         BlockState state = level.getBlockState(pos);
         Block replacement = Holder.HOSTILE.get(state.getBlock());
-        if (replacement == null || random.nextFloat() >= CHANCE) {
+        if (replacement == null || random.nextFloat() >= 0.12F) {
             return;
         }
         if (!touchesHallStone(level, pos)) {

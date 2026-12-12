@@ -52,7 +52,6 @@ public class ShieldRenderer extends EntityRenderer<ShieldEntity> {
     );
 
     private static final Map<Integer, List<Vector3f>> ICOSA_CACHE = new ConcurrentHashMap<>();
-    private static final int SUBDIVISION = 2;
 
     public ShieldRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
@@ -89,7 +88,7 @@ public class ShieldRenderer extends EntityRenderer<ShieldEntity> {
     }
 
     private static List<Vector3f> getIcosaVertices() {
-        return ICOSA_CACHE.computeIfAbsent(SUBDIVISION, level -> {
+        return ICOSA_CACHE.computeIfAbsent(2, level -> {
             List<Vector3f> result = new ArrayList<>();
             float t = (float) ((1.0 + Math.sqrt(5.0)) / 2.0);
 

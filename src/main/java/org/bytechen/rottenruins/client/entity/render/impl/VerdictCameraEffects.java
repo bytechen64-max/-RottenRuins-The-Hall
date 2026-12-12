@@ -18,9 +18,6 @@ import org.bytechen.rottenruins.overworld.registry.items.verdict.VerdictFeedback
 public final class VerdictCameraEffects {
 
     private static final float SHAKE_ANGLE = 1.35f;
-    private static final float ROLL_SCALE = 0.6f;
-    private static final float SHAKE_DECAY = 0.80f;
-    private static final float FOV_DECAY = 0.86f;
 
     private VerdictCameraEffects() {}
 
@@ -40,7 +37,7 @@ public final class VerdictCameraEffects {
         if (partial == lastShakePartial) return;
         lastShakePartial = partial;
 
-        float strength = VerdictFeedback.consumeShake(player.getUUID(), SHAKE_DECAY);
+        float strength = VerdictFeedback.consumeShake(player.getUUID(), 0.80f);
         if (strength <= 0.004f) return;
 
         // 全局时间推进：不依赖玩家实体 tick（相机事件本身每帧一次，是更稳的驱动源）
@@ -54,7 +51,7 @@ public final class VerdictCameraEffects {
 
         event.setPitch(event.getPitch() + ny * SHAKE_ANGLE * env);
         event.setYaw(event.getYaw() + nx * SHAKE_ANGLE * env);
-        event.setRoll(event.getRoll() + nx * SHAKE_ANGLE * ROLL_SCALE * env);
+        event.setRoll(event.getRoll() + nx * SHAKE_ANGLE * 0.6f * env);
     }
 
     /** FOV 用 += 而非 =：原版此前已算好基础 FOV（疾跑/速度效果），覆盖会全吃掉；usedConfiguredFov() 为 false 的趟既不加也不消耗。 */
@@ -69,7 +66,7 @@ public final class VerdictCameraEffects {
         if (partial == lastFovPartial) return;
         lastFovPartial = partial;
 
-        float kick = VerdictFeedback.consumeFovKick(player.getUUID(), FOV_DECAY);
+        float kick = VerdictFeedback.consumeFovKick(player.getUUID(), 0.86f);
         if (Math.abs(kick) <= 0.02f) return;
 
         event.setFOV(event.getFOV() + kick);

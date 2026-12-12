@@ -54,25 +54,15 @@ import java.util.function.Consumer;
 public class ScoutEntity extends BaseUlceratedEntity {
 
     /** 攀爬时每 tick 的上升速度（格） */
-    private static final double CLIMB_SPEED = 0.2D;
     /** 起爬门槛（格）：还没挂在墙上时，目标要高过自身该值才开始爬 */
-    private static final double CLIMB_TRIGGER_HEIGHT = 0.5D;
     /** 目标的水平距离超过该值（格）时交给寻路，不做贴墙攀爬 */
-    private static final double CLIMB_MAX_DISTANCE = 6.0D;
     /** 墙体探测范围（格） */
-    private static final double CLIMB_PROBE_RANGE = 3.0D;
     /** 墙体探测步长（格） */
-    private static final double CLIMB_PROBE_STEP = 0.25D;
     /** 判定「已贴墙」的探测距离（格） */
-    private static final double CLIMB_CONTACT_DISTANCE = 0.5D;
     /** 探测碰撞箱的抬升量（格）——贴着脚下平面探测，避免把地面当成墙 */
-    private static final double CLIMB_PROBE_LIFT = 0.1D;
     /** 越过墙沿后允许继续上蹭的 tick 数（用来翻上墙顶） */
-    private static final int CLIMB_MOUNT_TICKS = 8;
     /** 贴墙攀爬时朝墙推进的速度（格/tick） */
-    private static final double CLIMB_PRESS_SPEED = 0.12D;
     /** 还没贴到墙时朝目标方向靠近的速度（格/tick） */
-    private static final double CLIMB_APPROACH_SPEED = 0.12D;
 
     /** 本 tick 是否正在攀爬（用于 {@link #onClimbable()}） */
     private boolean climbing;
@@ -87,34 +77,26 @@ public class ScoutEntity extends BaseUlceratedEntity {
     /** 搜索同类的水平半径（格） */
     private static final double GATHER_SEARCH_RADIUS = 12.0D;
     /** 搜索同类的垂直半径（格） */
-    private static final double GATHER_SEARCH_HEIGHT = 6.0D;
     /** 合体需要的斥候数量 */
     private static final int MERGE_COUNT = 5;
     /** 判定「已聚到一起」的水平距离（格）：略大于拥挤时的实际间距 */
-    private static final double MERGE_RADIUS = 4.0D;
     /** 判定「已聚到一起」允许的高度差（格） */
-    private static final double MERGE_HEIGHT = 2.0D;
     /** 走到聚团中心点这么近就停下，避免互相推挤 */
-    private static final double GATHER_HOLD_RADIUS = 1.2D;
     /** 聚集时的寻路速度倍率 */
-    private static final double GATHER_PATH_SPEED = 1.0D;
     /** 寻路没动起来时直接推的速度（格/tick） */
-    private static final double GATHER_PUSH_SPEED = 0.08D;
     /** 判定「没在动」的水平速度平方阈值 */
     private static final double GATHER_STUCK_SPEED_SQR = 1.0E-4D;
     /** 聚团中心点超出该距离（格）才重新寻路 */
-    private static final double GATHER_REPATH_DISTANCE = 3.0D;
     /** 聚集寻路的常规重算间隔（tick）。 */
-    private static final int GATHER_REPATH_COOLDOWN = 10;
 
     /** 搜索半径平方（避免重复相乘） */
     private static final double GATHER_SEARCH_RADIUS_SQR = GATHER_SEARCH_RADIUS * GATHER_SEARCH_RADIUS;
     /** 聚在一起后的停止半径平方 */
-    private static final double GATHER_HOLD_RADIUS_SQR = GATHER_HOLD_RADIUS * GATHER_HOLD_RADIUS;
+    private static final double GATHER_HOLD_RADIUS_SQR = 1.2D * 1.2D;
     /** 判定聚到一起的距离平方 */
-    private static final double MERGE_RADIUS_SQR = MERGE_RADIUS * MERGE_RADIUS;
+    private static final double MERGE_RADIUS_SQR = 4.0D * 4.0D;
     /** 重新寻路阈值平方 */
-    private static final double GATHER_REPATH_SQR = GATHER_REPATH_DISTANCE * GATHER_REPATH_DISTANCE;
+    private static final double GATHER_REPATH_SQR = 3.0D * 3.0D;
 
     /** 连续处于水中的 tick 数；独立于聚集和追击 AI。 */
     private int metamorphosisTicks;
@@ -312,16 +294,16 @@ public class ScoutEntity extends BaseUlceratedEntity {
                     || this.distanceToSqr(this.lastGatherPathX, this.lastGatherPathY, this.lastGatherPathZ)
                             > GATHER_REPATH_SQR)) {
             boolean found = this.getNavigation()
-                    .moveTo(this.gatherCenterX, this.getY(), this.gatherCenterZ, GATHER_PATH_SPEED);
+                    .moveTo(this.gatherCenterX, this.getY(), this.gatherCenterZ, 1.0D);
             this.lastGatherPathX = this.gatherCenterX;
             this.lastGatherPathY = this.getY();
             this.lastGatherPathZ = this.gatherCenterZ;
             if (found) {
                 this.gatherRepathFailures = 0;
-                this.gatherRepathCooldown = GATHER_REPATH_COOLDOWN;
+                this.gatherRepathCooldown = 10;
             } else {
                 this.gatherRepathFailures = Math.min(this.gatherRepathFailures + 1, 4);
-                this.gatherRepathCooldown = GATHER_REPATH_COOLDOWN << this.gatherRepathFailures;
+                this.gatherRepathCooldown = 10 << this.gatherRepathFailures;
             }
         }
 
@@ -329,9 +311,9 @@ public class ScoutEntity extends BaseUlceratedEntity {
         if (this.getDeltaMovement().horizontalDistanceSqr() < GATHER_STUCK_SPEED_SQR
                 && !this.horizontalCollision) {
             double dist = Math.sqrt(distSqr);
-            this.setDeltaMovement(dx / dist * GATHER_PUSH_SPEED,
+            this.setDeltaMovement(dx / dist * 0.08D,
                     this.getDeltaMovement().y,
-                    dz / dist * GATHER_PUSH_SPEED);
+                    dz / dist * 0.08D);
         }
     }
 
@@ -341,7 +323,7 @@ public class ScoutEntity extends BaseUlceratedEntity {
      * @return 是否应该继续聚集（false = 附近没有同伴 / 已经合体）
      */
     private boolean scanIdleScouts() {
-        AABB area = this.getBoundingBox().inflate(GATHER_SEARCH_RADIUS, GATHER_SEARCH_HEIGHT, GATHER_SEARCH_RADIUS);
+        AABB area = this.getBoundingBox().inflate(GATHER_SEARCH_RADIUS, 6.0D, GATHER_SEARCH_RADIUS);
         List<ScoutEntity> candidates =
                 this.level().getEntitiesOfClass(ScoutEntity.class, area, this::isGatherable);
 
@@ -358,7 +340,7 @@ public class ScoutEntity extends BaseUlceratedEntity {
             sumZ += other.getZ();
             groupNum++;
 
-            if (distSqr <= MERGE_RADIUS_SQR && Math.abs(other.getY() - this.getY()) <= MERGE_HEIGHT) {
+            if (distSqr <= MERGE_RADIUS_SQR && Math.abs(other.getY() - this.getY()) <= 2.0D) {
                 if (group == null) group = new ArrayList<>(MERGE_COUNT);
                 group.add(other);
                 if (++groupSize >= MERGE_COUNT) break; // 够了就不再遍历
@@ -511,7 +493,7 @@ public class ScoutEntity extends BaseUlceratedEntity {
 
         // 已经挂在墙上时，只要目标还在上方就继续爬；在地面时则要求目标明显更高
         double heightDiff = target.getY() - this.getY();
-        if (heightDiff <= (wasClimbing ? 0.0D : CLIMB_TRIGGER_HEIGHT)) {
+        if (heightDiff <= (wasClimbing ? 0.0D : 0.5D)) {
             this.climbTransitionTicks = 0;
             return;
         }
@@ -519,7 +501,7 @@ public class ScoutEntity extends BaseUlceratedEntity {
         Vec3 dir = new Vec3(target.getX() - this.getX(), 0.0D, target.getZ() - this.getZ());
         double horizontalDistSqr = dir.horizontalDistanceSqr();
         if (horizontalDistSqr < 1.0E-4D // 正处于目标正下方
-                || horizontalDistSqr > CLIMB_MAX_DISTANCE * CLIMB_MAX_DISTANCE) { // 太远 → 交给寻路
+                || horizontalDistSqr > 6.0D * 6.0D) { // 太远 → 交给寻路
             this.climbTransitionTicks = 0;
             return;
         }
@@ -530,17 +512,17 @@ public class ScoutEntity extends BaseUlceratedEntity {
 
         if (wallDistance >= 0.0D) {
             this.climbTransitionTicks = 0;
-            if (wallDistance <= CLIMB_CONTACT_DISTANCE) {
+            if (wallDistance <= 0.5D) {
                 climbUp(flat, delta); // 贴墙 → 向上爬
             } else {
                 // 还没贴到墙 → 朝目标方向走过去
-                this.setDeltaMovement(flat.x * CLIMB_APPROACH_SPEED, delta.y, flat.z * CLIMB_APPROACH_SPEED);
+                this.setDeltaMovement(flat.x * 0.12D, delta.y, flat.z * 0.12D);
             }
             return;
         }
 
         // 前方已经没有墙：刚爬过墙沿的话再上蹭几下，好翻上墙顶
-        if (wasClimbing && !this.onGround() && this.climbTransitionTicks < CLIMB_MOUNT_TICKS) {
+        if (wasClimbing && !this.onGround() && this.climbTransitionTicks < 8) {
             this.climbTransitionTicks++;
             climbUp(flat, delta);
         }
@@ -548,9 +530,9 @@ public class ScoutEntity extends BaseUlceratedEntity {
 
     /** 贴墙向上爬：朝墙推进 + 上升，并清空摔落距离 */
     private void climbUp(Vec3 flat, Vec3 delta) {
-        this.setDeltaMovement(flat.x * CLIMB_PRESS_SPEED,
-                Math.max(delta.y, CLIMB_SPEED),
-                flat.z * CLIMB_PRESS_SPEED);
+        this.setDeltaMovement(flat.x * 0.12D,
+                Math.max(delta.y, 0.2D),
+                flat.z * 0.12D);
         this.fallDistance = 0.0F;
         this.climbing = true;
     }
@@ -562,8 +544,8 @@ public class ScoutEntity extends BaseUlceratedEntity {
      * @return 探测到的墙体距离（格），前方没有墙则返回 {@code -1}
      */
     private double probeWallDistance(Vec3 dir) {
-        for (double d = CLIMB_PROBE_STEP; d <= CLIMB_PROBE_RANGE; d += CLIMB_PROBE_STEP) {
-            AABB probe = this.getBoundingBox().move(dir.x * d, CLIMB_PROBE_LIFT, dir.z * d);
+        for (double d = 0.25D; d <= 3.0D; d += 0.25D) {
+            AABB probe = this.getBoundingBox().move(dir.x * d, 0.1D, dir.z * d);
             if (!this.level().noCollision(this, probe)) return d;
         }
         return -1.0D;

@@ -12,20 +12,8 @@ import org.bytechen.rottenruins.config.data.SplendidingConfig;
 public final class VerdictTuning {
 
     // ── 默认值：配置不可用时一律回落到"标准档" ──
-    private static final boolean DEFAULT_SKILLS = true;
-    private static final boolean DEFAULT_BEAM = true;
-    private static final boolean DEFAULT_DASH = true;
-    private static final boolean DEFAULT_FIELD = true;
-    private static final float DEFAULT_BRIGHTNESS = 1.0f;
-    private static final float DEFAULT_DASH_DISTANCE = 1.0f;
-    private static final float DEFAULT_FIELD_RADIUS = 1.0f;
-    private static final float DEFAULT_FIELD_RATE = 1.0f;
-    private static final float DEFAULT_COOLDOWN_SECONDS = 1.5f;
-    private static final float DEFAULT_STACK_SCALE = 1.0f;
 
     /** 冷却秒数的合理区间：0.5 秒（近乎无冷却）~ 30 秒。 */
-    private static final float MIN_COOLDOWN_SECONDS = 0.5f;
-    private static final float MAX_COOLDOWN_SECONDS = 30.0f;
     /** 倍率类配置的区间：0（关闭该效果）~ 5（极端加强）。 */
     private static final float MAX_SCALE = 5.0f;
 
@@ -77,36 +65,36 @@ public final class VerdictTuning {
 
     /** 整套技能是否启用。false 时右键退回原版剑行为。 */
     public static boolean skillsEnabled() {
-        return flag(c -> c.verdictSkillsEnabled, DEFAULT_SKILLS);
+        return flag(c -> c.verdictSkillsEnabled, (true));
     }
 
     public static boolean beamEnabled() {
-        return skillsEnabled() && flag(c -> c.verdictBeamEnabled, DEFAULT_BEAM);
+        return skillsEnabled() && flag(c -> c.verdictBeamEnabled, (true));
     }
 
     public static boolean dashEnabled() {
-        return skillsEnabled() && flag(c -> c.verdictDashEnabled, DEFAULT_DASH);
+        return skillsEnabled() && flag(c -> c.verdictDashEnabled, (true));
     }
 
     public static boolean fieldEnabled() {
-        return skillsEnabled() && flag(c -> c.verdictFieldEnabled, DEFAULT_FIELD);
+        return skillsEnabled() && flag(c -> c.verdictFieldEnabled, (true));
     }
 
     // ── 数值 ────────────────────────────────────────────────────────
 
     /** 光柱亮度倍率（1.0 = 默认）。 */
     public static float beamBrightness() {
-        return scale(c -> c.verdictBeamBrightness, DEFAULT_BRIGHTNESS, 0f, MAX_SCALE);
+        return scale(c -> c.verdictBeamBrightness, 1.0f, 0f, MAX_SCALE);
     }
 
     /** 突进距离倍率（1.0 = 地表 12 格）。 */
     public static float dashDistanceScale() {
-        return scale(c -> c.verdictDashDistanceScale, DEFAULT_DASH_DISTANCE, 0f, MAX_SCALE);
+        return scale(c -> c.verdictDashDistanceScale, 1.0f, 0f, MAX_SCALE);
     }
 
     /** 领域半径倍率（1.0 = 地表 6 格）。 */
     public static float fieldRadiusScale() {
-        return scale(c -> c.verdictFieldRadiusScale, DEFAULT_FIELD_RADIUS, 0f, MAX_SCALE);
+        return scale(c -> c.verdictFieldRadiusScale, 1.0f, 0f, MAX_SCALE);
     }
 
     /**
@@ -115,19 +103,19 @@ public final class VerdictTuning {
      * {@code VerdictFieldEntity.SWORD_INTERVAL}。</p>
      */
     public static float fieldRate() {
-        return scale(c -> c.verdictFieldRate, DEFAULT_FIELD_RATE, 0f, MAX_SCALE);
+        return scale(c -> c.verdictFieldRate, 1.0f, 0f, MAX_SCALE);
     }
 
     /** 共享冷却池的基础冷却（tick）。 */
     public static int baseCooldownTicks() {
-        float seconds = scale(c -> c.verdictCooldownSeconds, DEFAULT_COOLDOWN_SECONDS,
-                MIN_COOLDOWN_SECONDS, MAX_COOLDOWN_SECONDS);
+        float seconds = scale(c -> c.verdictCooldownSeconds, 1.5f,
+                0.5f, 30.0f);
         return Math.max(1, Math.round(seconds * 20f));
     }
 
     /** 裁决层数的每层增益倍率（0 = 完全关掉层数机制）。 */
     public static float stackScale() {
-        return scale(c -> c.verdictStackScale, DEFAULT_STACK_SCALE, 0f, MAX_SCALE);
+        return scale(c -> c.verdictStackScale, 1.0f, 0f, MAX_SCALE);
     }
 
     /** 领域每次出剑同时锁定的目标数上界（1 ~ 6）。 */

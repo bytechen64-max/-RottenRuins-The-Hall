@@ -24,13 +24,10 @@ public final class TooltipShaders {
     private TooltipShaders() {}
 
     /** 热羽特征尺寸（GUI 像素）：调大 = 大团热浪，调小 = 细密丝；是像素而非 uv，面板变大粗细不变。 */
-    private static final float THERMAL_SCALE = 96.0F;
 
     /** 对流速度（噪声空间/秒）：约 15 GUI 像素/秒的上升。 */
-    private static final float THERMAL_SPEED = 0.16F;
 
     /** 细胞网络的叠加层数：4 层已经够密，再加会明显吃 GPU（每像素 13 条线 × 层数）。 */
-    private static final float NETWORK_LAYERS = 4.0F;
 
     /** 这个 key 现在能不能画；false 时调用方要退回纯色底板（着色器加载失败不该变成一块透明玻璃）。 */
     public static boolean isReady(String key) {
@@ -56,8 +53,8 @@ public final class TooltipShaders {
         if (shader == null) return;
 
         set1(shader, "uTime", time);
-        set1(shader, "uSpeed", THERMAL_SPEED);
-        set1(shader, "uScale", THERMAL_SCALE);
+        set1(shader, "uSpeed", 0.16F);
+        set1(shader, "uScale", 96.0F);
         set1(shader, "uIntensity", spec.intensity());
         set2(shader, "uPanelSize", w, h);
         set4(shader, "uBaseColor", spec.baseColor());
@@ -76,7 +73,7 @@ public final class TooltipShaders {
 
         set1(shader, "uTime", time);
         set1(shader, "uIntensity", spec.intensity());
-        set1(shader, "uLayers", NETWORK_LAYERS);
+        set1(shader, "uLayers", 4.0F);
         set2(shader, "uPanelSize", w, h);
         set4(shader, "uBaseColor", spec.baseColor());
         set4(shader, "uFlowColor", spec.flowColor());

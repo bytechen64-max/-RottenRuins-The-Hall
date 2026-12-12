@@ -35,17 +35,13 @@ public class CrimsonVowFieldRenderer extends EntityRenderer<CrimsonVowFieldEntit
 
     private static final float CORE_SIZE = CrimsonVowFieldEntity.CORE_SIZE;
     /** 立方体中心离地高度 / 半边长：核心小了一半（半边长 7.5 → 3.75）后这个系数必须跟着调大，取 1.65 让底面离地 0.65 个半边长 ≈ 2.4 格，明显悬空又仍在光柱高度区间里。 */
-    private static final float CORE_LIFT = 1.65f;
 
     /** 核心渐变的两端颜色（需求："拥有紫色和粉色的颜色交替渐变"）：⚠️ 这是<b>染色用的乘数</b>（见 fsh 第 ⑦ 段的 {@code mix(vec3(1), grad, .55)}）而不是最终像素色，取值要比"看起来该有的颜色"更饱和一档，按最终色去取会被压成两片接近的淡紫（离屏对照过）。 */
     private static final float[] CORE_GRAD_PURPLE = { 0.54f, 0.09f, 1.00f };
     private static final float[] CORE_GRAD_PINK   = { 1.00f, 0.32f, 0.71f };
     /** 紫粉交替的额外漂移速度（周期/秒）：取 0.35 约 3 秒一个来回，比自转慢，不会和自转抢注意力。 */
-    private static final float CORE_GRAD_RATE = 0.35f;
 
     /** 扭曲柱半径 / 法阵半径。比法阵略小：柱壁落在阵内，读起来才像"从阵里升起来的"。 */
-    private static final float WARP_RADIUS_RATIO = 0.94f;
-    private static final float BEAM_RADIUS_RATIO = 0.34f;
 
     public CrimsonVowFieldRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
@@ -105,38 +101,26 @@ public class CrimsonVowFieldRenderer extends EntityRenderer<CrimsonVowFieldEntit
         float beamIntensity() {
             float fadeIn = Mth.clamp(intensity, 0f, 1f);
             float fall = Mth.clamp(beamFall, 0f, 1f);
-            float imp = Mth.clamp(impactElapsed / BEAM_LINGER_TICKS, 0f, 1f);
+            float imp = Mth.clamp(impactElapsed / 28f, 0f, 1f);
             return Math.min(0.18f + 0.82f * fall, 1f - imp) * fadeIn;
         }
     }
 
     /** 终末光柱的余晖时长（tick）：28 tick ≈ 1.4 秒，够 Muzzle 爆闪"啪"一下再收掉，又不至于盖住地形被撕开的画面。 */
-    private static final float BEAM_LINGER_TICKS = 28f;
 
     /**
      * 光柱三层各自的半径 / 法阵半径：软光晕 0.32（最宽最淡）、主体 0.245（电弧与下扫环）、白热核 0.075。等粗的发光管没有层次也就没有体积，三层共用一个 program 只是 uniform 不同。
      */
-    private static final float BEAM_HALO_RATIO = 0.32f;
-    private static final float BEAM_BODY_RATIO = 0.245f;
-    private static final float BEAM_CORE_RATIO = 0.075f;
 
     /** 柱身锥度：顶面半径 / 底面半径。上细下粗才读得出"从上来"。 */
-    private static final float BEAM_TOP_TAPER = 0.62f;
 
     /** 轮廓波动强度（传给 {@code uBeamWobble}），按层给：振幅 = {@code uBeamWobble * 半径}。需求是<b>边缘有波动感</b>而不是"柱子本身在扭"，所以外沿 0.26、芯 0.05（给 0.55 时侧影会变成"毛毛虫"，离屏预览里一眼可见）。 */
-    private static final float BEAM_WOBBLE_HALO = 0.26f;
-    private static final float BEAM_WOBBLE_BODY = 0.18f;
-    private static final float BEAM_WOBBLE_CORE = 0.05f;
 
     /** 沿高度的分环数：波动推的是<b>顶点</b>，只有上下两条棱边的话侧影仍是直线；24 环 × 56 段 ≈ 2688 个三角形，每环约 1.5 格高。 */
-    private static final int BEAM_RINGS = 24;
 
     /** 天顶裂口的半径 / 法阵半径：必须比法阵大一圈（2.1 倍）才像"天被捅开"，高度取 {@code BEAM_TOP + BEAM_LENGTH + 6} —— 正好在光柱起点上方，光柱像是从那个洞里抽出来的。 */
-    private static final float PORTAL_RADIUS_RATIO = 2.1f;
 
     /** 预警段幽灵柱的前缘落点高度 / BEAM_TOP（预警结束时停在 28% 高，不触地）。 */
-    private static final float GHOST_DESCEND = 0.72f;
-    private static final float GHOST_SPAN = 22.0f;
 
     /** 由一个法阵实体算出这一帧的全部参数：所有随时间变化的量都吃 {@code partialTick}，否则 20Hz 的推进在 144fps 上会是明显的台阶。 */
     static Params paramsOf(CrimsonVowFieldEntity entity, float partialTick) {
@@ -203,7 +187,7 @@ public class CrimsonVowFieldRenderer extends EntityRenderer<CrimsonVowFieldEntit
         int depthTex = ShockwaveRenderer.resolveDepthTextureFor(Minecraft.getInstance());
         boolean hasDepth = depthTex > 0;
 
-        float warpRadius = Math.max(1.0f, p.radius * WARP_RADIUS_RATIO);
+        float warpRadius = Math.max(1.0f, p.radius * 0.94f);
 
         // 这一趟是"替换"而不是叠加：输出就是重采样后的场景本身，所以混合用标准 alpha 混合并把 alpha 写 1。
         RenderSystem.enableBlend();
@@ -312,7 +296,7 @@ public class CrimsonVowFieldRenderer extends EntityRenderer<CrimsonVowFieldEntit
                 / CrimsonVowFieldEntity.DEPLOY_TICKS, 0f, 1f);
         float grow = 0.25f + 0.75f * (deploy * deploy * (3f - 2f * deploy));
 
-        float lift = CORE_LIFT + p.finale * 0.55f;
+        float lift = 1.65f + p.finale * 0.55f;
         float size = Math.max(0.4f, CORE_SIZE * grow * (1f - 0.16f * p.finale));
 
         float cx = p.x;
@@ -347,7 +331,7 @@ public class CrimsonVowFieldRenderer extends EntityRenderer<CrimsonVowFieldEntit
                 CORE_GRAD_PURPLE[1], CORE_GRAD_PURPLE[2]);
         CrimsonVowRenderSupport.setUniform3(shader, "uGradB", CORE_GRAD_PINK[0],
                 CORE_GRAD_PINK[1], CORE_GRAD_PINK[2]);
-        CrimsonVowRenderSupport.setUniform(shader, "uGradRate", CORE_GRAD_RATE);
+        CrimsonVowRenderSupport.setUniform(shader, "uGradRate", 0.35f);
 
         int prev = GlStateManager._getInteger(GL11.GL_TEXTURE_BINDING_2D);
         if (hasDepth) {
@@ -390,20 +374,20 @@ public class CrimsonVowFieldRenderer extends EntityRenderer<CrimsonVowFieldEntit
         RenderSystem.setShader(() -> shader);
 
         float shrink = 1f - 0.18f * span.collapse();
-        float haloR = Math.max(0.55f, p.radius * BEAM_HALO_RATIO) * shrink;
-        float bodyR = Math.max(0.38f, p.radius * BEAM_BODY_RATIO) * shrink;
-        float coreR = Math.max(0.16f, p.radius * BEAM_CORE_RATIO) * shrink;
+        float haloR = Math.max(0.55f, p.radius * 0.32f) * shrink;
+        float bodyR = Math.max(0.38f, p.radius * 0.245f) * shrink;
+        float coreR = Math.max(0.16f, p.radius * 0.075f) * shrink;
 
         float baseI = p.beamIntensity();
         float tipFade = 1f - span.collapse();
 
         // 枪尖必须**每层各来一个**、半径等于该层半径 —— 共用一个小锥的话，最外层（光晕）的开口圆筒会露出来，从下往上看就是一只"亮碗"。
         float[] radii = { haloR, bodyR, coreR };
-        float[] wobbles = { BEAM_WOBBLE_HALO, BEAM_WOBBLE_BODY, BEAM_WOBBLE_CORE };
+        float[] wobbles = { 0.26f, 0.18f, 0.05f };
         float[] scales = { 0.55f, 1.00f, 1.00f };
         // uLayer：4 = 外光晕，0 = 主体（等离子鞘 + 细电弧 + 下扫脉冲），1 = 白热核（丝状电流）。
         float[] layers = { 4f, 0f, 1f };
-        float[] tapers = { 0.93f, BEAM_TOP_TAPER, BEAM_TOP_TAPER };
+        float[] tapers = { 0.93f, 0.62f, 0.62f };
         float[] tipLen = { 0.30f, 0.55f, 0.95f };
         // 外光晕层不画枪尖锥：那种浅锥从下往上看就是「灯罩 / 蘑菇伞」，它的开口改由 shader 的底部淡出收掉。
         float[] tipBright = { 0.00f, 0.70f, 1.00f };
@@ -418,7 +402,7 @@ public class CrimsonVowFieldRenderer extends EntityRenderer<CrimsonVowFieldEntit
             if (span.top() - shaftBottom > 0.05f) {
                 emitBeamCylinder(shader, p, mat, basis, cam, span,
                         shaftBottom, span.top(), r, r * tapers[i],
-                        layer, hi, wobbles[i], BEAM_RINGS);
+                        layer, hi, wobbles[i], 24);
             }
 
             float ti = hi * tipFade * tipBright[i];
@@ -459,7 +443,7 @@ public class CrimsonVowFieldRenderer extends EntityRenderer<CrimsonVowFieldEntit
         if (intensity <= 0.004f) return;
 
         float y = portalY(p);
-        float r = Math.max(6f, p.radius * PORTAL_RADIUS_RATIO);
+        float r = Math.max(6f, p.radius * 2.1f);
 
         RenderSystem.setShader(() -> shader);
         CrimsonVowRenderSupport.setUniform(shader, "uTime", p.time);
@@ -492,7 +476,7 @@ public class CrimsonVowFieldRenderer extends EntityRenderer<CrimsonVowFieldEntit
         float portalY = portalY(p);
         // 预警段把光"灌"到哪先算出来，光柱开始下落后要用它兜底。
         // ⚠️ 不能直接切到光柱前缘：光柱从 BEAM_TOP 开始，直接切会让这根柱子**凭空跳上去 40 格**；取两者的较低者，通道才连续。
-        float warnBottom = Mth.lerp(GHOST_DESCEND,
+        float warnBottom = Mth.lerp(0.72f,
                 portalY - 2f, p.groundY);
         float bottom = p.beamElapsed < 0f
                 ? Mth.lerp(smoothstep01(Mth.clamp(p.warn, 0f, 1f)), portalY - 2f, warnBottom)
@@ -510,7 +494,7 @@ public class CrimsonVowFieldRenderer extends EntityRenderer<CrimsonVowFieldEntit
         RenderSystem.disableCull();
 
         // 比主体宽一倍多、比光晕窄：它表达的是"这一整条通道"；太宽会变成一块糊住画面的紫雾。
-        float r = Math.max(0.9f, p.radius * BEAM_BODY_RATIO * 1.7f);
+        float r = Math.max(0.9f, p.radius * 0.245f * 1.7f);
         BeamSpan shaft = new BeamSpan(bottom, portalY, 0f);
         emitBeamCylinder(shader, p, mat, basis, cam, shaft, bottom, portalY,
                 r, r * 0.85f, 2f, intensity, 0.28f, 12);

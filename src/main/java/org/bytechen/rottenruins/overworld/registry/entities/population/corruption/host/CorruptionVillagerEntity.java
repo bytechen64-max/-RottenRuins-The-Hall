@@ -22,8 +22,6 @@ import java.util.function.Consumer;
  */
 public class CorruptionVillagerEntity extends BaseHostEntity {
 
-    private static final int MAX_STACKS = 4;
-    private static final int STACK_DURATION = 240;
 
     private LivingEntity stackTarget;
     private int stacks = 0;
@@ -61,13 +59,13 @@ public class CorruptionVillagerEntity extends BaseHostEntity {
         if (!hit) return false;
 
         if (target instanceof Player) {
-            this.stacks = Math.min(MAX_STACKS, this.stacks + 1);
+            this.stacks = Math.min(4, this.stacks + 1);
             CorruptionSkillUtil.stackEffect(target, CorruptionEffects.CORRUPTION.get(),
-                    STACK_DURATION, Math.min(this.stacks - 1, 3));
+                    240, Math.min(this.stacks - 1, 3));
             CorruptionSkillFx.impact(this.level(), target.position(),
                     CorruptionSkillUtil.CORRUPTION_RED, 0.6F);
 
-            if (this.stacks >= MAX_STACKS) {
+            if (this.stacks >= 4) {
                 CorruptionSkillUtil.slow(target, 100, 4);
                 CorruptionSkillUtil.applyEffect(target, MobEffects.BLINDNESS, 100, 0);
                 CorruptionSkillUtil.applyEffect(target, MobEffects.WEAKNESS, 100, 1);

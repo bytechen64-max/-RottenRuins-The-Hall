@@ -45,23 +45,18 @@ public class StormWhirlpoolRenderer extends EntityRenderer<StormWhirlpoolEntity>
     private static final int SEGMENTS = 72;
 
     /** 网格半径相对逻辑半径的余量（外沿亮环画在 0.90 处，留一圈淡出空间）。 */
-    private static final double MESH_SCALE = 1.06D;
 
     /** 圆盘离地高度，避免与方块面共面闪烁。 */
-    private static final double GROUND_LIFT = 0.03D;
 
     /** 水壁半径相对网格半径的收缩（让水壁略在亮环内侧）。 */
-    private static final double WALL_RADIUS_SCALE = 0.94D;
 
     /** 水壁底部/顶部的半径系数：越靠上越向外张开（喇叭形）。 */
-    private static final double WALL_FLARE_BOTTOM = 0.78D;
-    private static final double WALL_FLARE_TOP = 1.42D;
 
     /** 水壁在归一化高度 {@code h}（0 = 地面，1 = 顶部）处的半径系数。 */
     private static double wallFlare(double h) {
         double clamped = Math.max(0.0D, Math.min(1.0D, h));
         // 二次曲线：底部收得快、顶部张开更明显。
-        return WALL_FLARE_BOTTOM + (WALL_FLARE_TOP - WALL_FLARE_BOTTOM) * clamped * clamped;
+        return 0.78D + (1.42D - 0.78D) * clamped * clamped;
     }
 
     public StormWhirlpoolRenderer(EntityRendererProvider.Context context) {
@@ -83,7 +78,6 @@ public class StormWhirlpoolRenderer extends EntityRenderer<StormWhirlpoolEntity>
     }
 
     /** 涡流整体旋转倍率：着色器里的螺旋 / 条纹都吃同一个 uTime，乘上去就一起变快。 */
-    private static final float SPIN_SPEED = 3.0F;
 
     private static final ResourceLocation EMPTY_TEXTURE =
             ResourceLocation.withDefaultNamespace("textures/misc/white.png");
@@ -110,10 +104,10 @@ public class StormWhirlpoolRenderer extends EntityRenderer<StormWhirlpoolEntity>
         float expand = (0.30F + 0.70F * ease) * (open >= 1.0F ? 1.0F : overshoot);
 
         double cx = entity.getX();
-        double cy = entity.getY() + GROUND_LIFT;
+        double cy = entity.getY() + 0.03D;
         double cz = entity.getZ();
-        double meshRadius = StormWhirlpoolEntity.RADIUS * MESH_SCALE * expand;
-        double wallRadius = meshRadius * WALL_RADIUS_SCALE;
+        double meshRadius = StormWhirlpoolEntity.RADIUS * 1.06D * expand;
+        double wallRadius = meshRadius * 0.94D;
         double wallTop = cy + StormWhirlpoolEntity.WALL_HEIGHT * expand;
 
         Matrix4f mat = poseStack.last().pose();
@@ -164,7 +158,7 @@ public class StormWhirlpoolRenderer extends EntityRenderer<StormWhirlpoolEntity>
         // ── uniform ──
         // 时间走秒：20 tick = 1 秒。SPIN_SPEED 把速度再整体乘上去（用户要求"旋转速度加 3 倍"），
         // 圆盘螺旋与壁面条纹共用同一个 uTime，所以一起变快。
-        setFloat(shader, "uTime", age / 20.0F * SPIN_SPEED);
+        setFloat(shader, "uTime", age / 20.0F * 3.0F);
         setFloat(shader, "uIntensity", 1.0F);
         setFloat(shader, "uProgress", progress);
         setVec3(shader, "uDeepColor", 0.043F, 0.149F, 0.243F);
