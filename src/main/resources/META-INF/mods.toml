@@ -27,13 +27,6 @@ ordering = "NONE"
 side = "BOTH"
 
 [[dependencies."${mod_id}"]]
-modId = "cloth_config"
-mandatory = true
-versionRange = "*"
-ordering = "NONE"
-side = "BOTH"
-
-[[dependencies."${mod_id}"]]
 modId = "geckolib"
 mandatory = true
 versionRange = "*"
@@ -41,8 +34,8 @@ ordering = "NONE"
 side = "BOTH"
 
 [[dependencies."${mod_id}"]]
-modId = "infcore"
+modId = "curios"
 mandatory = true
-versionRange = "*"
+versionRange = "[5.4.0,)"
 ordering = "NONE"
 side = "BOTH"

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "rotten_ruins:compiled_redstone_dust"
+  },
+  "result": "minecraft:redstone",
+  "experience": 0.5,
+  "cookingtime": 200
+}

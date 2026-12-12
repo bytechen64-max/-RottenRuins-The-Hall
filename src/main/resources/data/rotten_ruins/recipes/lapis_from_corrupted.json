@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "rotten_ruins:corrupted_lapis"
+  },
+  "result": "minecraft:lapis_lazuli",
+  "experience": 0.5,
+  "cookingtime": 200
+}

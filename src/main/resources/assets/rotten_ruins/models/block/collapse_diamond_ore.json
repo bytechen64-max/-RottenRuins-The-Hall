@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "rotten_ruins:block/infected_ore/collapse_diamond_ore"
+  }
+}
