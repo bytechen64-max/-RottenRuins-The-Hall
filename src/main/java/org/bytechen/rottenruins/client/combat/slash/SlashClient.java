@@ -2,8 +2,10 @@ package org.bytechen.rottenruins.client.combat.slash;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -20,14 +22,34 @@ import java.util.WeakHashMap;
 public final class SlashClient {
     public record Active(SlashNetwork.Visual visual, int startTick) {}
     private static final Map<AbstractClientPlayer, Active> ACTIVE = new WeakHashMap<>();
+    private static boolean attackInputSeen;
+
     private SlashClient() {}
-    @SubscribeEvent(priority = EventPriority.LOWEST)
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void input(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isAttack()) return;
         var mc = Minecraft.getInstance();
-        if (!event.isAttack() || mc.player == null || !(mc.player.getMainHandItem().getItem() instanceof ISlashWeapon)) return;
-        event.setCanceled(true); event.setSwingHand(false);
-        if (!mc.player.isUsingItem()) SlashNetwork.request();
+        if (mc.player == null || !(mc.player.getMainHandItem().getItem() instanceof ISlashWeapon)) return;
+        boolean firstAttackInput = !attackInputSeen;
+        attackInputSeen = true;
+        if (event.isCanceled()) return;
+
+        event.setCanceled(true);
+        event.setSwingHand(false);
+        if (firstAttackInput && canRequestSlash(mc)) SlashNetwork.request();
     }
+
+    private static boolean canRequestSlash(Minecraft mc) {
+        var player = mc.player;
+        if (player == null || mc.level == null || mc.screen != null || mc.getOverlay() != null
+                || !mc.isWindowActive() || !mc.mouseHandler.isMouseGrabbed() || mc.isPaused()
+                || !player.isAlive() || player.isSpectator() || player.isUsingItem() || player.isHandsBusy()) return false;
+
+        ItemStack stack = player.getMainHandItem();
+        return stack.getItem() instanceof ISlashWeapon && stack.isItemEnabled(mc.level.enabledFeatures());
+    }
+
     public static void accept(SlashNetwork.Visual visual) {
         var mc = Minecraft.getInstance();
         if (mc.level == null || !(mc.level.getEntity(visual.entityId()) instanceof AbstractClientPlayer player)) return;
@@ -58,8 +80,15 @@ public final class SlashClient {
         return pose != null && pose.weight() > 0 ? pose : null;
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+        if (event.phase == TickEvent.Phase.START) {
+            attackInputSeen = false;
+            return;
+        }
         var mc = Minecraft.getInstance();
+        // Forge 在持续挖方块时已派发攻击事件。准星对着实体或空处时由这里补发。
+        if (!attackInputSeen && mc.options.keyAttack.isDown() && mc.hitResult != null && canRequestSlash(mc)) {
+            ForgeHooksClient.onClickInput(0, mc.options.keyAttack, InteractionHand.MAIN_HAND);
+        }
         for (var entry : activeEntries()) {
             var player = entry.getKey(); var active = entry.getValue();
             var hand = active.visual.hand();

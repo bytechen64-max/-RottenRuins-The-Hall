@@ -61,7 +61,8 @@ public class ItemGenData extends ItemModelProvider {
             "knowledge_mortal", "knowledge_infernal", "knowledge_end", "rampart_shield_shard",
             "crude_living_helmet", "crude_living_chestplate", "crude_living_leggings", "crude_living_boots",
             "dreamlike_helmet", "dreamlike_chestplate", "dreamlike_leggings", "dreamlike_boots",
-            // 铭刻之钟：暂无专属贴图，模型借原版时钟
+            // 铭刻之钟：贴图已到位（textures/item/inscribed_bell.png），模型仍是手写的
+            // 单层 generated（layer0 指向自己的贴图）；想改回自动生成就删掉这行 + 手写 json。
             "inscribed_bell",
             // 异常长铳：GeckoLib 模型 + builtin/entity + 自定义 display，模型手写
             "anomaly_long_gun"
