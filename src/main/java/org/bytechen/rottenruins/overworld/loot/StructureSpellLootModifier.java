@@ -8,13 +8,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
-import net.minecraftforge.common.loot.IGlobalLootModifier;
-import net.minecraftforge.common.loot.LootModifier;
+import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
+import net.neoforged.neoforge.common.loot.LootModifier;
 import org.jetbrains.annotations.NotNull;
 
 /** Appends one spell; the item, target table and chance are configured by data packs. */
 public final class StructureSpellLootModifier extends LootModifier {
-    public static final Codec<StructureSpellLootModifier> CODEC = RecordCodecBuilder.create(instance ->
+    public static final com.mojang.serialization.MapCodec<StructureSpellLootModifier> CODEC = RecordCodecBuilder.mapCodec(instance ->
             codecStart(instance).and(BuiltInRegistries.ITEM.byNameCodec()
                     .fieldOf("item").forGetter(modifier -> modifier.item))
                     .apply(instance, StructureSpellLootModifier::new));
@@ -34,7 +34,7 @@ public final class StructureSpellLootModifier extends LootModifier {
     }
 
     @Override
-    public Codec<? extends IGlobalLootModifier> codec() {
+    public com.mojang.serialization.MapCodec<? extends IGlobalLootModifier> codec() {
         return CODEC;
     }
 }

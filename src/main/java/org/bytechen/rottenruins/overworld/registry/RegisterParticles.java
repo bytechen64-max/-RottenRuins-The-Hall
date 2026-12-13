@@ -3,18 +3,18 @@ package org.bytechen.rottenruins.overworld.registry;
 import org.bytechen.rottenruins.HallMod;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
 public class RegisterParticles {
     public static final DeferredRegister<ParticleType<?>> PARTICLE_TYPES =
-            DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, HallMod.MODID);
+            DeferredRegister.create(BuiltInRegistries.PARTICLE_TYPE, HallMod.MODID);
 
-    public static final RegistryObject<SimpleParticleType> HALL_DUST =
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> HALL_DUST =
             PARTICLE_TYPES.register("hall_dust", () -> new SimpleParticleType(false));
 
-    public static final RegistryObject<SimpleParticleType> MANIC_DISCOMFORT =
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> MANIC_DISCOMFORT =
             PARTICLE_TYPES.register("manic_discomfort", () -> new SimpleParticleType(false));
     public static final int MANIC_DISCOMFORT_FRAMES = 9;
 
@@ -25,7 +25,7 @@ public class RegisterParticles {
     }
 
     // Your particles here
-    // public static final RegistryObject<SimpleParticleType> EXAMPLE_PARTICLE =
+    // public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXAMPLE_PARTICLE =
     //         PARTICLE_TYPES.register("example_particle", () -> new SimpleParticleType(false));
 
     /**
@@ -36,7 +36,7 @@ public class RegisterParticles {
      * {@code assets/hall/particles/ulcerated_meat.json}；
      * 客户端提供器在 {@code ClientModEventHandler#onRegisterParticleProviders} 里注册。
      */
-    public static final RegistryObject<SimpleParticleType> ULCERATED_MEAT =
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> ULCERATED_MEAT =
             PARTICLE_TYPES.register("ulcerated_meat", () -> new SimpleParticleType(false));
 
     /**
@@ -56,7 +56,7 @@ public class RegisterParticles {
      * （{@code pickSprite}），这个是固定顺序的动画。用 {@code sprite(...)}
      * 会把 "heart_lose" 当成一张不存在的单图，图集里找不到就成了紫黑缺失贴图。</p>
      */
-    public static final RegistryObject<SimpleParticleType> HEART_LOSE =
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> HEART_LOSE =
             PARTICLE_TYPES.register("heart_lose", () -> new SimpleParticleType(false));
 
     /** {@code heart_lose} 的序列帧数量（heart_lose0 .. heart_lose4）。 */
@@ -99,7 +99,7 @@ public class RegisterParticles {
      * 这个开关只影响"离玩家很远时还要不要发这个粒子"，对画面表现没有别的副作用，
      * 统一取值以后排查"粒子发不出来"时少一个变量。</p>
      */
-    public static final RegistryObject<SimpleParticleType> BLOOD =
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> BLOOD =
             PARTICLE_TYPES.register("blood", () -> new SimpleParticleType(false));
 
     /**
@@ -114,7 +114,7 @@ public class RegisterParticles {
      * <p>服务端"爆体"时由 {@code MeatBurstPacket} 触发，客户端用
      * {@code EntityParticleUtils.spawnParticles} 在这个粒子上撒 30 颗。</p>
      */
-    public static final RegistryObject<SimpleParticleType> MEAT =
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> MEAT =
             PARTICLE_TYPES.register("meat", () -> new SimpleParticleType(false));
 
     /**
@@ -130,7 +130,7 @@ public class RegisterParticles {
      * <p>参数 {@code true} = overrideLimiter：爆体可能发生在离玩家稍远的位置，
      * 不该因为"粒子距离剔除"在视野边缘突然整团消失（参考 mod 同样传 {@code true}）。</p>
      */
-    public static final RegistryObject<SimpleParticleType> EXPLOSION_BLOODY =
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_BLOODY =
             PARTICLE_TYPES.register("explosion_bloody", () -> new SimpleParticleType(true));
 
     /** {@code explosion_bloody} 的序列帧数量（explosion_bloody0 .. explosion_bloody15）。 */

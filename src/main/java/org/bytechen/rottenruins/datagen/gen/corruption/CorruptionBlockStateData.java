@@ -5,11 +5,11 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraftforge.client.model.generators.BlockStateProvider;
-import net.minecraftforge.client.model.generators.ConfiguredModel;
-import net.minecraftforge.client.model.generators.ModelFile;
-import net.minecraftforge.common.data.ExistingFileHelper;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
+import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
+import net.neoforged.neoforge.client.model.generators.ModelFile;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.blocks.impl.corruption.CorruptionVariableHeightCropBlock;
 import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionBlocks;
@@ -68,7 +68,7 @@ public class CorruptionBlockStateData extends BlockStateProvider {
 
     private void corruptionGrassWithItem(net.minecraft.world.level.block.Block block) {
         net.minecraft.resources.ResourceLocation texture = blockTexture(block);
-        net.minecraftforge.client.model.generators.ModelFile cross =
+        net.neoforged.neoforge.client.model.generators.ModelFile cross =
                 models().cross(name(block), texture).renderType("cutout");
 
         net.minecraft.world.level.block.state.properties.EnumProperty<
@@ -223,12 +223,12 @@ public class CorruptionBlockStateData extends BlockStateProvider {
     }
 
     private String name(Block block) {
-        return ForgeRegistries.BLOCKS.getKey(block) == null
+        return BuiltInRegistries.BLOCK.getKey(block) == null
                 ? ""
-                : Objects.requireNonNull(ForgeRegistries.BLOCKS.getKey(block)).getPath();
+                : Objects.requireNonNull(BuiltInRegistries.BLOCK.getKey(block)).getPath();
     }
 
     private ResourceLocation extend(ResourceLocation rl, String suffix) {
-        return new ResourceLocation(rl.getNamespace(), rl.getPath() + suffix);
+        return ResourceLocation.fromNamespaceAndPath(rl.getNamespace(), rl.getPath() + suffix);
     }
 }

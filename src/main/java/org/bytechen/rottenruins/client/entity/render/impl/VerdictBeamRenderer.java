@@ -24,6 +24,7 @@ import org.bytechen.rottenruins.overworld.registry.items.verdict.VerdictTuning;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 /**
  * 天穹裁决 · 垂直光柱渲染器：沿 +Y 的圆柱侧面（不含底盖）。顶点格式 {@code POSITION_COLOR_NORMAL}：
@@ -38,12 +39,14 @@ public class VerdictBeamRenderer extends EntityRenderer<VerdictBeamEntity> {
     private static final int RINGS = 32;
     private static final float TWO_PI = (float) (2.0 * Math.PI);
 
+    private static final float BEAM_BRIGHTNESS = 0.72f;
 
     private static float brightness() {
-        return 0.72f * VerdictTuning.beamBrightness();
+        return BEAM_BRIGHTNESS * VerdictTuning.beamBrightness();
     }
 
     /** 相机离中轴多近时开始放弃背面剔除：取当前（扩散后）半径的 1.6 倍。 */
+    private static final float INSIDE_SOFTEN = 1.6f;
 
     /**
      * 背面剔除强度：0 = 全保留（看得到内壁），1 = 完全剔除。相机在柱内时所有面外法线都背对相机，
@@ -56,7 +59,7 @@ public class VerdictBeamRenderer extends EntityRenderer<VerdictBeamEntity> {
         double dz = cam.z - entity.getZ();
         double dist = Math.sqrt(dx * dx + dz * dz);
 
-        float outer = radius * 1.6f;
+        float outer = radius * INSIDE_SOFTEN;
         float inner = radius * 0.5f;
         if (dist >= outer) return 1f;
         if (dist <= inner) return 0f;
@@ -115,19 +118,14 @@ public class VerdictBeamRenderer extends EntityRenderer<VerdictBeamEntity> {
         // 症状是"莫名其妙的坐标变换"且极难定位。
         poseStack.pushPose();
         poseStack.scale(scaleXZ, scaleY, scaleXZ);
-        Matrix4f matrix = poseStack.last().pose();
+        Matrix4f view = RenderSystem.getModelViewMatrix();
+        Matrix4f matrix = new Matrix4f(view).mul(poseStack.last().pose());
+        Matrix3f normalToView = new Matrix3f(view).invert().transpose().mul(poseStack.last().normal());
 
         // 光影包激活时世界 pass 落在 GBuffer 上，自定义着色器的自发光体在里面会被当成反照率材质，
-        // 所以改为入队、等 pack 合成完（renderLevel 的 TAIL）在 MAIN_TARGET 上回放。
+        // 所以改为入队、等 pack 合成完（第一人称手部绘制之前）在 MAIN_TARGET 上回放。
         if (HeldItemOutlineCompat.isOculusShaderPackActive()) {
-            // 相机位置与两个矩阵必须<b>此刻</b>快照：回放发生在更晚阶段，届时回读拿到的是下一帧的值。
-            Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-            VerdictBeamLateRenderQueue.enqueue(
-                    RenderSystem.getProjectionMatrix(),
-                    RenderSystem.getModelViewMatrix(),
-                    entity.getX(), entity.getY(), entity.getZ(),
-                    cam.x, cam.y, cam.z,
-                    baseRadius, baseLength, scaleXZ, scaleY,
+            VerdictBeamLateRenderQueue.enqueue(matrix, normalToView, baseRadius, baseLength,
                     time, intensity * brightness(), scanT,
                     entity.lifeProgress(partialTick),
                     (entity.getAge() + partialTick) / 20f,
@@ -143,7 +141,7 @@ public class VerdictBeamRenderer extends EntityRenderer<VerdictBeamEntity> {
         applyUniforms(shader, baseRadius, baseLength, time, intensity * brightness(),
                 scanT, entity.lifeProgress(partialTick),
                 (entity.getAge() + partialTick) / 20f,
-                new Matrix3f(poseStack.last().normal()),
+                normalToView,
                 backCullFactor(entity, entity.currentRadius(partialTick)));
 
         logBeamProbe(entity, matrix, baseRadius, baseLength, scaleXZ, scaleY, shader);
@@ -195,10 +193,9 @@ public class VerdictBeamRenderer extends EntityRenderer<VerdictBeamEntity> {
         RenderSystem.setShader(() -> shader);
 
         Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buffer = tess.getBuilder();
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
         emitCylinderSide(buffer, matrix, baseRadius, baseLength);
-        tess.end();
+        BufferUploader.drawWithShader(buffer.build());
     }
 
     /**
@@ -264,10 +261,10 @@ public class VerdictBeamRenderer extends EntityRenderer<VerdictBeamEntity> {
         float nx = x / Math.max(radius, 1e-4f);
         float nz = z / Math.max(radius, 1e-4f);
 
-        buffer.vertex(matrix, x, y, z)
-                .color(d, h, 0f, 1f)
-                .normal(nx, 0f, nz)
-                .endVertex();
+        buffer.addVertex(matrix, x, y, z)
+                .setColor(d, h, 0f, 1f)
+                .setNormal(nx, 0f, nz)
+                ;
     }
 
     /**

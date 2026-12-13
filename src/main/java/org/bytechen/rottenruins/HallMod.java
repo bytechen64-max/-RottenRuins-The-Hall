@@ -1,7 +1,7 @@
 package org.bytechen.rottenruins;
 
 import com.mojang.logging.LogUtils;
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.ResourceLocation;
 import org.bytechen.rottenruins.advancement.RotAdvancementTriggers;
 import org.bytechen.rottenruins.config.ConfigHelper;
@@ -13,15 +13,15 @@ import org.bytechen.rottenruins.overworld.registry.*;
 import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionContent;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ulcerated.UlceratedConversionRules;
 import org.bytechen.rottenruins.overworld.registry.spawning.SplendidingSpawnPlacements;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.world.BiomeModifier;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.fml.loading.FMLEnvironment;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.world.BiomeModifier;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.slf4j.Logger;
 
 @Mod(HallMod.MODID)
@@ -31,12 +31,14 @@ public class HallMod {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     /** 群系修改器序列化器注册（数据包级别群系修改） */
-    private static final DeferredRegister<Codec<? extends BiomeModifier>> BIOME_MODIFIER_SERIALIZERS =
-            DeferredRegister.create(ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, HallMod.MODID);
+    private static final DeferredRegister<MapCodec<? extends BiomeModifier>> BIOME_MODIFIER_SERIALIZERS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, HallMod.MODID);
 
-    @SuppressWarnings("removal")
-    public HallMod() {
-        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+    /**
+     * NeoForge 1.21.1 规范写法：IEventBus / ModContainer 由 FML 构造器注入，
+     * 旧的 FMLJavaModLoadingContext 静态取总线方式在 1.21.1 已移除。
+     */
+    public HallMod(IEventBus modEventBus, ModContainer modContainer) {
 
         org.bytechen.rottenruins.gameplay.combat.slash.SlashRuntime.install(
                 new org.bytechen.rottenruins.platform.forge.combat.slash.ForgeSlashServices());
@@ -52,8 +54,11 @@ public class HallMod {
         // 方块 / 物品 / 效果 / 音效 / 实体 / 粒子 / 方块实体 注册
         RegisterTab.CREATIVE_MODE_TABS.register(modEventBus);
         RegisterBlock.BLOCKS.register(modEventBus);
+        // 盔甲材质：普通内置注册表（BuiltInRegistries.ARMOR_MATERIAL，不在 WORLDGEN_REGISTRIES 里，
+        // 与附魔相反 → 代码注册真实生效）。必须在物品注册前挂上，否则 DeferredHolder 永不绑定。
+        org.bytechen.rottenruins.content.armor.ModArmorMaterial.ARMOR_MATERIALS.register(modEventBus);
         RegisterItem.ITEMS.register(modEventBus);
-        WandEnchantments.ENCHANTMENTS.register(modEventBus);
+          // 附魔已数据驱动（1.21 data-pack registry），不再在此注册；见 WandEnchantments
         WandRecipes.SERIALIZERS.register(modEventBus);
         // 势能合成台：配方类型 + 配方序列化器
         PotentialCraftingRecipes.RECIPE_TYPES.register(modEventBus);
@@ -67,6 +72,7 @@ public class HallMod {
         RegisterFeature.FEATURES.register(modEventBus);
         org.bytechen.rottenruins.platform.forge.worldgen.SurrealWorldgen.register(modEventBus);
         RegisterLootModifiers.SERIALIZERS.register(modEventBus);
+        RotAdvancementTriggers.TRIGGERS.register(modEventBus);
 
         // 腐化系内容（原 corruption 工程，简化移植）：方块 / 物品 / 生物 / 效果
         CorruptionContent.register(modEventBus);
@@ -79,31 +85,39 @@ public class HallMod {
         // 群系修改器序列化器
         BIOME_MODIFIER_SERIALIZERS.register(modEventBus);
 
+        // 数据附件（Data Attachment）：1.21.1 取代 1.20.1 Forge Capability 的机制。
+        // 必须在这里注册 —— 少了这一行，所有 AttachmentType 都是「定义了但没注册」，
+        // 能编译通过，但运行期第一次 entity.getData(TYPE) 就 NPE。
+        // 注意：此时不能读 .get()（DeferredHolder 尚未 bound），id↔type 映射放到
+        // commonSetup（主线程串行）里做（见下方 AttachmentHelper.Ids.bindAll）。
+        org.bytechen.rottenruins.platform.forge.infection.attachment.Attachments.ATTACHMENT_TYPES
+                .register(modEventBus);
+
         // 自定义效果（本模组自己的 effect 系统，独立于原版 MobEffect）。
-        // 这里触发类加载完成注册并冻结注册表；效果数据挂在 capability 上，
-        // 由 ForgeEventHelpers#handleAttachCapabilities 附加到所有生物。
+        // 这里触发类加载完成注册并冻结注册表；效果数据挂在附件上，
+        // 由 Attachments.CUSTOM_EFFECT（静态注册，无需挂载事件）提供，见 docs/port/01-attachments.md。
         org.bytechen.rottenruins.overworld.registry.effect.customEffect.RegisterCustomEffect.init();
 
         // Cosmic starfield rendering（参考 Live 模组）
-        if (FMLEnvironment.dist.isClient()) {
+        if (FMLEnvironment.dist == Dist.CLIENT) {
             org.bytechen.rottenruins.client.cosmic.CosmicClient.init(modEventBus);
             // mask 效果层系统（可与星空层叠加：泛光、以及以后新增的其他效果）
             org.bytechen.rottenruins.client.mask.MaskLayerClient.init(modEventBus);
         }
 
+        modEventBus.addListener(SplendidingSpawnPlacements::register);
         modEventBus.addListener(this::commonSetup);
-        MinecraftForge.EVENT_BUS.register(this);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
-        event.enqueueWork(SplendidingSpawnPlacements::register);
-        // 自定义成就判据（首次进入世界等）：同样排到主线程执行，避免在并行 commonSetup 里
-        // 改 CriteriaTriggers 的静态判据表；enqueueWork 会在 commonSetup 完成前跑完，
-        // 仍早于服务端解析进度数据包。
-        event.enqueueWork(RotAdvancementTriggers::registerAll);
+        // 附件 id↔type 的 wire 映射：顺序红线不变 —— 构造器里的 ATTACHMENT_TYPES.register(modEventBus)
+        // 先跑（见本方法上方的注册块），这里在 commonSetup 主线程串行阶段再 bindAll；
+        // 两者顺序颠倒会让 DeferredHolder#get() 抛 NPE。
+        org.bytechen.rottenruins.platform.forge.infection.attachment.AttachmentHelper.Ids.bindAll();
 
         NetworkHelper.register();
-        org.bytechen.rottenruins.platform.forge.combat.slash.SlashNetwork.register();
+        // SlashNetwork 的 Request/Visual 两个 payload 已由 platform 的 PlatformPayloads registrar 注册，
+        // 1.21.1 没有「频道对象」，因此这里不再需要（也不应再有）单独的 register() 调用。
         org.bytechen.rottenruins.gameplay.story.StoryRuntime.install(
                 new org.bytechen.rottenruins.platform.forge.story.ForgeStoryServices());
         ConfigHelper.registry();

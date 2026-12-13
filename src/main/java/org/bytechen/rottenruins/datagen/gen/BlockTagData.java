@@ -1,14 +1,15 @@
 package org.bytechen.rottenruins.datagen.gen;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.tags.BlockTags;
 import org.bytechen.rottenruins.HallMod;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
-import net.minecraftforge.common.data.BlockTagsProvider;
-import net.minecraftforge.common.data.ExistingFileHelper;
+import net.neoforged.neoforge.common.data.BlockTagsProvider;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
 
-import javax.annotation.Nullable;
 import java.util.concurrent.CompletableFuture;
 
 public class BlockTagData extends BlockTagsProvider {
@@ -19,6 +20,29 @@ public class BlockTagData extends BlockTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
+
+        tag(BlockTags.MINEABLE_WITH_PICKAXE)
+                .add(RegisterBlock.CORRUPTED_COAL_ORE.get(),
+                        RegisterBlock.CORRUPTED_IRON_ORE.get(),
+                        RegisterBlock.CORRUPTED_COPPER_ORE.get(),
+                        RegisterBlock.CORRUPTED_GOLD_ORE.get(),
+                        RegisterBlock.CORRUPTED_EMERALD_ORE.get(),
+                        RegisterBlock.CORRUPTED_LAPIS_ORE.get(),
+                        RegisterBlock.COLLAPSE_DIAMOND_ORE.get(),
+                        RegisterBlock.COMPILED_DUST_ORE.get(),
+                        RegisterBlock.ACID_ANOMALY_CRYSTAL.get(),
+                        RegisterBlock.COLD_ANOMALY_CRYSTAL.get(),
+                        RegisterBlock.HEAT_ANOMALY_CRYSTAL.get());
+        tag(BlockTags.NEEDS_STONE_TOOL)
+                .add(RegisterBlock.CORRUPTED_IRON_ORE.get(),
+                        RegisterBlock.CORRUPTED_COPPER_ORE.get(),
+                        RegisterBlock.CORRUPTED_LAPIS_ORE.get());
+        tag(BlockTags.NEEDS_IRON_TOOL)
+                .add(RegisterBlock.CORRUPTED_GOLD_ORE.get(),
+                        RegisterBlock.CORRUPTED_EMERALD_ORE.get(),
+                        RegisterBlock.COLLAPSE_DIAMOND_ORE.get(),
+                        RegisterBlock.COMPILED_DUST_ORE.get());
+
 
         tag(BlockTags.MINEABLE_WITH_PICKAXE)
                 .add(RegisterBlock.DOMITE_MINERAL.get());

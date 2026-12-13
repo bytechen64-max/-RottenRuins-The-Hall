@@ -146,11 +146,11 @@ public abstract class ICuriosBase extends Item implements ICurioItem {
      * 再交给子类追加自己的说明。
      */
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @Nullable Level level,
+    public void appendHoverText(@NotNull ItemStack stack, @NotNull Item.TooltipContext context,
                                 @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
-        super.appendHoverText(stack, level, tooltip, flag);
+        super.appendHoverText(stack, context, tooltip, flag);
         tooltip.add(MagicTooltips.typeLine(this.magicType));
-        appendCurioHoverText(stack, level, tooltip);
+        appendCurioHoverText(stack, context.level(), tooltip);
     }
 
     /** 子类追加自己的介绍（例如"法术强度 +10%"）。 */
@@ -179,7 +179,6 @@ public abstract class ICuriosBase extends Item implements ICurioItem {
             return false;
         }
         return CuriosApi.getCuriosInventory(player)
-                .resolve()
                 .map(handler -> !handler.findCurios(
                         stack -> stack.getItem() instanceof ICuriosBase curio
                                 && curio.getMagicType() == type).isEmpty())
@@ -197,7 +196,6 @@ public abstract class ICuriosBase extends Item implements ICurioItem {
             return ItemStack.EMPTY;
         }
         return CuriosApi.getCuriosInventory(entity)
-                .resolve()
                 .map(handler -> handler.findCurios(
                                 stack -> stack.getItem() instanceof ICuriosBase curio
                                         && curio.getMagicType() == type)

@@ -10,7 +10,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 
 public class ShockwaveEntity extends Entity {
@@ -38,18 +37,19 @@ public class ShockwaveEntity extends Entity {
      * {@code rendertype_shockwave.fsh} 里的 BAND_BASE / BAND_PER_RING）。
      */
     private static final float DEF_RING_POS = 0.10f, DEF_RING_WID = 0.95f;
+    private static final int DEF_LIFE = 60;
 
     private int age;
 
     public ShockwaveEntity(EntityType<?> type, Level level) { super(type, level); noCulling = true; }
 
-    @Override public void defineSynchedData() {
-        entityData.define(DATA_SPREAD_SPEED, DEF_SPEED);
-        entityData.define(DATA_MAX_RADIUS, DEF_RADIUS);
-        entityData.define(DATA_LIFETIME, 60);
-        entityData.define(DATA_ALPHA, DEF_ALPHA);
-        entityData.define(DATA_RING_POS, DEF_RING_POS);
-        entityData.define(DATA_RING_WID, DEF_RING_WID);
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_SPREAD_SPEED, DEF_SPEED);
+        builder.define(DATA_MAX_RADIUS, DEF_RADIUS);
+        builder.define(DATA_LIFETIME, DEF_LIFE);
+        builder.define(DATA_ALPHA, DEF_ALPHA);
+        builder.define(DATA_RING_POS, DEF_RING_POS);
+        builder.define(DATA_RING_WID, DEF_RING_WID);
     }
 
     public float getSpreadSpeed()  { return entityData.get(DATA_SPREAD_SPEED); }
@@ -92,8 +92,9 @@ public class ShockwaveEntity extends Entity {
         t.putInt("Life", getLifetime()); t.putFloat("Alpha", getAlpha());
         t.putFloat("RPos", getRingPosition()); t.putFloat("RWid", getRingWidth());
     }
-    @Override public Packet<ClientGamePacketListener> getAddEntityPacket() { return NetworkHooks.getEntitySpawningPacket(this); }
-
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
     public static ShockwaveEntity spawn(Level level, Vec3 pos,
                                          float speed, float radius, int life, float alpha,
                                          float ringPos, float ringWid) {

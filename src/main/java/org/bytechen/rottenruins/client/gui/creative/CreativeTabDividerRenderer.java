@@ -5,14 +5,15 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.ContainerScreenEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.ContainerScreenEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 
 import java.util.Map;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 分区行使用冷蓝灰金属铭牌与固定银色标题（D + 1）。
@@ -20,10 +21,12 @@ import java.util.Map;
  * GuiGraphics 已有面板平移，贴图和文字均使用面板相对坐标。
  */
 @OnlyIn(Dist.CLIENT)
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class CreativeTabDividerRenderer {
-    private static final ResourceLocation TEXTURE = new ResourceLocation(HallMod.MODID,
+    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(HallMod.MODID,
             "textures/gui/creative_inventory/dividers.png");
+    private static final int GRID_X = 8;
+    private static final int GRID_Y = 17;
     private static final int GRID_W = 162;
     private static final int ROW_H = 18;
     private static final int TITLE_COLOR = 0xFFBDCCDF;
@@ -50,15 +53,15 @@ public final class CreativeTabDividerRenderer {
             if (title == null) {
                 continue;
             }
-            int y = 17 + local * ROW_H;
+            int y = GRID_Y + local * ROW_H;
             // The nameplate occupies UV (0,0)..(162,18) in the 256x256 atlas.
-            gui.blit(TEXTURE, 8, y, 0, 0, GRID_W, ROW_H);
+            gui.blit(TEXTURE, GRID_X, y, 0, 0, GRID_W, ROW_H);
             String text = title.getString();
             if (font.width(text) > TITLE_WIDTH) {
                 String ellipsis = "...";
                 text = font.plainSubstrByWidth(text, TITLE_WIDTH - font.width(ellipsis)) + ellipsis;
             }
-            gui.drawString(font, text, 8 + (GRID_W - font.width(text)) / 2,
+            gui.drawString(font, text, GRID_X + (GRID_W - font.width(text)) / 2,
                     y + (ROW_H - font.lineHeight) / 2, TITLE_COLOR, true);
         }
     }

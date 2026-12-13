@@ -3,17 +3,34 @@ package org.bytechen.rottenruins.platform.forge.story;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import org.bytechen.rottenruins.core.story.StoryMemory;
+import org.bytechen.rottenruins.platform.forge.infection.attachment.PersistentNbt;
+
 import java.util.*;
 
-/** Owns Forge persistent player data and the current story save keys. */
+/**
+ * Owns the player-persistent story save keys.
+ *
+ * <h3>1.21.1 改动</h3>
+ * <p>1.20.1 用 Forge 的 {@code player.getPersistentData()}（4 处），NeoForge 21.1 没有这个 API，
+ * 统一换成持久附件 {@link PersistentNbt}（{@code Attachments.PERSISTENT_NBT}，{@code copyOnDeath()}）。
+ * <b>key 布局零变化</b>：仍然是 根 → {@code Player.PERSISTED_NBT_TAG}("PlayerPersisted") →
+ * {@code "rotten_ruins:story_state"} → {@code flags/previous/cooldowns/once_keys}，
+ * 以及根上的 {@code onceKey} 布尔与 {@code "rotten_ruins:opening_story_seen"}。</p>
+ *
+ * <p>{@link #copy(Player, Player, Set)} 保留：附件虽然 {@code copyOnDeath()}，
+ * 但玩家「换维度/重登录生成新实体」的场景以及 1.20.1 存档迁移仍需一次幂等同 key 复制。</p>
+ */
 public final class StoryMemoryStore {
     private static final String STATE_KEY = "rotten_ruins:story_state";
+
     private StoryMemoryStore() {}
+
     private static CompoundTag persisted(Player player) {
-        CompoundTag root = player.getPersistentData();
+        CompoundTag root = PersistentNbt.of(player);
         if (!root.contains(Player.PERSISTED_NBT_TAG)) root.put(Player.PERSISTED_NBT_TAG, new CompoundTag());
         return root.getCompound(Player.PERSISTED_NBT_TAG);
     }
+
     public static StoryMemory load(Player player) {
         CompoundTag root = persisted(player);
         if (!root.contains(STATE_KEY)) root.put(STATE_KEY, new CompoundTag());
@@ -27,6 +44,7 @@ public final class StoryMemoryStore {
         for (String key : root.getAllKeys()) once.put(key, root.getBoolean(key));
         return new StoryMemory(flags, previous, cooldowns, once, state.getCompound("once_keys").getAllKeys());
     }
+
     public static void save(Player player, StoryMemory memory) {
         CompoundTag root = persisted(player), state = root.getCompound(STATE_KEY);
         CompoundTag flags = new CompoundTag(), previous = new CompoundTag(), cooldowns = new CompoundTag(), keys = new CompoundTag();
@@ -36,9 +54,10 @@ public final class StoryMemoryStore {
         state.put("flags", flags); state.put("previous", previous); state.put("cooldowns", cooldowns); state.put("once_keys", keys);
         root.put(STATE_KEY, state);
     }
+
     public static void copy(Player original, Player replacement, Set<String> currentOnceKeys) {
-        CompoundTag from = original.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
-        CompoundTag to = replacement.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        CompoundTag from = PersistentNbt.of(original).getCompound(Player.PERSISTED_NBT_TAG);
+        CompoundTag to = PersistentNbt.of(replacement).getCompound(Player.PERSISTED_NBT_TAG);
         if (from.contains(STATE_KEY)) to.put(STATE_KEY, from.getCompound(STATE_KEY).copy());
         for (String key : from.getCompound(STATE_KEY).getCompound("once_keys").getAllKeys())
             if (from.contains(key)) to.putBoolean(key, from.getBoolean(key));
@@ -46,6 +65,6 @@ public final class StoryMemoryStore {
         for (String onceKey : currentOnceKeys) {
             if (!onceKey.isEmpty() && from.contains(onceKey)) to.putBoolean(onceKey, from.getBoolean(onceKey));
         }
-        replacement.getPersistentData().put(Player.PERSISTED_NBT_TAG, to);
+        PersistentNbt.of(replacement).put(Player.PERSISTED_NBT_TAG, to);
     }
 }

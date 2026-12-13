@@ -8,7 +8,7 @@ import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.level.block.Block;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.bytechen.rottenruins.core.infection.blockspread.BlockSpreadData;
 import org.bytechen.rottenruins.core.infection.blockspread.BlockSpreadEntry;
 import com.google.gson.Gson;
@@ -198,6 +198,6 @@ public class BlockSpreadDataProvider implements DataProvider {
      * 获取方块的注册名。
      */
     public static String regName(Block block) {
-        return ForgeRegistries.BLOCKS.getKey(block).toString();
+        return BuiltInRegistries.BLOCK.getKey(block).toString();
     }
 }

@@ -15,8 +15,15 @@ import org.bytechen.rottenruins.api.combat.slash.SlashSpec;
  * {@link AxeSlash}，不在注册表里塞规则。</p>
  */
 public final class CrudeAxe extends AxeItem implements ISlashWeapon {
+    /**
+     * 1.21.1：{@code AxeItem} 只收 {@code (Tier, Item.Properties)}，攻击力/攻速已改为组件
+     * （{@code Item.Properties#attributes(...)}，由 {@code DiggerItem.createAttributes} 生成）。
+     * 保留旧的 4 参签名只是为了让调用方 {@code CorruptionItems:73} 不用改，
+     * <b>attackDamage / attackSpeed 两个数值原样透传，未做任何换算</b>。
+     */
     public CrudeAxe(Tier tier, float attackDamage, float attackSpeed, Properties properties) {
-        super(tier, attackDamage, attackSpeed, properties);
+        super(tier, properties.attributes(
+                net.minecraft.world.item.DiggerItem.createAttributes(tier, attackDamage, attackSpeed)));
     }
 
     @Override public SlashSpec slashSpec(Player player, ItemStack stack) { return AxeSlash.CRUDE_SPEC; }

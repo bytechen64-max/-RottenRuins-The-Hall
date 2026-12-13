@@ -1,0 +1,33 @@
+{
+  "parent": "rotten_ruins:magic/tuned_filter",
+  "criteria": {
+    "obtain": {
+      "conditions": {
+        "items": [
+          {
+            "items": "rotten_ruins:source_collector"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.rotten_ruins.magic/source_collector.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "rotten_ruins:source_collector"
+    },
+    "title": {
+      "translate": "advancements.rotten_ruins.magic/source_collector.title"
+    }
+  },
+  "requirements": [
+    [
+      "obtain"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

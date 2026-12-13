@@ -1,14 +1,15 @@
 package org.bytechen.rottenruins.event.impl;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.gameplay.story.StoryDirector;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /** A short opening scene, once per player/save, after the login packets have settled. */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class FirstJoinStoryHandler {
     private static final String DELAY = "rotten_ruins:opening_story_delay";
 
@@ -17,7 +18,7 @@ public final class FirstJoinStoryHandler {
     @SubscribeEvent
     public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        player.getPersistentData().remove(DELAY);
+        PersistentItemData.remove(player, DELAY);
         StoryDirector.cancel(player);
         StoryDirector.trigger(player, "login", StoryDirector.context(player));
     }

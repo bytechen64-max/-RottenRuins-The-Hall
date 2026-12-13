@@ -20,7 +20,7 @@ public class VerdictEffect extends MobEffect {
     }
 
     public static int level(Player player) {
-        var inst = player.getEffect(INSTANCE);
+        var inst = player.getEffect(org.bytechen.rottenruins.overworld.registry.RegisterEffect.VERDICT);
         return inst == null ? 0 : inst.getAmplifier() + 1;
     }
 

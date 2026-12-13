@@ -16,8 +16,8 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.HallDimensions;
 
@@ -47,7 +47,7 @@ public final class HallOceanGameTests {
         // GameTest 默认世界为普通难度；自然生成规则应绕开恒正午的黑暗限制。
         helper.assertTrue(oldDifficulty != Difficulty.PEACEFUL, "Run aquatic spawning tests outside peaceful difficulty");
         helper.assertTrue(SpawnPlacements.getPlacementType(EntityTypeRegistry.ABNORMAL_SQUID.get())
-                == SpawnPlacements.Type.IN_WATER, "Squid must use water placement");
+                == net.minecraft.world.entity.SpawnPlacementTypes.IN_WATER, "Squid must use water placement");
         helper.assertTrue(SpawnPlacements.checkSpawnRules(EntityTypeRegistry.ABNORMAL_SQUID.get(), level,
                 MobSpawnType.NATURAL, water, level.random), "Squid must pass daytime ocean spawn rules");
         helper.assertTrue(!SpawnPlacements.checkSpawnRules(EntityTypeRegistry.ABNORMAL_SQUID.get(), level,

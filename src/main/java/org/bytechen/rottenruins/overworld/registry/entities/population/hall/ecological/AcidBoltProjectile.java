@@ -1,5 +1,6 @@
 package org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological;
 
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -118,7 +119,7 @@ public class AcidBoltProjectile extends AbstractHallProjectile {
     }
 
     @Override
-    public void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
         // 酸弹没有需要同步的自定义字段；Entity 里这是抽象方法，必须实现。
     }
 

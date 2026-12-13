@@ -103,7 +103,7 @@ public final class OutlineGlintRenderer {
         VertexConsumer consumer = buffer.getBuffer(glintType);
         List<BakedQuad> quads = model.getQuads(null, null, RandomSource.create());
         for (BakedQuad quad : quads)
-            consumer.putBulkData(poseStack.last(), quad, 1.0f, 1.0f, 1.0f, combinedLight, combinedOverlay);
+            consumer.putBulkData(poseStack.last(), quad, 1.0f, 1.0f, 1.0f, 1.0f, combinedLight, combinedOverlay);
     }
 
     private static void setPalette(int i, float r, float g, float b, float a) {

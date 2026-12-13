@@ -21,14 +21,13 @@ public final class ItemFxQuad {
     private ItemFxQuad() { }
 
     public static void draw(ShaderInstance shader) {
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        builder.vertex(-1D, -1D, 0D).uv(0F, 0F).endVertex();
-        builder.vertex(1D, -1D, 0D).uv(1F, 0F).endVertex();
-        builder.vertex(1D, 1D, 0D).uv(1F, 1F).endVertex();
-        builder.vertex(-1D, 1D, 0D).uv(0F, 1F).endVertex();
+        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        builder.addVertex(-1F, -1F, 0F).setUv(0F, 0F);
+        builder.addVertex(1F, -1F, 0F).setUv(1F, 0F);
+        builder.addVertex(1F, 1F, 0F).setUv(1F, 1F);
+        builder.addVertex(-1F, 1F, 0F).setUv(0F, 1F);
         RenderSystem.setShader(() -> shader);
-        BufferUploader.drawWithShader(builder.end());
+        BufferUploader.drawWithShader(builder.build());
     }
 
     public static void setFloat(ShaderInstance shader, String name, float value) {

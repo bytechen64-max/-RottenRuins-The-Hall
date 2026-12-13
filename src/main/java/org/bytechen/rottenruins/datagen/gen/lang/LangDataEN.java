@@ -12,7 +12,7 @@ import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionEntityTy
 import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionItems;
 import org.bytechen.rottenruins.utils.TranslateUtils;
 import net.minecraft.data.PackOutput;
-import net.minecraftforge.common.data.LanguageProvider;
+import net.neoforged.neoforge.common.data.LanguageProvider;
 
 public class LangDataEN extends LanguageProvider {
     public LangDataEN(PackOutput output, String locale) {
@@ -124,20 +124,6 @@ public class LangDataEN extends LanguageProvider {
         add(RegisterItem.WITHERED_BLADE.get(), "Withered Blade");
         add("tooltip.rotten_ruins.withered_blade", "30% chance on hit to inflict Wither I for 3 seconds");
         add("tooltip.rotten_ruins.withered_blade.skulls", "Every 5th swing hurls a blue wither skull forward");
-        // Anomaly long gun: two chambers, right-click to load, left-click to fire
-        add(RegisterItem.ANOMALY_LONG_GUN.get(), "Anomaly Long Gun");
-        add(EntityTypeRegistry.ANOMALY_LONG_GUN_PROJECTILE.get(), "Anomaly Slug");
-        add("tooltip.rotten_ruins.anomaly_long_gun.usage",
-                "Right-click with an anomaly extract in the off hand to load one round (mixing is allowed)");
-        add("tooltip.rotten_ruins.anomaly_long_gun.fire",
-                "Left-click to fire; the slug applies the anomaly loaded into it");
-        add("tooltip.rotten_ruins.anomaly_long_gun.chamber", "Chamber %s: %s");
-        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.empty", "Empty");
-        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.heat", "Heat anomaly");
-        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.cold", "Cold anomaly");
-        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.acid", "Acid anomaly");
-        add("message.rotten_ruins.anomaly_long_gun.empty", "Both chambers are empty");
-        add("message.rotten_ruins.anomaly_long_gun.full", "Both chambers are full");
         add("tooltip.rotten_ruins.index_query_array.use", "Right-click to open the Silent Index System");
         add("death.attack.apoptosis", "%1$s died of apoptosis");
         add("death.attack.apoptosis.player", "%1$s died of apoptosis while fighting %2$s");
@@ -529,37 +515,6 @@ public class LangDataEN extends LanguageProvider {
         // Null: stands still, silent, shows up on screen as a black rectangle
         add("entity.rotten_ruins.null", "Null");
         add("item.rotten_ruins.null_spawn_egg", "Null Spawn Egg");
-        add("block.rotten_ruins.cold_anomaly_crystal", "Cold Unstable Crystal Ore");
-        add("block.rotten_ruins.heat_anomaly_crystal", "Heat Unstable Crystal Ore");
-        add("block.rotten_ruins.acid_anomaly_crystal", "Acid Unstable Crystal Ore");
-        add("item.rotten_ruins.cold_unstable_crystal", "Cold Unstable Solid Crystal");
-        add("item.rotten_ruins.heat_unstable_crystal", "Heat Unstable Solid Crystal");
-        add("item.rotten_ruins.acid_unstable_crystal", "Acid Unstable Solid Crystal");
-        // Corrupted ore vein (the Hall): these eight names were only ever written straight into
-        // the generated lang json, so re-running datagen wiped them. They live here now, all
-        // wearing the same corruption section-code markup as the Infected Ender Pearl
-        // (hall_ender_pear) — §[rrs:glitch:amp=2.0]…§[/], same amp.
-        add("block.rotten_ruins.corrupted_coal_ore", "§[rrs:glitch:amp=2.0]Corrupted Coal Ore§[/]");
-        add("block.rotten_ruins.corrupted_iron_ore", "§[rrs:glitch:amp=2.0]Corrupted Iron Ore§[/]");
-        add("block.rotten_ruins.corrupted_copper_ore", "§[rrs:glitch:amp=2.0]Corrupted Copper Ore§[/]");
-        add("block.rotten_ruins.corrupted_gold_ore", "§[rrs:glitch:amp=2.0]Corrupted Gold Ore§[/]");
-        add("block.rotten_ruins.corrupted_emerald_ore", "§[rrs:glitch:amp=2.0]Corrupted Emerald Ore§[/]");
-        add("block.rotten_ruins.corrupted_lapis_ore", "§[rrs:glitch:amp=2.0]Corrupted Lapis Ore§[/]");
-        add("block.rotten_ruins.collapse_diamond_ore", "§[rrs:glitch:amp=2.0]Collapse Diamond Ore§[/]");
-        add("block.rotten_ruins.compiled_dust_ore", "§[rrs:glitch:amp=2.0]Compiled Dust Ore§[/]");
-        // The same vein's eleven products: also json-only before, same corruption markup, so the
-        // whole chain (ore -> raw/gem -> ingot) reads as one family.
-        add("item.rotten_ruins.corrupted_coal", "§[rrs:glitch:amp=2.0]Corrupted Coal§[/]");
-        add("item.rotten_ruins.corrupted_raw_iron", "§[rrs:glitch:amp=2.0]Corrupted Raw Iron§[/]");
-        add("item.rotten_ruins.corrupted_raw_copper", "§[rrs:glitch:amp=2.0]Corrupted Raw Copper§[/]");
-        add("item.rotten_ruins.corrupted_raw_gold", "§[rrs:glitch:amp=2.0]Corrupted Raw Gold§[/]");
-        add("item.rotten_ruins.corrupted_emerald", "§[rrs:glitch:amp=2.0]Corrupted Emerald§[/]");
-        add("item.rotten_ruins.corrupted_lapis", "§[rrs:glitch:amp=2.0]Corrupted Lapis§[/]");
-        add("item.rotten_ruins.collapse_diamond", "§[rrs:glitch:amp=2.0]Collapse Diamond§[/]");
-        add("item.rotten_ruins.compiled_redstone_dust", "§[rrs:glitch:amp=2.0]Compiled Redstone Dust§[/]");
-        add("item.rotten_ruins.corrupted_iron_ingot", "§[rrs:glitch:amp=2.0]Corrupted Iron Ingot§[/]");
-        add("item.rotten_ruins.corrupted_copper_ingot", "§[rrs:glitch:amp=2.0]Corrupted Copper Ingot§[/]");
-        add("item.rotten_ruins.corrupted_gold_ingot", "§[rrs:glitch:amp=2.0]Corrupted Gold Ingot§[/]");
         add(RegisterItem.VOID_ESSENCE.get(), "Void Essence");
         add(RegisterItem.RAMPART_SHIELD_SHARD.get(), "Wall Shield Shard");
         add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]Mortal Knowledge§[/]");
@@ -917,14 +872,56 @@ public class LangDataEN extends LanguageProvider {
         sourceAdvancement("all_plates","All Elements Accounted For","Obtain all seven elemental mana plates over time");
         add(AdvancementProviderData.titleKey(AdvancementProviderData.VOID_ESSENCE_PATH), "Big Flavor, No Extra Salt");
         add(AdvancementProviderData.descriptionKey(AdvancementProviderData.VOID_ESSENCE_PATH), "Mmh. Strong stuff.");
+        add("command.rotten_ruins.bell.empty", "§8%1$s's bell rang hollow §7(ring %2$s, %3$s active, cap %4$s)");
+        add("command.rotten_ruins.bell.activated", "§b%2$s §7was lit by the bell §8(%1$s, §b%3$s§8/8 active)");
+        add("command.rotten_ruins.bell.reset", "§7Reset the Silent Bell of §f%1$s");
+
+        add("entity.rotten_ruins.anomaly_long_gun_projectile", "Anomaly Slug");
+        add("item.rotten_ruins.anomaly_long_gun", "Anomaly Long Gun");
+        add("message.rotten_ruins.anomaly_long_gun.empty", "Both chambers are empty");
+        add("message.rotten_ruins.anomaly_long_gun.full", "Both chambers are full");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.acid", "Acid anomaly");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.cold", "Cold anomaly");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.empty", "Empty");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.heat", "Heat anomaly");
+        add("tooltip.rotten_ruins.anomaly_long_gun.chamber", "Chamber %s: %s");
+        add("tooltip.rotten_ruins.anomaly_long_gun.fire", "Left-click to fire; the slug applies the anomaly loaded into it");
+        add("tooltip.rotten_ruins.anomaly_long_gun.usage", "Right-click with an anomaly extract in the off hand to load one round (mixing is allowed)");
+        add("block.rotten_ruins.cold_anomaly_crystal", "Cold Unstable Crystal Ore");
+        add("item.rotten_ruins.cold_unstable_crystal", "Cold Unstable Solid Crystal");
+        add("block.rotten_ruins.heat_anomaly_crystal", "Heat Unstable Crystal Ore");
+        add("item.rotten_ruins.heat_unstable_crystal", "Heat Unstable Solid Crystal");
+        add("block.rotten_ruins.acid_anomaly_crystal", "Acid Unstable Crystal Ore");
+        add("item.rotten_ruins.acid_unstable_crystal", "Acid Unstable Solid Crystal");
+        add("item.rotten_ruins.cold_unstable_crystal.desc", "Still slowly reshaping itself. Cold to the touch.");
+        add("block.rotten_ruins.corrupted_coal_ore", "§[rrs:glitch:amp=2.0]Corrupted Coal Ore§[/]");
+        add("block.rotten_ruins.corrupted_iron_ore", "§[rrs:glitch:amp=2.0]Corrupted Iron Ore§[/]");
+        add("block.rotten_ruins.corrupted_copper_ore", "§[rrs:glitch:amp=2.0]Corrupted Copper Ore§[/]");
+        add("block.rotten_ruins.corrupted_gold_ore", "§[rrs:glitch:amp=2.0]Corrupted Gold Ore§[/]");
+        add("block.rotten_ruins.corrupted_emerald_ore", "§[rrs:glitch:amp=2.0]Corrupted Emerald Ore§[/]");
+        add("block.rotten_ruins.corrupted_lapis_ore", "§[rrs:glitch:amp=2.0]Corrupted Lapis Ore§[/]");
+        add("block.rotten_ruins.collapse_diamond_ore", "§[rrs:glitch:amp=2.0]Collapse Diamond Ore§[/]");
+        add("block.rotten_ruins.compiled_dust_ore", "§[rrs:glitch:amp=2.0]Compiled Dust Ore§[/]");
+        add("item.rotten_ruins.corrupted_coal", "§[rrs:glitch:amp=2.0]Corrupted Coal§[/]");
+        add("item.rotten_ruins.corrupted_raw_iron", "§[rrs:glitch:amp=2.0]Corrupted Raw Iron§[/]");
+        add("item.rotten_ruins.corrupted_raw_copper", "§[rrs:glitch:amp=2.0]Corrupted Raw Copper§[/]");
+        add("item.rotten_ruins.corrupted_raw_gold", "§[rrs:glitch:amp=2.0]Corrupted Raw Gold§[/]");
+        add("item.rotten_ruins.corrupted_emerald", "§[rrs:glitch:amp=2.0]Corrupted Emerald§[/]");
+        add("item.rotten_ruins.corrupted_lapis", "§[rrs:glitch:amp=2.0]Corrupted Lapis§[/]");
+        add("item.rotten_ruins.collapse_diamond", "§[rrs:glitch:amp=2.0]Collapse Diamond§[/]");
+        add("item.rotten_ruins.compiled_redstone_dust", "§[rrs:glitch:amp=2.0]Compiled Redstone Dust§[/]");
+        add("item.rotten_ruins.corrupted_iron_ingot", "§[rrs:glitch:amp=2.0]Corrupted Iron Ingot§[/]");
+        add("item.rotten_ruins.corrupted_copper_ingot", "§[rrs:glitch:amp=2.0]Corrupted Copper Ingot§[/]");
+        add("item.rotten_ruins.corrupted_gold_ingot", "§[rrs:glitch:amp=2.0]Corrupted Gold Ingot§[/]");
+        add("entity.rotten_ruins.heavy_crystal_guardian", "Heavy Crystal Guardian");
+        add("entity.rotten_ruins.crystal_dome", "Crystal Dome");
+        add("item.rotten_ruins.heavy_crystal_guardian_spawn_egg", "Heavy Crystal Guardian Spawn Egg");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.collapse", "Collapse anomaly");
     }
 
     private void sourceAdvancement(String name,String title,String description) {
         String path=AdvancementProviderData.sourcePath(name);
         add(AdvancementProviderData.titleKey(path),title);
         add(AdvancementProviderData.descriptionKey(path),description);
-        add("command.rotten_ruins.bell.empty", "§8%1$s's bell rang hollow §7(ring %2$s, %3$s active, cap %4$s)");
-        add("command.rotten_ruins.bell.activated", "§b%2$s §7was lit by the bell §8(%1$s, §b%3$s§8/8 active)");
-        add("command.rotten_ruins.bell.reset", "§7Reset the Silent Bell of §f%1$s");
     }
 }

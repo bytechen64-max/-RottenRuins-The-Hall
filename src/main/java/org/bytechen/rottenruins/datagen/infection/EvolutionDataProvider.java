@@ -8,7 +8,7 @@ import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.entity.EntityType;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.bytechen.rottenruins.core.infection.evolution.EvolutionData;
 import org.bytechen.rottenruins.core.infection.evolution.EvolutionEntry;
 import com.google.gson.Gson;
@@ -203,6 +203,6 @@ public class EvolutionDataProvider implements DataProvider {
      * 获取实体类型的注册名。
      */
     public static String regName(EntityType<?> type) {
-        return ForgeRegistries.ENTITY_TYPES.getKey(type).toString();
+        return BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
     }
 }

@@ -11,6 +11,14 @@ import net.minecraft.world.level.block.state.StateDefinition;
 
 /** 解析仪外壳：仅支持放置朝向，暂不接入源荷网络、容器或运行逻辑。 */
 public final class AnalyzerBlock extends HorizontalDirectionalBlock {
+
+    /** 1.21.1：{@code BlockBehaviour#codec()} 变成抽象方法，方块子类必须给出自己的 MapCodec。 */
+    public static final com.mojang.serialization.MapCodec<AnalyzerBlock> CODEC = simpleCodec(AnalyzerBlock::new);
+
+    @Override
+    public com.mojang.serialization.MapCodec<? extends AnalyzerBlock> codec() {
+        return CODEC;
+    }
     public AnalyzerBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));

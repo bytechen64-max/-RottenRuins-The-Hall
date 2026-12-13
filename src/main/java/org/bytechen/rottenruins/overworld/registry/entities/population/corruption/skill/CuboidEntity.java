@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.overworld.registry.entities.population.corruption.skill;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -13,7 +15,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -199,11 +200,11 @@ public class CuboidEntity extends Entity {
     }
 
     @Override
-    public void defineSynchedData() {
-        this.entityData.define(BOX_W, 1.0f);
-        this.entityData.define(BOX_H, 1.0f);
-        this.entityData.define(BOX_D, 1.0f);
-        this.entityData.define(OWNER_UUID, Optional.empty());
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(BOX_W, 1.0f);
+        builder.define(BOX_H, 1.0f);
+        builder.define(BOX_D, 1.0f);
+        builder.define(OWNER_UUID, Optional.empty());
     }
 
     @Override
@@ -258,8 +259,4 @@ public class CuboidEntity extends Entity {
         }
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this);
-    }
 }

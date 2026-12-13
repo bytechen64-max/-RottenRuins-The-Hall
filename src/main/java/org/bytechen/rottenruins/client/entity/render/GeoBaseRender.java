@@ -1,5 +1,6 @@
 package org.bytechen.rottenruins.client.entity.render;
 
+import net.minecraft.util.FastColor;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import org.bytechen.rottenruins.api.render.IAutoRenderableEntity;
@@ -94,6 +95,6 @@ public class GeoBaseRender<T extends LivingEntity & IAutoRenderableEntity> exten
                                         MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick,
                                         int packedLight, int packedOverlay, float r, float g, float b, float a) {
         this.actuallyRender(poseStack, entity, model, renderType, bufferSource, buffer, false,
-                partialTick, packedLight, packedOverlay, r, g, b, a);
+                partialTick, packedLight, packedOverlay, FastColor.ARGB32.colorFromFloat(a, r, g, b));
     }
 }

@@ -32,8 +32,11 @@ public class MeteorEventRenderer extends EntityRenderer<MeteorEventEntity> {
             ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
     /** 拖尾圆柱沿高度的分环数。 */
+    private static final int TRAIL_RINGS = 28;
     /** 拖尾圆柱的分段数。 */
+    private static final int TRAIL_SEGMENTS = 40;
     /** 尾端半径相对头部的比例：0.10 让尾迹收成尖的，剪影是条火舌而非烟囱。 */
+    private static final float TRAIL_TIP_SCALE = 0.10f;
 
     // 火色盘：白热 → 橙 → 暗红
     private static final float[] HOT   = { 1.00f, 0.95f, 0.85f };
@@ -99,13 +102,12 @@ public class MeteorEventRenderer extends EntityRenderer<MeteorEventEntity> {
             // 轴向参数版拖尾：uHeadY=0 / uSpan=1，顶点里塞的是 0..1 的 t
             setMode(sh, 1f, f, 0f, 1f);
             setIntensity(sh, 0.55f + 0.75f * f);
-            BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-            buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+            BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
             CrimsonVowRenderSupport.emitTube(buffer, view,
                     (float) hp.x, (float) hp.y, (float) hp.z,
                     (float) te.x, (float) te.y, (float) te.z,
-                    radius, radius * 0.10f, 28);
-            BufferUploader.drawWithShader(buffer.end());
+                    radius, radius * TRAIL_TIP_SCALE, TRAIL_RINGS);
+            BufferUploader.drawWithShader(buffer.build());
 
             // 热浪折射：只扰动尾迹附近那几块四边形，四边形外一个像素都不碰
             if (f > 0.06f) {
@@ -335,10 +337,9 @@ public class MeteorEventRenderer extends EntityRenderer<MeteorEventEntity> {
     /** 画一节竖直圆柱（拖尾模式）。 */
     private static void cylinder(Matrix4f view, float x, float y0, float z,
                                  float r0, float r1, float y1) {
-        BufferBuilder b = Tesselator.getInstance().getBuilder();
-        b.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+        BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
         CrimsonVowRenderSupport.emitCylinder(b, view, x, y0, z, r0, r1, y1, 28);
-        BufferUploader.drawWithShader(b.end());
+        BufferUploader.drawWithShader(b.build());
     }
 
     /** 火色盘：fall=0 白热 → 0.5 橙 → 1 暗红，三段插值才有渐变。 */
@@ -396,22 +397,21 @@ public class MeteorEventRenderer extends EntityRenderer<MeteorEventEntity> {
         float x2 = cx + arx * half + aux * half, y2 = cy + ary * half + auy * half, z2 = cz + arz * half + auz * half;
         float x3 = cx - arx * half + aux * half, y3 = cy - ary * half + auy * half, z3 = cz - arz * half + auz * half;
 
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
         quadVertex(buffer, view, x0, y0, z0, 0f, 0f, seed);
         quadVertex(buffer, view, x1, y1, z1, 1f, 0f, seed);
         quadVertex(buffer, view, x2, y2, z2, 1f, 1f, seed);
         quadVertex(buffer, view, x3, y3, z3, 0f, 1f, seed);
-        BufferUploader.drawWithShader(buffer.end());
+        BufferUploader.drawWithShader(buffer.build());
     }
 
     private static void quadVertex(BufferBuilder b, Matrix4f view,
                                    float x, float y, float z, float u, float v,
                                    float seed) {
-        b.vertex(view, x, y, z)
-                .color(u, v, seed, 1f)
-                .normal(0f, 0f, 0f)
-                .endVertex();
+        b.addVertex(view, x, y, z)
+                .setColor(u, v, seed, 1f)
+                .setNormal(0f, 0f, 0f)
+                ;
     }
 
     @Override

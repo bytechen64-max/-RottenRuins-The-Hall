@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.event;
 
+import org.bytechen.rottenruins.client.entity.render.impl.CrystalDomeRenderer;
+import org.bytechen.rottenruins.client.entity.render.impl.AnomalyLongGunProjectileRenderer;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.client.ClientPacketHandlers;
 import org.bytechen.rottenruins.client.MagicClientHandler;
@@ -53,19 +55,22 @@ import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
 import org.bytechen.rottenruins.overworld.registry.items.SimpleFieldMeterItem;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientModEventHandler {
 
     private static final ResourceLocation DUMMY_TEXTURE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
@@ -97,6 +102,8 @@ public class ClientModEventHandler {
         event.registerEntityRenderer(EntityTypeRegistry.SWORD_AURA.get(), SwordAuraRenderer::new);
 
         // 自定义渲染器 —— 坍缩（多类型坍缩渲染：末影龙式/超立方体/二十面体/变换多棱柱）
+        event.registerEntityRenderer(EntityTypeRegistry.ANOMALY_LONG_GUN_PROJECTILE.get(), AnomalyLongGunProjectileRenderer::new);
+        event.registerEntityRenderer(EntityTypeRegistry.CRYSTAL_DOME.get(), CrystalDomeRenderer::new);
         event.registerEntityRenderer(EntityTypeRegistry.COLLAPSE.get(), CollapseRenderer::new);
 
         // 自定义渲染器 —— 黑洞（光线追踪引力透镜，视空间 billboard，光影兼容）
@@ -155,12 +162,7 @@ public class ClientModEventHandler {
                 org.bytechen.rottenruins.client.entity.render.impl.StormWhirlpoolRenderer::new);
         // 骸莺的酸弹：GeckoLib 投射物渲染（billboard，始终面向相机）
         registerGeoProjectileRenderer(event, EntityTypeRegistry.ACID_BOLT.get());
-        // 异常长铳的弹丸：按同步的发射方向对齐模型，而不是直接吃实体 yaw（见渲染器注释）
-        event.registerEntityRenderer(EntityTypeRegistry.ANOMALY_LONG_GUN_PROJECTILE.get(),
-                org.bytechen.rottenruins.client.entity.render.impl.AnomalyLongGunProjectileRenderer::new);
         // 骸莺本体：渲染器负责"空中翻滚"的整体旋转（模型只有 idle 动画）
-        event.registerEntityRenderer(EntityTypeRegistry.CRYSTAL_DOME.get(),
-                org.bytechen.rottenruins.client.entity.render.impl.CrystalDomeRenderer::new);
         event.registerEntityRenderer(EntityTypeRegistry.GRAVE_WARBLER.get(),
                 org.bytechen.rottenruins.client.entity.render.impl.GraveWarblerRenderer::new);
 
@@ -190,8 +192,11 @@ public class ClientModEventHandler {
      */
     @SubscribeEvent
     public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
-        for (String skin : new String[]{"default", "slim"}) {
-            PlayerRenderer renderer = event.getSkin(skin);
+        // 1.21.1：{@code getSkin(String)} 已删除，签名变为 {@code getSkin(PlayerSkin.Model)}。
+        // 枚举只有两个值 —— WIDE（旧 "default"，粗手臂）与 SLIM（旧 "slim"，细手臂），
+        // 与老代码那两个字符串一一对应，覆盖范围不变（细手臂皮肤漏挂的症状仍是"背板不显示"）。
+        for (PlayerSkin.Model model : new PlayerSkin.Model[]{PlayerSkin.Model.WIDE, PlayerSkin.Model.SLIM}) {
+            PlayerRenderer renderer = event.getSkin(model);
             if (renderer == null) continue;
             CrimsonVowBackplateLayer.attachTo(renderer);
         }
@@ -261,33 +266,36 @@ public class ClientModEventHandler {
         event.register(MagicClientHandler.OPEN_LOADOUT);
     }
 
+    /**
+     * 容器界面注册。
+     *
+     * <p><b>1.21.1</b>：{@code MenuScreens.register(...)} 变成 <b>private</b>，外部不能再直接调；
+     * 唯一入口是 mod 总线的 {@link RegisterMenuScreensEvent}（不是 {@code FMLClientSetupEvent}）。
+     * 三个界面与老代码一一对应，注册时机从"客户端 setup 里排进主线程"提前到"注册界面事件"。</p>
+     */
+    @SubscribeEvent
+    public static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(
+                org.bytechen.rottenruins.overworld.registry.SourceMenus.SOURCE_MACHINE.get(),
+                org.bytechen.rottenruins.client.gui.SourceMachineScreen::new);
+        // 势能合成台：16 格环形 + 圆心产物，界面无贴图（全几何绘制 + 旋转/向心动画）
+        event.register(
+                org.bytechen.rottenruins.overworld.registry.SourceMenus.POTENTIAL_CRAFTING.get(),
+                org.bytechen.rottenruins.client.gui.PotentialCraftingScreen::new);
+        // 索引查询阵列：开机校验动画 + 查询列表（无槽位，纯几何绘制）
+        event.register(
+                org.bytechen.rottenruins.overworld.registry.SourceMenus.INDEX_QUERY.get(),
+                org.bytechen.rottenruins.client.gui.IndexQueryScreen::new);
+    }
+
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(()->net.minecraft.client.gui.screens.MenuScreens.register(
-                org.bytechen.rottenruins.overworld.registry.SourceMenus.SOURCE_MACHINE.get(),
-                org.bytechen.rottenruins.client.gui.SourceMachineScreen::new));
-        // 势能合成台：16 格环形 + 圆心产物，界面无贴图（全几何绘制 + 旋转/向心动画）
-        event.enqueueWork(()->net.minecraft.client.gui.screens.MenuScreens.register(
-                org.bytechen.rottenruins.overworld.registry.SourceMenus.POTENTIAL_CRAFTING.get(),
-                org.bytechen.rottenruins.client.gui.PotentialCraftingScreen::new));
-        // 索引查询阵列：开机校验动画 + 查询列表（无槽位，纯几何绘制）
-        event.enqueueWork(()->net.minecraft.client.gui.screens.MenuScreens.register(
-                org.bytechen.rottenruins.overworld.registry.SourceMenus.INDEX_QUERY.get(),
-                org.bytechen.rottenruins.client.gui.IndexQueryScreen::new));
-        event.enqueueWork(() -> ItemBlockRenderTypes.setRenderLayer(RegisterBlock.SOURCE_WIRE.get(), RenderType.cutout()));
-
-        net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
-                org.bytechen.rottenruins.overworld.registry.RegisterBlock.COLD_ANOMALY_CRYSTAL.get(),
-                net.minecraft.client.renderer.RenderType.cutout());
-        net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
-                org.bytechen.rottenruins.overworld.registry.RegisterBlock.HEAT_ANOMALY_CRYSTAL.get(),
-                net.minecraft.client.renderer.RenderType.cutout());
-        net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(
-                org.bytechen.rottenruins.overworld.registry.RegisterBlock.ACID_ANOMALY_CRYSTAL.get(),
-                net.minecraft.client.renderer.RenderType.cutout());
-        event.enqueueWork(() -> ItemProperties.register(RegisterItem.SIMPLE_FIELD_METER.get(),
+        // 1.21.1：{@code FMLClientSetupEvent} 不再是 ParallelDispatchEvent，<b>没有 enqueueWork</b>；
+        // 它本身就在客户端线程执行，直接调用即可（与已验证的 21.21.1 工程写法一致）。
+        ItemBlockRenderTypes.setRenderLayer(RegisterBlock.SOURCE_WIRE.get(), RenderType.cutout());
+        ItemProperties.register(RegisterItem.SIMPLE_FIELD_METER.get(),
                 ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "field_potential"),
-                (stack, level, entity, seed) -> SimpleFieldMeterItem.getReading(stack) / 2.0F));
+                (stack, level, entity, seed) -> SimpleFieldMeterItem.getReading(stack) / 2.0F);
         ClientEventHelpers.setupClientRenderLayers();
         ClientPacketHandlers.init();
 

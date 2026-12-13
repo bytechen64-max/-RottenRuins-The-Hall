@@ -90,6 +90,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
 
     // 渲染类型 0: 末影龙死亡式光芒四射
 
+    private static final int RING_COUNT = 6;
 
     private static void renderEnderDragon(CollapseEntity entity, float partialTick, PoseStack ps,
                                            float spawnProgress, float endFade, CollapsePhase phase,
@@ -161,13 +162,13 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
                 float cx0 = (float) Math.cos(a0), sx0 = (float) Math.sin(a0);
                 float cx1 = (float) Math.cos(a1), sx1 = (float) Math.sin(a1);
 
-                buf.vertex(mat, cx0 * r0, y0, sx0 * r0).color(cr, cg, cb, a).endVertex();
-                buf.vertex(mat, cx0 * r1, y1, sx0 * r1).color(wr, wg, wb, a * 0.7f).endVertex();
-                buf.vertex(mat, cx1 * r1, y1, sx1 * r1).color(wr, wg, wb, a * 0.7f).endVertex();
+                buf.addVertex(mat, cx0 * r0, y0, sx0 * r0).setColor(cr, cg, cb, a);
+                buf.addVertex(mat, cx0 * r1, y1, sx0 * r1).setColor(wr, wg, wb, a * 0.7f);
+                buf.addVertex(mat, cx1 * r1, y1, sx1 * r1).setColor(wr, wg, wb, a * 0.7f);
 
-                buf.vertex(mat, cx0 * r0, y0, sx0 * r0).color(cr, cg, cb, a).endVertex();
-                buf.vertex(mat, cx1 * r1, y1, sx1 * r1).color(wr, wg, wb, a * 0.7f).endVertex();
-                buf.vertex(mat, cx1 * r0, y0, sx1 * r0).color(cr, cg, cb, a).endVertex();
+                buf.addVertex(mat, cx0 * r0, y0, sx0 * r0).setColor(cr, cg, cb, a);
+                buf.addVertex(mat, cx1 * r1, y1, sx1 * r1).setColor(wr, wg, wb, a * 0.7f);
+                buf.addVertex(mat, cx1 * r0, y0, sx1 * r0).setColor(cr, cg, cb, a);
             }
         }
 
@@ -255,7 +256,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
     private static void renderBaseEnergyRings(VertexConsumer buf, Matrix4f mat,
                                                 float age, float scale, float alpha,
                                                 float r1, float g1, float b1, float r2, float g2, float b2) {
-        for (int ring = 0; ring < 6; ring++) {
+        for (int ring = 0; ring < RING_COUNT; ring++) {
             // 每个光环有不同倾斜角、旋转速度、半径
             float tiltX = (float) Math.sin(age * 0.03f + ring * 1.0f) * 0.4f;
             float tiltZ = (float) Math.cos(age * 0.025f + ring * 0.8f) * 0.4f;
@@ -272,7 +273,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
             ringMat.rotate((float) Math.cos(age * 0.025f + ring * 0.8f) * 0.5f, 0, 0, 1);
             ringMat.rotate(age * 0.04f * rotSpeed, 0, 1, 0);
 
-            float mix = ring / (float) (6 - 1);
+            float mix = ring / (float) (RING_COUNT - 1);
             float cr = r1 + (r2 - r1) * mix;
             float cg = g1 + (g2 - g1) * mix;
             float cb = b1 + (b2 - b1) * mix;
@@ -602,7 +603,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
 
     private static void ringVert(VertexConsumer buf, Matrix4f mat,
                                   float x, float y, float z, float r, float g, float b, float a) {
-        buf.vertex(mat, x, y, z).color(r, g, b, a).endVertex();
+        buf.addVertex(mat, x, y, z).setColor(r, g, b, a);
     }
 
     // 渲染类型 1: 四维超立方体投影
@@ -722,21 +723,21 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
             float br = r2, bg = g2, bb = b2;
 
             // 双面四边形
-            buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(ar, ag, ab, alpha).endVertex();
-            buf.vertex(mat, (float) v1.x, (float) v1.y, (float) v1.z).color(ar, ag, ab, alpha).endVertex();
-            buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(br, bg, bb, alpha).endVertex();
+            buf.addVertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).setColor(ar, ag, ab, alpha);
+            buf.addVertex(mat, (float) v1.x, (float) v1.y, (float) v1.z).setColor(ar, ag, ab, alpha);
+            buf.addVertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).setColor(br, bg, bb, alpha);
 
-            buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(ar, ag, ab, alpha).endVertex();
-            buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(br, bg, bb, alpha).endVertex();
-            buf.vertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).color(br, bg, bb, alpha).endVertex();
+            buf.addVertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).setColor(ar, ag, ab, alpha);
+            buf.addVertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).setColor(br, bg, bb, alpha);
+            buf.addVertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).setColor(br, bg, bb, alpha);
 
-            buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(ar, ag, ab, alpha).endVertex();
-            buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(br, bg, bb, alpha).endVertex();
-            buf.vertex(mat, (float) v1.x, (float) v1.y, (float) v1.z).color(ar, ag, ab, alpha).endVertex();
+            buf.addVertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).setColor(ar, ag, ab, alpha);
+            buf.addVertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).setColor(br, bg, bb, alpha);
+            buf.addVertex(mat, (float) v1.x, (float) v1.y, (float) v1.z).setColor(ar, ag, ab, alpha);
 
-            buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(ar, ag, ab, alpha).endVertex();
-            buf.vertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).color(br, bg, bb, alpha).endVertex();
-            buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(br, bg, bb, alpha).endVertex();
+            buf.addVertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).setColor(ar, ag, ab, alpha);
+            buf.addVertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).setColor(br, bg, bb, alpha);
+            buf.addVertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).setColor(br, bg, bb, alpha);
         }
 
         // 顶点处发光小球
@@ -748,6 +749,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
     // 渲染类型 2: 二十面体
 
     private static final float ICOSA_RADIUS = 2.5f;
+    private static final float ICOSA_EDGE_THICK = 0.05f;
     private static final float[][] ICOSA_VERTS;
     private static final int[][] ICOSA_EDGES_LIST;
     private static final int[][] ICOSA_FACES;
@@ -837,18 +839,18 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
             float cx = c[0] * scale, cy = c[1] * scale, cz = c[2] * scale;
 
             // 正面
-            buf.vertex(mat, ax, ay, az).color(r1, g1, b1, faceAlpha).endVertex();
-            buf.vertex(mat, bx, by, bz).color(r2, g2, b2, faceAlpha).endVertex();
-            buf.vertex(mat, cx, cy, cz).color(r1, g1, b1, faceAlpha).endVertex();
+            buf.addVertex(mat, ax, ay, az).setColor(r1, g1, b1, faceAlpha);
+            buf.addVertex(mat, bx, by, bz).setColor(r2, g2, b2, faceAlpha);
+            buf.addVertex(mat, cx, cy, cz).setColor(r1, g1, b1, faceAlpha);
 
             // 反面
-            buf.vertex(mat, ax, ay, az).color(r1, g1, b1, faceAlpha).endVertex();
-            buf.vertex(mat, cx, cy, cz).color(r1, g1, b1, faceAlpha).endVertex();
-            buf.vertex(mat, bx, by, bz).color(r2, g2, b2, faceAlpha).endVertex();
+            buf.addVertex(mat, ax, ay, az).setColor(r1, g1, b1, faceAlpha);
+            buf.addVertex(mat, cx, cy, cz).setColor(r1, g1, b1, faceAlpha);
+            buf.addVertex(mat, bx, by, bz).setColor(r2, g2, b2, faceAlpha);
         }
 
         // ── 线框边渲染（相机朝向厚边） ──
-        float thick = 0.05f * scale;
+        float thick = ICOSA_EDGE_THICK * scale;
         for (int[] edge : ICOSA_EDGES_LIST) {
             float[] ra = ICOSA_VERTS[edge[0]];
             float[] rb = ICOSA_VERTS[edge[1]];
@@ -870,21 +872,21 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
 
             float edgeAlpha = alpha * 0.9f;
 
-            buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(r1, g1, b1, edgeAlpha).endVertex();
-            buf.vertex(mat, (float) v1.x, (float) v1.y, (float) v1.z).color(r1, g1, b1, edgeAlpha).endVertex();
-            buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(r2, g2, b2, edgeAlpha).endVertex();
+            buf.addVertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).setColor(r1, g1, b1, edgeAlpha);
+            buf.addVertex(mat, (float) v1.x, (float) v1.y, (float) v1.z).setColor(r1, g1, b1, edgeAlpha);
+            buf.addVertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).setColor(r2, g2, b2, edgeAlpha);
 
-            buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(r1, g1, b1, edgeAlpha).endVertex();
-            buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(r2, g2, b2, edgeAlpha).endVertex();
-            buf.vertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).color(r2, g2, b2, edgeAlpha).endVertex();
+            buf.addVertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).setColor(r1, g1, b1, edgeAlpha);
+            buf.addVertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).setColor(r2, g2, b2, edgeAlpha);
+            buf.addVertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).setColor(r2, g2, b2, edgeAlpha);
 
-            buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(r1, g1, b1, edgeAlpha).endVertex();
-            buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(r2, g2, b2, edgeAlpha).endVertex();
-            buf.vertex(mat, (float) v1.x, (float) v1.y, (float) v1.z).color(r1, g1, b1, edgeAlpha).endVertex();
+            buf.addVertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).setColor(r1, g1, b1, edgeAlpha);
+            buf.addVertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).setColor(r2, g2, b2, edgeAlpha);
+            buf.addVertex(mat, (float) v1.x, (float) v1.y, (float) v1.z).setColor(r1, g1, b1, edgeAlpha);
 
-            buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(r1, g1, b1, edgeAlpha).endVertex();
-            buf.vertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).color(r2, g2, b2, edgeAlpha).endVertex();
-            buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(r2, g2, b2, edgeAlpha).endVertex();
+            buf.addVertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).setColor(r1, g1, b1, edgeAlpha);
+            buf.addVertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).setColor(r2, g2, b2, edgeAlpha);
+            buf.addVertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).setColor(r2, g2, b2, edgeAlpha);
         }
 
         ps.popPose();
@@ -1002,7 +1004,10 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
 
     // 渲染类型 3: 变换多棱柱（3→20 棱连续变换）
 
+    private static final float PRISM_HEIGHT = 4.0f;
+    private static final float PRISM_RADIUS = 2.0f;
     private static final int PRISM_MIN_SIDES = 3;
+    private static final int PRISM_MAX_SIDES = 20;
 
     private static void renderTransformingPrism(CollapseEntity entity, float partialTick, PoseStack ps,
                                                   float spawnProgress, float endFade, CollapsePhase phase,
@@ -1015,13 +1020,13 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
         float alpha = getAlpha(spawnProgress, endFade, phase);
 
         // 棱数在 3~20 之间连续变化
-        float sidesFloat = PRISM_MIN_SIDES + (20 - PRISM_MIN_SIDES)
+        float sidesFloat = PRISM_MIN_SIDES + (PRISM_MAX_SIDES - PRISM_MIN_SIDES)
                 * ((float) Math.sin(age * 0.03f) * 0.5f + 0.5f);
-        int currentSides = Math.max(PRISM_MIN_SIDES, Math.min(20,
+        int currentSides = Math.max(PRISM_MIN_SIDES, Math.min(PRISM_MAX_SIDES,
                 Math.round(sidesFloat)));
 
-        float halfH = 4.0f / 2f * scale;
-        float rad = 2.0f * scale;
+        float halfH = PRISM_HEIGHT / 2f * scale;
+        float rad = PRISM_RADIUS * scale;
 
         ps.pushPose();
         // 棱柱绕 Y 轴自转
@@ -1058,48 +1063,48 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
             float b1x = botVerts[j][0], b1y = botVerts[j][1], b1z = botVerts[j][2];
 
             // 四边形 = 两个三角形（双面）
-            buf.vertex(mat, t0x, t0y, t0z).color(r1, g1, b1, sideAlpha).endVertex();
-            buf.vertex(mat, b0x, b0y, b0z).color(r2, g2, b2, sideAlpha).endVertex();
-            buf.vertex(mat, b1x, b1y, b1z).color(r2, g2, b2, sideAlpha).endVertex();
+            buf.addVertex(mat, t0x, t0y, t0z).setColor(r1, g1, b1, sideAlpha);
+            buf.addVertex(mat, b0x, b0y, b0z).setColor(r2, g2, b2, sideAlpha);
+            buf.addVertex(mat, b1x, b1y, b1z).setColor(r2, g2, b2, sideAlpha);
 
-            buf.vertex(mat, t0x, t0y, t0z).color(r1, g1, b1, sideAlpha).endVertex();
-            buf.vertex(mat, b1x, b1y, b1z).color(r2, g2, b2, sideAlpha).endVertex();
-            buf.vertex(mat, t1x, t1y, t1z).color(r1, g1, b1, sideAlpha).endVertex();
+            buf.addVertex(mat, t0x, t0y, t0z).setColor(r1, g1, b1, sideAlpha);
+            buf.addVertex(mat, b1x, b1y, b1z).setColor(r2, g2, b2, sideAlpha);
+            buf.addVertex(mat, t1x, t1y, t1z).setColor(r1, g1, b1, sideAlpha);
 
             // 反面
-            buf.vertex(mat, t0x, t0y, t0z).color(r1, g1, b1, sideAlpha).endVertex();
-            buf.vertex(mat, b1x, b1y, b1z).color(r2, g2, b2, sideAlpha).endVertex();
-            buf.vertex(mat, b0x, b0y, b0z).color(r2, g2, b2, sideAlpha).endVertex();
+            buf.addVertex(mat, t0x, t0y, t0z).setColor(r1, g1, b1, sideAlpha);
+            buf.addVertex(mat, b1x, b1y, b1z).setColor(r2, g2, b2, sideAlpha);
+            buf.addVertex(mat, b0x, b0y, b0z).setColor(r2, g2, b2, sideAlpha);
 
-            buf.vertex(mat, t0x, t0y, t0z).color(r1, g1, b1, sideAlpha).endVertex();
-            buf.vertex(mat, t1x, t1y, t1z).color(r1, g1, b1, sideAlpha).endVertex();
-            buf.vertex(mat, b1x, b1y, b1z).color(r2, g2, b2, sideAlpha).endVertex();
+            buf.addVertex(mat, t0x, t0y, t0z).setColor(r1, g1, b1, sideAlpha);
+            buf.addVertex(mat, t1x, t1y, t1z).setColor(r1, g1, b1, sideAlpha);
+            buf.addVertex(mat, b1x, b1y, b1z).setColor(r2, g2, b2, sideAlpha);
         }
 
         // ── 顶面三角形扇 ──
         float capAlpha = alpha * 0.4f;
         for (int i = 0; i < currentSides; i++) {
             int j = (i + 1) % currentSides;
-            buf.vertex(mat, topVerts[i][0], topVerts[i][1], topVerts[i][2]).color(r1, g1, b1, capAlpha).endVertex();
-            buf.vertex(mat, topVerts[j][0], topVerts[j][1], topVerts[j][2]).color(r1, g1, b1, capAlpha).endVertex();
-            buf.vertex(mat, 0, halfH, 0).color(r2, g2, b2, capAlpha * 0.5f).endVertex();
+            buf.addVertex(mat, topVerts[i][0], topVerts[i][1], topVerts[i][2]).setColor(r1, g1, b1, capAlpha);
+            buf.addVertex(mat, topVerts[j][0], topVerts[j][1], topVerts[j][2]).setColor(r1, g1, b1, capAlpha);
+            buf.addVertex(mat, 0, halfH, 0).setColor(r2, g2, b2, capAlpha * 0.5f);
 
             // 反面
-            buf.vertex(mat, topVerts[i][0], topVerts[i][1], topVerts[i][2]).color(r1, g1, b1, capAlpha).endVertex();
-            buf.vertex(mat, 0, halfH, 0).color(r2, g2, b2, capAlpha * 0.5f).endVertex();
-            buf.vertex(mat, topVerts[j][0], topVerts[j][1], topVerts[j][2]).color(r1, g1, b1, capAlpha).endVertex();
+            buf.addVertex(mat, topVerts[i][0], topVerts[i][1], topVerts[i][2]).setColor(r1, g1, b1, capAlpha);
+            buf.addVertex(mat, 0, halfH, 0).setColor(r2, g2, b2, capAlpha * 0.5f);
+            buf.addVertex(mat, topVerts[j][0], topVerts[j][1], topVerts[j][2]).setColor(r1, g1, b1, capAlpha);
         }
 
         // ── 底面三角形扇 ──
         for (int i = 0; i < currentSides; i++) {
             int j = (i + 1) % currentSides;
-            buf.vertex(mat, botVerts[i][0], botVerts[i][1], botVerts[i][2]).color(r1, g1, b1, capAlpha).endVertex();
-            buf.vertex(mat, 0, -halfH, 0).color(r2, g2, b2, capAlpha * 0.5f).endVertex();
-            buf.vertex(mat, botVerts[j][0], botVerts[j][1], botVerts[j][2]).color(r1, g1, b1, capAlpha).endVertex();
+            buf.addVertex(mat, botVerts[i][0], botVerts[i][1], botVerts[i][2]).setColor(r1, g1, b1, capAlpha);
+            buf.addVertex(mat, 0, -halfH, 0).setColor(r2, g2, b2, capAlpha * 0.5f);
+            buf.addVertex(mat, botVerts[j][0], botVerts[j][1], botVerts[j][2]).setColor(r1, g1, b1, capAlpha);
 
-            buf.vertex(mat, botVerts[i][0], botVerts[i][1], botVerts[i][2]).color(r1, g1, b1, capAlpha).endVertex();
-            buf.vertex(mat, botVerts[j][0], botVerts[j][1], botVerts[j][2]).color(r1, g1, b1, capAlpha).endVertex();
-            buf.vertex(mat, 0, -halfH, 0).color(r2, g2, b2, capAlpha * 0.5f).endVertex();
+            buf.addVertex(mat, botVerts[i][0], botVerts[i][1], botVerts[i][2]).setColor(r1, g1, b1, capAlpha);
+            buf.addVertex(mat, botVerts[j][0], botVerts[j][1], botVerts[j][2]).setColor(r1, g1, b1, capAlpha);
+            buf.addVertex(mat, 0, -halfH, 0).setColor(r2, g2, b2, capAlpha * 0.5f);
         }
 
         // ── 边框线（棱线） ──
@@ -1137,10 +1142,15 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
     // 渲染类型 5: 白色坍缩星核（hall 玩家的坍缩技能）
 
     /** 召唤方没写半径时的满径（格）。 */
+    private static final float NOVA_DEFAULT_RADIUS = 6.0f;
     /** 爆发后「由小到大」长到满径的 tick 数。 */
+    private static final int NOVA_GROW_TICKS = 12;
     /** 星核自转角速度（弧度/tick）。 */
+    private static final float NOVA_SPIN = 0.026f;
     /** 面片填充白的不透明度：20 个三角面叠起来才读得出「实心白」。 */
+    private static final float NOVA_FACE_ALPHA = 0.34f;
     /** 白边厚度相对满径的比例（陨石式粗边）。 */
+    private static final float NOVA_EDGE_RATIO = 0.022f;
     /**
      * 星核中心相对实体原点的抬高（× 满径）。实体本身落在目标脚下的地面，
      * 半径 6 的球如果原地居中会被地形切掉一半；抬 0.5R 后球底正好压在地面上，
@@ -1164,16 +1174,16 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
                                         float spawnProgress, float endFade, CollapsePhase phase,
                                         MultiBufferSource bufferSource) {
         float age = entity.tickCount + partialTick;
-        float radius = entity.getRadius() <= 0.0f ? 6.0f : entity.getRadius();
+        float radius = entity.getRadius() <= 0.0f ? NOVA_DEFAULT_RADIUS : entity.getRadius();
         int spawnDur = Math.max(1, entity.getSpawnDuration());
         int elapsed = entity.getElapsedTicks();
 
         ps.pushPose();
         Matrix4f mat = ps.last().pose();
-        VertexConsumer glow = bufferSource.getBuffer(CollapseRenderType.COLLAPSE);
 
         switch (phase) {
             case SPAWN -> {
+                VertexConsumer glow = bufferSource.getBuffer(CollapseRenderType.COLLAPSE);
                 float p = clamp01(spawnProgress);
                 // 8 格 → 0 的收束圈：粒子被"吸"进来时地上有个读数
                 float ringR = CollapseEntity.NOVA_GATHER_RADIUS * (1.0f - p) * (1.0f - p);
@@ -1193,7 +1203,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
                 renderGlowSphere(glow, mat, 0, 0.9f, 0, coreR, 1f, 1f, 1f, coreAlpha, 10, 20);
             }
             case MAINTAIN -> {
-                float growT = clamp01((elapsed - spawnDur + partialTick) / 12);
+                float growT = clamp01((elapsed - spawnDur + partialTick) / NOVA_GROW_TICKS);
                 float grow = easeOutBack(growT);
                 float breathe = 1.0f + 0.025f * (float) Math.sin(age * 0.14f);
                 float r = radius * grow * breathe;
@@ -1203,6 +1213,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
                 // 爆发白闪：前几 tick 一颗略大于星核的白球迅速衰减
                 if (growT < 0.35f) {
                     float flash = 1.0f - growT / 0.35f;
+                    VertexConsumer glow = bufferSource.getBuffer(CollapseRenderType.COLLAPSE);
                     renderGlowSphere(glow, mat, 0, radius * NOVA_LIFT_RATIO, 0,
                             radius * (1.0f + 0.15f * growT),
                             1f, 1f, 1f, 0.5f * flash * flash, 14, 28);
@@ -1231,18 +1242,18 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
 
         // ICOSA_VERTS 已按 ICOSA_RADIUS 归一，这里只换成目标半径
         float k = radius / ICOSA_RADIUS;
-        float thick = radius * 0.022f;
+        float thick = radius * NOVA_EDGE_RATIO;
         Camera cam = Minecraft.getInstance().gameRenderer.getMainCamera();
         Vec3 camDir = new Vec3(cam.getLookVector());
 
         // 本体自转（慢速翻滚，让 20 个面都能被看到）；抬高 0.5R 让球底贴地、不被地形切掉
         Matrix4f body = new Matrix4f(mat);
         body.translate(0f, radius * NOVA_LIFT_RATIO, 0f);
-        body.rotate(new Quaternionf().rotateAxis(age * 0.026f, 0.35f, 1.0f, 0.2f));
+        body.rotate(new Quaternionf().rotateAxis(age * NOVA_SPIN, 0.35f, 1.0f, 0.2f));
 
         // ── 面片填充白 ──
         VertexConsumer fill = bufferSource.getBuffer(CollapseRenderType.DODECAHEDRON_FILL);
-        float faceAlpha = 0.34f * alpha;
+        float faceAlpha = NOVA_FACE_ALPHA * alpha;
         for (int[] face : ICOSA_FACES) {
             float[] a = ICOSA_VERTS[face[0]];
             float[] b = ICOSA_VERTS[face[1]];
@@ -1266,7 +1277,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
         // ── 反向自转的外壳（低透明度，给星核一层"能量壳"）──
         Matrix4f shell = new Matrix4f(mat);
         shell.translate(0f, radius * NOVA_LIFT_RATIO, 0f);
-        shell.rotate(new Quaternionf().rotateAxis(-age * 0.026f * 0.7f, 0.1f, 1.0f, 0.45f));
+        shell.rotate(new Quaternionf().rotateAxis(-age * NOVA_SPIN * 0.7f, 0.1f, 1.0f, 0.45f));
         float shellK = radius * 1.18f / ICOSA_RADIUS;
         for (int[] edge : ICOSA_EDGES_LIST) {
             float[] ra = ICOSA_VERTS[edge[0]];
@@ -1335,21 +1346,21 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
         Vec3 v2 = b.subtract(perp);
         Vec3 v3 = b.add(perp);
 
-        buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(r, g, blu, alpha).endVertex();
-        buf.vertex(mat, (float) v1.x, (float) v1.y, (float) v1.z).color(r, g, blu, alpha).endVertex();
-        buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(r, g, blu, alpha).endVertex();
+        buf.addVertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).setColor(r, g, blu, alpha);
+        buf.addVertex(mat, (float) v1.x, (float) v1.y, (float) v1.z).setColor(r, g, blu, alpha);
+        buf.addVertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).setColor(r, g, blu, alpha);
 
-        buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(r, g, blu, alpha).endVertex();
-        buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(r, g, blu, alpha).endVertex();
-        buf.vertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).color(r, g, blu, alpha).endVertex();
+        buf.addVertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).setColor(r, g, blu, alpha);
+        buf.addVertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).setColor(r, g, blu, alpha);
+        buf.addVertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).setColor(r, g, blu, alpha);
 
-        buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(r, g, blu, alpha).endVertex();
-        buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(r, g, blu, alpha).endVertex();
-        buf.vertex(mat, (float) v1.x, (float) v1.y, (float) v1.z).color(r, g, blu, alpha).endVertex();
+        buf.addVertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).setColor(r, g, blu, alpha);
+        buf.addVertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).setColor(r, g, blu, alpha);
+        buf.addVertex(mat, (float) v1.x, (float) v1.y, (float) v1.z).setColor(r, g, blu, alpha);
 
-        buf.vertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).color(r, g, blu, alpha).endVertex();
-        buf.vertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).color(r, g, blu, alpha).endVertex();
-        buf.vertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).color(r, g, blu, alpha).endVertex();
+        buf.addVertex(mat, (float) v0.x, (float) v0.y, (float) v0.z).setColor(r, g, blu, alpha);
+        buf.addVertex(mat, (float) v3.x, (float) v3.y, (float) v3.z).setColor(r, g, blu, alpha);
+        buf.addVertex(mat, (float) v2.x, (float) v2.y, (float) v2.z).setColor(r, g, blu, alpha);
     }
 
     /** 渲染发光小球（UV 球） */
@@ -1387,7 +1398,7 @@ public class CollapseRenderer extends EntityRenderer<CollapseEntity> {
 
     private static void vert(VertexConsumer buf, Matrix4f mat,
                              float x, float y, float z, float r, float g, float b, float a) {
-        buf.vertex(mat, x, y, z).color(r, g, b, a).endVertex();
+        buf.addVertex(mat, x, y, z).setColor(r, g, b, a);
     }
 
     // 动画辅助方法

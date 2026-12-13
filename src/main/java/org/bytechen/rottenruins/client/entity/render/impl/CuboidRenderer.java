@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.bytechen.rottenruins.overworld.registry.entities.population.corruption.skill.CuboidEntity;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 public class CuboidRenderer extends EntityRenderer<CuboidEntity> {
 
@@ -70,10 +71,9 @@ public class CuboidRenderer extends EntityRenderer<CuboidEntity> {
         double rz = renderPos.z - cam.z;
 
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         GLOWING_CUBOID.setupRenderState();
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         PoseStack.Pose pose = poseStack.last();
         float r = 1f, g = 1f, b = 1f, a = 1f;
@@ -85,7 +85,7 @@ public class CuboidRenderer extends EntityRenderer<CuboidEntity> {
         quadOffset(pose, buffer, rx, ry, rz, hw, 0, hd, hw, 0, -hd, hw, hh, -hd, hw, hh, hd, r, g, b, a);
         quadOffset(pose, buffer, rx, ry, rz, -hw, 0, -hd, -hw, 0, hd, -hw, hh, hd, -hw, hh, -hd, r, g, b, a);
 
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
         GLOWING_CUBOID.clearRenderState();
     }
 
@@ -94,11 +94,11 @@ public class CuboidRenderer extends EntityRenderer<CuboidEntity> {
                                    float x1, float y1, float z1, float x2, float y2, float z2,
                                    float x3, float y3, float z3, float x4, float y4, float z4,
                                    float r, float g, float b, float a) {
-        buffer.vertex(pose.pose(), (float)(ox + x1), (float)(oy + y1), (float)(oz + z1)).color(r, g, b, a).endVertex();
-        buffer.vertex(pose.pose(), (float)(ox + x2), (float)(oy + y2), (float)(oz + z2)).color(r, g, b, a).endVertex();
-        buffer.vertex(pose.pose(), (float)(ox + x3), (float)(oy + y3), (float)(oz + z3)).color(r, g, b, a).endVertex();
-        buffer.vertex(pose.pose(), (float)(ox + x1), (float)(oy + y1), (float)(oz + z1)).color(r, g, b, a).endVertex();
-        buffer.vertex(pose.pose(), (float)(ox + x3), (float)(oy + y3), (float)(oz + z3)).color(r, g, b, a).endVertex();
-        buffer.vertex(pose.pose(), (float)(ox + x4), (float)(oy + y4), (float)(oz + z4)).color(r, g, b, a).endVertex();
+        buffer.addVertex(pose.pose(), (float)(ox + x1), (float)(oy + y1), (float)(oz + z1)).setColor(r, g, b, a);
+        buffer.addVertex(pose.pose(), (float)(ox + x2), (float)(oy + y2), (float)(oz + z2)).setColor(r, g, b, a);
+        buffer.addVertex(pose.pose(), (float)(ox + x3), (float)(oy + y3), (float)(oz + z3)).setColor(r, g, b, a);
+        buffer.addVertex(pose.pose(), (float)(ox + x1), (float)(oy + y1), (float)(oz + z1)).setColor(r, g, b, a);
+        buffer.addVertex(pose.pose(), (float)(ox + x3), (float)(oy + y3), (float)(oz + z3)).setColor(r, g, b, a);
+        buffer.addVertex(pose.pose(), (float)(ox + x4), (float)(oy + y4), (float)(oz + z4)).setColor(r, g, b, a);
     }
 }

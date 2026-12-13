@@ -30,10 +30,11 @@ public final class MarkdownView extends AbstractWidget {
     private static final int SCROLLBAR_SPACE = 12;
     private static final int SCROLLBAR_WIDTH = 6;
     private static final int SCROLL_STEP = 26;
+    private static final int DRAG_THRESHOLD = 3;
 
     private record ContentPress(double x, double y, Style style) {
         boolean moved(double mouseX, double mouseY) {
-            return Math.abs(mouseX - x) >= 3 || Math.abs(mouseY - y) >= 3;
+            return Math.abs(mouseX - x) >= DRAG_THRESHOLD || Math.abs(mouseY - y) >= DRAG_THRESHOLD;
         }
     }
 
@@ -131,11 +132,11 @@ public final class MarkdownView extends AbstractWidget {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (!isMouseOver(mouseX, mouseY) || maxScroll() == 0) {
             return false;
         }
-        scrollTo(scroll - delta * SCROLL_STEP);
+        scrollTo(scroll - scrollY * SCROLL_STEP);
         return true;
     }
 

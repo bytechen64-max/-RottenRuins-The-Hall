@@ -25,12 +25,13 @@ import org.jetbrains.annotations.NotNull;
  */
 public class StormSurgeSpell extends CMagicBaseItem {
 
+    private static final int MANA_COST = 800;
     private static final int COOLDOWN_TICKS = 400;
     private static final double SPAWN_DISTANCE = 1.2D;
 
     public StormSurgeSpell() {
         super(defaultProperties(), SpellDefinition.builder(UsingType.IMMEDIATELY, MagicType.WATER)
-                .manaCost(800)
+                .manaCost(MANA_COST)
                 .cooldownTicks(COOLDOWN_TICKS)
                 .damage(StormSurgeHandler.DAMAGE)
                 .build());

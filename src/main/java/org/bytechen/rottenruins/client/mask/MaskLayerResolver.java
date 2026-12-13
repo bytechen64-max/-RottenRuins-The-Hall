@@ -5,7 +5,7 @@ import org.bytechen.rottenruins.api.mask.MaskLayerSpec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -64,7 +64,7 @@ public final class MaskLayerResolver {
     /** 每个「物品 + 效果 + 遮罩」只记一次：这一层到底解析到了没有、用的是哪张遮罩。
      *  故意用 INFO 且不挂 isDebugEnabled —— 开发环境 DEBUG 没开，第一版一次都没打出来。 */
     private static void logFirstResolution(ItemStack stack, MaskLayerSpec spec) {
-        ResourceLocation item = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        ResourceLocation item = BuiltInRegistries.ITEM.getKey(stack.getItem());
         String key = item + "|" + spec.effectId() + "|" + spec.mask();
         if (!LOGGED_RESOLUTIONS.add(key)) return;
         HallMod.LOGGER.info("[MaskLayer] 层生效：物品={} effect={} mask={} order={} "

@@ -1,9 +1,8 @@
 package org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills;
 
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -11,7 +10,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.apostle.HearthstoneEntity;
 import org.bytechen.rottenruins.utils.entity.DamageImmunity;
 import org.bytechen.rottenruins.api.anomaly.AnomalyType;
@@ -67,7 +65,7 @@ public class CrystalDomeEntity extends Entity {
             return;
         }
         ServerLevel server = (ServerLevel) level();
-        LivingEntity owner = server.getServer() == null ? null : server.getServer().getPlayerList().getPlayer(ownerId);
+        LivingEntity owner = server.getEntity(ownerId) instanceof LivingEntity living ? living : null;
         AABB area = new AABB(getX() - radius, getY() - 0.5D, getZ() - radius,
                 getX() + radius, getY() + 4.0D, getZ() + radius);
         for (LivingEntity target : server.getEntitiesOfClass(LivingEntity.class, area)) {
@@ -99,7 +97,7 @@ public class CrystalDomeEntity extends Entity {
     }
 
     @Override
-    public void defineSynchedData() {
+    public void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
     @Override
@@ -116,8 +114,4 @@ public class CrystalDomeEntity extends Entity {
         }
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
 }

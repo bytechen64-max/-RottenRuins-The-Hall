@@ -1,5 +1,6 @@
 package org.bytechen.rottenruins.overworld.registry.items;
 
+import net.neoforged.neoforge.common.ItemAbility;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -53,7 +54,7 @@ public class SilentDaylight extends SwordItem implements ICustomOutline, IBlocki
      * 所以这里传 32 得修饰器 36，加上玩家基础 1 点正好 37（原版 tooltip 显示的就是这个总数）。
      */
     public SilentDaylight() {
-        super(Tiers.NETHERITE, 32, -2.4f, new Item.Properties().fireResistant());
+        super(Tiers.NETHERITE, new Item.Properties().fireResistant().attributes(SwordItem.createAttributes(Tiers.NETHERITE, 32, -2.4f)).component(net.minecraft.core.component.DataComponents.UNBREAKABLE, new net.minecraft.world.item.component.Unbreakable(false)));
     }
 
     /**
@@ -125,7 +126,7 @@ public class SilentDaylight extends SwordItem implements ICustomOutline, IBlocki
     }
 
     @Override
-    public int getUseDuration(ItemStack stack) {
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
         return IBlockingWeapon.BLOCK_USE_DURATION;
     }
 
@@ -164,7 +165,7 @@ public class SilentDaylight extends SwordItem implements ICustomOutline, IBlocki
      * 物品声明 {@code SHIELD_BLOCK} tool action）；第一人称不会被带进盾牌分支，由客户端 mixin 接管。
      */
     @Override
-    public boolean canPerformAction(ItemStack stack, net.minecraftforge.common.ToolAction action) {
+    public boolean canPerformAction(ItemStack stack, net.neoforged.neoforge.common.ItemAbility action) {
         return IBlockingWeapon.handlesShieldBlockAction(stack, action)
                 || super.canPerformAction(stack, action);
     }
@@ -269,7 +270,12 @@ public class SilentDaylight extends SwordItem implements ICustomOutline, IBlocki
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                     projectile.getX(), projectile.getY(), projectile.getZ(),
                     8, 0.2D, 0.2D, 0.2D, 0.08D);
-            projectile.levelCallback.onRemove(Entity.RemovalReason.DISCARDED);
+            // 1.21.1：Entity#levelCallback 变成 private（1.20.1 是 protected），且没有 getter，
+            // 不能"读出来再调 onRemove"。改用语义等价的公开 API Entity#remove(RemovalReason)：
+            // 它内部做的正是 setRemoved -> levelCallback.onRemove + 标记移除 + 失效 capability，
+            // 是旧写法的**超集**（旧写法只解注册、没置 removed 标志，属半移除）。
+            // 这样也避免为它新增 AT 条目（AT 对扫描 classpath 不生效）。
+            projectile.remove(Entity.RemovalReason.DISCARDED);
         }
     }
 
@@ -360,8 +366,9 @@ public class SilentDaylight extends SwordItem implements ICustomOutline, IBlocki
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip,
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip,
                                TooltipFlag flag) {
+        Level level = context.level();
         tooltip.add(FlowingNameColors.line(
                 Component.translatable(TranslateUtils.SILENT_DAYLIGHT_TOOLTIP_LORE)
                         .withStyle(net.minecraft.ChatFormatting.ITALIC),
@@ -441,7 +448,6 @@ public class SilentDaylight extends SwordItem implements ICustomOutline, IBlocki
     }
 
     @Override public boolean isDamageable(ItemStack stack) { return false; }
-    @Override public boolean canBeDepleted() { return false; }
     @Override public boolean hasCraftingRemainingItem(ItemStack stack) { return true; }
     @Override public ItemStack getCraftingRemainingItem(ItemStack itemStack) {
         ItemStack r = itemStack.copy(); r.setCount(1); return r;

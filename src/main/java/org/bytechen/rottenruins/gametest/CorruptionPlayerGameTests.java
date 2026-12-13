@@ -3,9 +3,9 @@ package org.bytechen.rottenruins.gametest;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.api.infection.event.EntityEvolveEvent;
 import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionEntityTypes;
 
@@ -34,10 +34,10 @@ public final class CorruptionPlayerGameTests {
 
     @GameTest(template = "empty", batch = "player_skin")
     public static void playerEvolutionPreservesProfileWithoutCustomName(GameTestHelper helper) {
-        var player = helper.makeMockPlayer();
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         var result = CorruptionEntityTypes.CORRUPTION_PLAYER.get().create(helper.getLevel());
         helper.assertTrue(!player.hasCustomName(), "Exercise the ordinary player name path");
-        MinecraftForge.EVENT_BUS.post(new EntityEvolveEvent(helper.getLevel(), player, result));
+        NeoForge.EVENT_BUS.post(new EntityEvolveEvent(helper.getLevel(), player, result));
         helper.assertTrue(result.getSkinPlayerId().equals(player.getUUID().toString()), "Evolution must retain player UUID");
         helper.assertTrue(result.hasCustomName() && result.getCustomName().equals(player.getName()),
                 "Evolution must retain ordinary player name");

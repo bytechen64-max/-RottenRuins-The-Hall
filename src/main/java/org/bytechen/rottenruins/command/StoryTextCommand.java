@@ -12,9 +12,9 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.gameplay.story.StoryText;
 import org.bytechen.rottenruins.gameplay.story.StoryFonts;
@@ -26,8 +26,9 @@ import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class StoryTextCommand {
     private static final SimpleCommandExceptionType UNKNOWN_FONT = new SimpleCommandExceptionType(
             Component.literal("未知字体。可选：default, wenkai, xiaowei, mashan"));
@@ -106,7 +107,10 @@ public final class StoryTextCommand {
                                             var players = EntityArgument.getPlayers(ctx, "players");
                                             Component text = Component.literal(StringArgumentType.getString(ctx, "text")
                                                     .replace("\\n", "\n")).withStyle(style -> style.withFont(preset.resource()));
-                                            if (Component.Serializer.toJson(text).length() > StoryText.MAX_TEXT_LENGTH) return 0;
+                                            // 21.1：Component.Serializer.toJson 需要 (Component, HolderLookup.Provider)
+                                            // —— 序列化要查注册表（字体/样式里的 registry 引用），传 registryAccess()。
+                                            if (Component.Serializer.toJson(text, ctx.getSource().registryAccess()).length()
+                                                    > StoryText.MAX_TEXT_LENGTH) return 0;
                                             for (var player : players) {
                                                 StoryText.send(player, text, IntegerArgumentType.getInteger(ctx, "seconds") * 20,
                                                         FloatArgumentType.getFloat(ctx, "angle"), StoryText.DEFAULT_DISTANCE, 0, append);
@@ -147,7 +151,10 @@ public final class StoryTextCommand {
                                     var players = EntityArgument.getPlayers(ctx, "players");
                                     Component text = Component.literal(StringArgumentType.getString(ctx, "text")
                                             .replace("\\n", "\n"));
-                                    if (Component.Serializer.toJson(text).length() > StoryText.MAX_TEXT_LENGTH) return 0;
+                                    // 21.1：Component.Serializer.toJson 需要 (Component, HolderLookup.Provider)
+                                    // —— 序列化要查注册表（字体/样式里的 registry 引用），传 registryAccess()。
+                                    if (Component.Serializer.toJson(text, ctx.getSource().registryAccess()).length()
+                                            > StoryText.MAX_TEXT_LENGTH) return 0;
                                     for (var player : players) {
                                         StoryText.send(player, text, IntegerArgumentType.getInteger(ctx, "seconds") * 20,
                                                 FloatArgumentType.getFloat(ctx, "angle"), StoryText.DEFAULT_DISTANCE, 0, append);

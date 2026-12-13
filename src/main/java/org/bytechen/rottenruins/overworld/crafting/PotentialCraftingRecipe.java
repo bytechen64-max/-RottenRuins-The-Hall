@@ -1,8 +1,8 @@
 package org.bytechen.rottenruins.overworld.crafting;
 
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.Container;
+import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -22,7 +22,7 @@ import java.util.List;
  * <p>环形槽每格只能放 1 个物品，所以材料条数 ≤ {@value #MAX_INGREDIENTS}，
  * 且一格刚好对应一条要求。</p>
  */
-public final class PotentialCraftingRecipe implements Recipe<Container> {
+public final class PotentialCraftingRecipe implements Recipe<RecipeInput> {
 
     /** 材料条数上限 = 环形槽数（每格 1 个物品）。 */
     public static final int MAX_INGREDIENTS = PotentialCraftingTableBlockEntity.RING_SLOTS;
@@ -51,7 +51,7 @@ public final class PotentialCraftingRecipe implements Recipe<Container> {
     }
 
     @Override
-    public boolean matches(@NotNull Container container, @NotNull Level level) {
+    public boolean matches(@NotNull RecipeInput container, @NotNull Level level) {
         return matchConsumption(container) != null;
     }
 
@@ -62,8 +62,8 @@ public final class PotentialCraftingRecipe implements Recipe<Container> {
      * 只属于另一条要求的槽位。格子只有 16 个，搜索空间极小。</p>
      */
     @Nullable
-    public int[] matchConsumption(@NotNull Container container) {
-        int size = container.getContainerSize();
+    public int[] matchConsumption(@NotNull RecipeInput container) {
+        int size = container.size();
         int[] remaining = new int[size];
         for (int slot = 0; slot < size; slot++) {
             remaining[slot] = container.getItem(slot).getCount();
@@ -80,7 +80,7 @@ public final class PotentialCraftingRecipe implements Recipe<Container> {
         return used;
     }
 
-    private boolean assign(int index, int[] remaining, int[] used, Container container) {
+    private boolean assign(int index, int[] remaining, int[] used, RecipeInput container) {
         if (index >= ingredients.size()) {
             return true;
         }
@@ -102,7 +102,7 @@ public final class PotentialCraftingRecipe implements Recipe<Container> {
 
     @Override
     @NotNull
-    public ItemStack assemble(@NotNull Container container, @NotNull RegistryAccess registries) {
+    public ItemStack assemble(@NotNull RecipeInput container, @NotNull HolderLookup.Provider registries) {
         return output.copy();
     }
 
@@ -113,7 +113,7 @@ public final class PotentialCraftingRecipe implements Recipe<Container> {
 
     @Override
     @NotNull
-    public ItemStack getResultItem(@NotNull RegistryAccess registries) {
+    public ItemStack getResultItem(@NotNull HolderLookup.Provider registries) {
         return output;
     }
 
@@ -135,7 +135,10 @@ public final class PotentialCraftingRecipe implements Recipe<Container> {
         return PotentialCraftingRecipes.TYPE.get();
     }
 
-    @Override
+    /**
+     * 1.21.1：{@code Recipe#getId()} 已从接口移除（配方 id 由 RecipeManager 加载时绑定）。
+     * 本方法保留为普通访问器：字段仍存占位 id，仅用于 toString 与错误信息，故不再 @Override。
+     */
     @NotNull
     public ResourceLocation getId() {
         return id;

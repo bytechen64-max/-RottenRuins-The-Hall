@@ -31,10 +31,23 @@ import java.util.function.Consumer;
 public class DegenerateVillagerEntity extends BaseDegenerateEntity {
 
     // C1 酸液瘴气弹
+    private static final int BILE_COOLDOWN = 90;
+    private static final double BILE_MIN_RANGE = 3.5;
+    private static final double BILE_MAX_RANGE = 16.0;
+    private static final float BILE_IMPACT_DAMAGE = 7.0F;
+    private static final float BILE_POOL_RADIUS = 2.8F;
+    private static final int BILE_POOL_LIFETIME = 120;
+    private static final float BILE_POOL_DAMAGE = 4.0F;
 
     private int bileCooldown = 40;
 
     // C2 硬化召唤
+    private static final int WALL_COOLDOWN = 220;
+    private static final int WALL_COUNT = 4;
+    private static final float WALL_SIZE = 1.6F;
+    private static final int WALL_LIFETIME = 100;
+    private static final float WALL_HEAL = 4.0F;
+    private static final float WALL_TRIGGER_HEALTH_RATIO = 0.7F;
 
     private int wallCooldown = 120;
 
@@ -109,9 +122,9 @@ public class DegenerateVillagerEntity extends BaseDegenerateEntity {
         if (target == null || !target.isAlive()) return;
 
         double dist = Math.sqrt(this.distanceToSqr(target));
-        if (dist < 3.5 || dist > 16.0) return;
+        if (dist < BILE_MIN_RANGE || dist > BILE_MAX_RANGE) return;
 
-        Vec3 landing = CorruptionSkillUtil.telegraphGround(this.level(), target, 2.8F);
+        Vec3 landing = CorruptionSkillUtil.telegraphGround(this.level(), target, BILE_POOL_RADIUS);
         if (landing == null) return;
 
         CorruptionSkillFx.breath(this.level(),
@@ -121,13 +134,13 @@ public class DegenerateVillagerEntity extends BaseDegenerateEntity {
 
         CorruptionDart dart = CorruptionDart
                 .shoot(this.level(), this, target, 0.9F, CorruptionDart.ACID, 0.35F, true)
-                .setDamage(7.0F)
+                .setDamage(BILE_IMPACT_DAMAGE)
                 .setMaxLifetime(100)
-                .withPool(2.8F, 120, 4.0F);
-        dart.setHitEffect(CorruptionEffects.LYSIS.get(), 120, 0);
+                .withPool(BILE_POOL_RADIUS, BILE_POOL_LIFETIME, BILE_POOL_DAMAGE);
+        dart.setHitEffect(CorruptionEffects.LYSIS, 120, 0);
         this.level().addFreshEntity(dart);
 
-        bileCooldown = 90;
+        bileCooldown = BILE_COOLDOWN;
     }
 
     /**
@@ -141,7 +154,7 @@ public class DegenerateVillagerEntity extends BaseDegenerateEntity {
             return;
         }
 
-        if (CorruptionSkillUtil.healthRatio(this) > 0.7F) return;
+        if (CorruptionSkillUtil.healthRatio(this) > WALL_TRIGGER_HEALTH_RATIO) return;
 
         // 表现：由地面向上顶起的红色粒子环
         CorruptionSkillFx.pillar(this.level(), this.position(), 2.2,
@@ -151,8 +164,8 @@ public class DegenerateVillagerEntity extends BaseDegenerateEntity {
         CorruptionSkillUtil.playSoundPitched(this, SoundEvents.RAVAGER_ROAR, 0.9F, 1.4F, 0.1F);
 
         double radius = 2.4;
-        for (int i = 0; i < 4; i++) {
-            double angle = i * (Math.PI * 2 / 4);
+        for (int i = 0; i < WALL_COUNT; i++) {
+            double angle = i * (Math.PI * 2 / WALL_COUNT);
             double wx = this.getX() + Math.cos(angle) * radius;
             double wz = this.getZ() + Math.sin(angle) * radius;
 
@@ -160,9 +173,9 @@ public class DegenerateVillagerEntity extends BaseDegenerateEntity {
             if (wall == null) continue;
 
             wall.setPos(wx, this.getY() + 0.4, wz);
-            wall.setSize(1.6F, 1.8F, 0.5F);
+            wall.setSize(WALL_SIZE, 1.8F, 0.5F);
             wall.setOwner(this);
-            wall.setMaxAge(100);
+            wall.setMaxAge(WALL_LIFETIME);
             wall.setOnHit((self, hitTarget) -> {
                 if (hitTarget == this) return;
                 CorruptionSkillUtil.strike(this, hitTarget, 3.0F, 0.4);
@@ -171,10 +184,10 @@ public class DegenerateVillagerEntity extends BaseDegenerateEntity {
         }
 
         // 硬化代价换来回复：让"打掉墙再打人"成为必要流程
-        this.heal(4.0F);
+        this.heal(WALL_HEAL);
         CorruptionSkillFx.impact(this.level(), this.position(), 0xFFB0202F, 0.8F);
 
-        wallCooldown = 220;
+        wallCooldown = WALL_COOLDOWN;
     }
 
     /** 禁止被其他实体推动。 */

@@ -11,7 +11,7 @@ import net.minecraft.world.level.Level;
  * 截空 · 凌空斩的位移执行器 —— 在 {@link #DURATION} tick 内每 tick 重申一次水平速度。
  * <p>一次性给速度不行：原版激流另配了 {@code startAutoSpinAttack} 接管移动，缺了它下一 tick 就回到
  * 地面物理（摩擦 0.546，一 tick 就把速度打成 0.85）；而且位置权威在客户端，持续重申才能让意图收敛。
- * 状态存在 {@link Player#getPersistentData()}，由物品的 {@code inventoryTick} 驱动，撞墙即中止。
+ * 状态存在 {@link org.bytechen.rottenruins.event.impl.PersistentItemData#get(net.minecraft.world.entity.Entity)}，由物品的 {@code inventoryTick} 驱动，撞墙即中止。
  */
 public final class VerdictDash {
 
@@ -31,6 +31,7 @@ public final class VerdictDash {
     };
 
     /** 收招后保留的水平速度比例：归零会像撞上空气墙，留 38% 让尾巴接回原版移动物理。 */
+    private static final double RESIDUE = 0.38;
 
     /** 中止条件：撞到方块（水平碰撞）。 */
     private static boolean stopOnCollision = true;
@@ -39,7 +40,7 @@ public final class VerdictDash {
 
     /** 开始一次突进：{@code dirX/dirZ} 为水平单位向量，{@code speed} 为每 tick 的水平速度。 */
     public static void start(Player player, double dirX, double dirZ, double speed) {
-        CompoundTag t = player.getPersistentData();
+        CompoundTag t = org.bytechen.rottenruins.event.impl.PersistentItemData.get(player);
         CompoundTag d = new CompoundTag();
         d.putInt(K_TICKS, DURATION);
         d.putDouble(K_DIR_X, dirX);
@@ -49,19 +50,19 @@ public final class VerdictDash {
     }
 
     public static boolean isActive(Player player) {
-        CompoundTag d = player.getPersistentData().getCompound(ROOT);
+        CompoundTag d = org.bytechen.rottenruins.event.impl.PersistentItemData.get(player).getCompound(ROOT);
         return d.contains(K_TICKS) && d.getInt(K_TICKS) > 0;
     }
 
     /** 主动中止（例如被攻击、上了坐骑）。 */
     public static void stop(Player player) {
-        player.getPersistentData().remove(ROOT);
+        org.bytechen.rottenruins.event.impl.PersistentItemData.get(player).remove(ROOT);
     }
 
     /** 每 tick 由物品的 {@code inventoryTick} 调用；只在服务端有效（客户端位置由服务端同步，且没有权威碰撞位）。 */
     public static void tick(Player player) {
         Level level = player.level();
-        CompoundTag t = player.getPersistentData();
+        CompoundTag t = org.bytechen.rottenruins.event.impl.PersistentItemData.get(player);
         if (!t.contains(ROOT)) return;
 
         CompoundTag d = t.getCompound(ROOT);
@@ -101,7 +102,7 @@ public final class VerdictDash {
         d.putInt(K_TICKS, left - 1);
         if (left - 1 <= 0) {
             t.remove(ROOT);
-            double residue = speed * 0.38;
+            double residue = speed * RESIDUE;
             double vy = player.onGround() ? 0.0 : player.getDeltaMovement().y;
             player.setDeltaMovement(dirX * residue, vy, dirZ * residue);
             player.hurtMarked = true;

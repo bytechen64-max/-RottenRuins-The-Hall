@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bytechen.rottenruins.overworld.registry.entities.population.corruption.skill.ShieldEntity;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 public class ShieldRenderer extends EntityRenderer<ShieldEntity> {
 
@@ -52,6 +53,7 @@ public class ShieldRenderer extends EntityRenderer<ShieldEntity> {
     );
 
     private static final Map<Integer, List<Vector3f>> ICOSA_CACHE = new ConcurrentHashMap<>();
+    private static final int SUBDIVISION = 2;
 
     public ShieldRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
@@ -70,25 +72,24 @@ public class ShieldRenderer extends EntityRenderer<ShieldEntity> {
         List<Vector3f> vertices = getIcosaVertices();
 
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         GLOWING_SHIELD.setupRenderState();
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         PoseStack.Pose pose = poseStack.last();
 
         for (Vector3f v : vertices) {
-            buffer.vertex(pose.pose(), v.x() * r, v.y() * r, v.z() * r)
-                    .color(1f, 1f, 1f, 0.4f)
-                    .endVertex();
+            buffer.addVertex(pose.pose(), v.x() * r, v.y() * r, v.z() * r)
+                    .setColor(1f, 1f, 1f, 0.4f)
+                    ;
         }
 
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
         GLOWING_SHIELD.clearRenderState();
     }
 
     private static List<Vector3f> getIcosaVertices() {
-        return ICOSA_CACHE.computeIfAbsent(2, level -> {
+        return ICOSA_CACHE.computeIfAbsent(SUBDIVISION, level -> {
             List<Vector3f> result = new ArrayList<>();
             float t = (float) ((1.0 + Math.sqrt(5.0)) / 2.0);
 

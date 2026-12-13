@@ -96,9 +96,9 @@ public abstract class StaffBase extends Item implements org.bytechen.rottenruins
     }
 
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @Nullable Level level,
+    public void appendHoverText(@NotNull ItemStack stack, @NotNull Item.TooltipContext context,
                                 @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
-        super.appendHoverText(stack, level, tooltip, flag);
+        super.appendHoverText(stack, context, tooltip, flag);
         tooltip.add(Component.translatable(grade.getTranslationKey()).withStyle(ChatFormatting.LIGHT_PURPLE));
         if (grade.spellBonus() > 0f) {
             tooltip.add(Component.translatable("tooltip.rotten_ruins.staff_grade_bonus",
@@ -195,7 +195,8 @@ public abstract class StaffBase extends Item implements org.bytechen.rottenruins
     }
 
     @Override
-    public int getUseDuration(@NotNull ItemStack stack) {
+    public int getUseDuration(@NotNull ItemStack stack,
+                              @NotNull net.minecraft.world.entity.LivingEntity entity) {
         return MAGIC_USE_DURATION;
     }
 

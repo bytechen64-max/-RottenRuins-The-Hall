@@ -1,10 +1,10 @@
 package org.bytechen.rottenruins.overworld.swarm;
 
 import net.minecraft.nbt.CompoundTag;
+import org.jetbrains.annotations.NotNull;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
-import javax.annotation.Nonnull;
 
 /**
  * Hall 感染群系扩散数据持久化钩子。
@@ -24,8 +24,7 @@ public class HallSpreadSaveData extends SavedData {
      */
     public static HallSpreadSaveData get(ServerLevel level) {
         HallSpreadSaveData data = level.getDataStorage().computeIfAbsent(
-                HallSpreadSaveData::load,
-                HallSpreadSaveData::new,
+                new Factory<>(HallSpreadSaveData::new, (tag, registries) -> load(tag)),
                 DATA_ID
         );
 
@@ -47,8 +46,8 @@ public class HallSpreadSaveData extends SavedData {
      * 不向 level.dat 写入庞大的数据，真正的快照已异步写入磁盘。
      */
     @Override
-    @Nonnull
-    public CompoundTag save(@Nonnull CompoundTag nbt) {
+    @NotNull
+    public CompoundTag save(@NotNull CompoundTag nbt, net.minecraft.core.HolderLookup.Provider registries) {
         return nbt;
     }
 

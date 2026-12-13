@@ -6,8 +6,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.crafting.PotentialCraftingRecipe;
 import org.bytechen.rottenruins.overworld.registry.PotentialCraftingRecipes;
@@ -51,7 +51,7 @@ public final class PotentialCraftingGameTests {
     public static void recipeMatchesShapelessly(GameTestHelper helper) {
         var level = helper.getLevel();
         PotentialCraftingRecipe expected = PotentialCraftingRecipes.byId(level,
-                new net.minecraft.resources.ResourceLocation(HallMod.MODID,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(HallMod.MODID,
                         "potential_crafting/mana_bottle"));
         helper.assertTrue(expected != null, "mana_bottle 配方必须能从数据包加载到");
 
@@ -80,7 +80,7 @@ public final class PotentialCraftingGameTests {
     public static void fullPowerHalvesCraftTime(GameTestHelper helper) {
         var level = helper.getLevel();
         PotentialCraftingRecipe recipe = PotentialCraftingRecipes.byId(level,
-                new net.minecraft.resources.ResourceLocation(HallMod.MODID,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(HallMod.MODID,
                         "potential_crafting/mana_bottle"));
         helper.assertTrue(recipe != null, "配方必须存在");
         int time = recipe.timeTicks();
@@ -115,7 +115,7 @@ public final class PotentialCraftingGameTests {
     public static void noPowerMeansNoProgress(GameTestHelper helper) {
         var level = helper.getLevel();
         PotentialCraftingRecipe recipe = PotentialCraftingRecipes.byId(level,
-                new net.minecraft.resources.ResourceLocation(HallMod.MODID,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(HallMod.MODID,
                         "potential_crafting/mana_bottle"));
         helper.assertTrue(recipe != null, "配方必须存在");
 
@@ -151,7 +151,7 @@ public final class PotentialCraftingGameTests {
     public static void breakingMidCraftConsumesIngredients(GameTestHelper helper) {
         var level = helper.getLevel();
         PotentialCraftingRecipe recipe = PotentialCraftingRecipes.byId(level,
-                new net.minecraft.resources.ResourceLocation(HallMod.MODID,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(HallMod.MODID,
                         "potential_crafting/mana_bottle"));
         helper.assertTrue(recipe != null, "配方必须存在");
 

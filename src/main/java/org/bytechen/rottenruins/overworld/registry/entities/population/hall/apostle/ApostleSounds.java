@@ -16,7 +16,7 @@ public final class ApostleSounds {
     /** 前摇蓄力脉冲：每 10 tick 一次，音调随进度升高。 */
     private static final SoundEvent CHARGE_PULSE = SoundEvents.RESPAWN_ANCHOR_CHARGE;
     private static final SoundEvent CHARGE_START = SoundEvents.BEACON_ACTIVATE;
-    private static final SoundEvent SHOCKWAVE_BOOM = SoundEvents.GENERIC_EXPLODE;
+    private static final SoundEvent SHOCKWAVE_BOOM = SoundEvents.GENERIC_EXPLODE.value();
     private static final SoundEvent SHOCKWAVE_CHARGE = SoundEvents.WARDEN_SONIC_CHARGE;
     private static final SoundEvent HOLE_OPEN = SoundEvents.WARDEN_SONIC_BOOM;
     private static final SoundEvent HOLE_OPEN_BODY = SoundEvents.END_PORTAL_SPAWN;
@@ -27,8 +27,8 @@ public final class ApostleSounds {
     private static final SoundEvent SLASH_CAST = SoundEvents.ILLUSIONER_CAST_SPELL;
     private static final SoundEvent SLASH_CAST_WHOOSH = SoundEvents.ENDER_DRAGON_FLAP;
     private static final SoundEvent SLASH_SWING = SoundEvents.PLAYER_ATTACK_SWEEP;
-    private static final SoundEvent SLASH_ACCENT = SoundEvents.TRIDENT_RIPTIDE_2;
-    private static final SoundEvent SLASH_FINISH = SoundEvents.TRIDENT_RIPTIDE_3;
+    private static final SoundEvent SLASH_ACCENT = SoundEvents.TRIDENT_RIPTIDE_2.value();
+    private static final SoundEvent SLASH_FINISH = SoundEvents.TRIDENT_RIPTIDE_3.value();
     private static final SoundEvent SLASH_FINISH_HIT = SoundEvents.PLAYER_ATTACK_CRIT;
 
     private ApostleSounds() {}

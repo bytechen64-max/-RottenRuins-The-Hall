@@ -1,52 +1,58 @@
 package org.bytechen.rottenruins.platform.forge.infection.capability;
 
-import org.bytechen.rottenruins.core.infection.InfectionIds;
-
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityManager;
-import net.minecraftforge.common.capabilities.CapabilityToken;
-
-import java.util.HashMap;
-import java.util.Map;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import org.bytechen.rottenruins.core.infection.InfectionIds;
+import org.bytechen.rottenruins.platform.forge.infection.attachment.AttachmentHelper;
+import org.bytechen.rottenruins.platform.forge.infection.attachment.Attachments;
+import org.bytechen.rottenruins.platform.forge.infection.attachment.KillCountAttachment;
 
 /**
- * 能力注册中心。
- * <p>
- * 集中管理所有模组能力，提供 ResourceLocation 与 Forge Capability 之间的双向查找。
+ * 击杀计数附件的访问入口 —— 替代 1.20.1 的 {@code CapabilityRegistry}
+ * （{@code CapabilityManager.get(new CapabilityToken<>(){})} + {@code ResourceLocation ↔ Capability} 双表）。
+ *
+ * <h3>语义搬迁</h3>
+ * <ol>
+ *   <li>{@code KILL_COUNT} 的类型由 {@code Capability<KillCountCapability>} 变为
+ *       {@code DeferredHolder<AttachmentType<?>, AttachmentType<KillCountAttachment>>}。
+ *       NeoForge 21.1 不存在 {@code Capability} 类 —— <b>无法 1:1 对齐</b>：
+ *       所有 {@code getCapability(CapabilityRegistry.KILL_COUNT)} 调用点须改成
+ *       {@code getData(CapabilityRegistry.KILL_COUNT)}（外部清单见 port-notes）。</li>
+ *   <li>{@code register(ResourceLocation, Capability)} 双表 → {@link AttachmentHelper.Ids}。</li>
+ *   <li>静态块 {@code static { register(...) }} → 删除。{@code DeferredHolder#get()} 注册完成前 NPE，
+ *       映射表改由 {@code FMLCommonSetupEvent#enqueueWork} 调 {@link AttachmentHelper.Ids#bindAll()}。</li>
+ * </ol>
  */
-@SuppressWarnings("removal")
 public final class CapabilityRegistry {
 
-    public static final Capability<KillCountCapability> KILL_COUNT =
-            CapabilityManager.get(new CapabilityToken<>() {});
-
-    private static final Map<ResourceLocation, Capability<?>> BY_KEY = new HashMap<>();
-    private static final Map<Capability<?>, ResourceLocation> BY_CAP = new HashMap<>();
-
-    static {
-        register(ResourceLocation.fromNamespaceAndPath(InfectionIds.NAMESPACE, "kill_count"), KILL_COUNT);
-    }
+    /** 击杀计数附件。老代码的 {@code CapabilityRegistry.KILL_COUNT}（Capability 句柄）。 */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<KillCountAttachment>> KILL_COUNT =
+            Attachments.KILL_COUNT;
 
     /**
-     * 注册一个能力及其标识符。
+     * 老签名保留（编译垫片）：1.21.1 没有「注册 Capability」这回事，
+     * 真正的注册在 {@link Attachments#ATTACHMENT_TYPES}。这里只登记 wire 用 id↔type 映射。
      */
-    public static <T extends AbstractCapability<T>> void register(ResourceLocation key, Capability<T> cap) {
-        BY_KEY.put(key, cap);
-        BY_CAP.put(cap, key);
+    @Deprecated(forRemoval = true)
+    public static void register(ResourceLocation key, AttachmentType<?> type) {
+        AttachmentHelper.Ids.bind(key, type);
     }
 
-    /**
-     * 根据能力获取其 ResourceLocation 标识符。
-     */
-    public static ResourceLocation getId(Capability<?> cap) {
-        return BY_CAP.get(cap);
+    /** == 老 {@code CapabilityRegistry.getId(cap)}；null 表示未登记 wire id。 */
+    public static ResourceLocation getId(AttachmentType<?> type) {
+        return AttachmentHelper.Ids.idOf(type);
     }
 
-    /**
-     * 根据 ResourceLocation 获取对应的能力。
-     */
-    public static Capability<?> getById(ResourceLocation id) {
-        return BY_KEY.get(id);
+    /** == 老 {@code CapabilityRegistry.getById(id)}。 */
+    public static AttachmentType<?> getById(ResourceLocation id) {
+        return AttachmentHelper.Ids.byId(id);
+    }
+
+    /** 老代码里的 {@code new ResourceLocation(InfectionIds.NAMESPACE, "kill_count")}。 */
+    public static final ResourceLocation KILL_COUNT_ID =
+            ResourceLocation.fromNamespaceAndPath(InfectionIds.NAMESPACE, "kill_count");
+
+    private CapabilityRegistry() {
     }
 }

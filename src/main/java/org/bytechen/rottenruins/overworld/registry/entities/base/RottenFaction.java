@@ -1,9 +1,10 @@
 package org.bytechen.rottenruins.overworld.registry.entities.base;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.resources.ResourceLocation;
 import org.bytechen.rottenruins.HallMod;
 
-import javax.annotation.Nullable;
 
 /**
  * 生物阵营：王庭（HALL）/ 腐化（CORRUPTION）/ 死亡（DEATH）。

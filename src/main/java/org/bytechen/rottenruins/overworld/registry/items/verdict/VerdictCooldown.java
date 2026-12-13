@@ -43,11 +43,11 @@ public final class VerdictCooldown {
     private VerdictCooldown() {}
 
     private static CompoundTag tag(Player player) {
-        return player.getPersistentData().getCompound(ROOT);
+        return org.bytechen.rottenruins.event.impl.PersistentItemData.get(player).getCompound(ROOT);
     }
 
     private static CompoundTag tagOrCreate(Player player) {
-        CompoundTag root = player.getPersistentData();
+        CompoundTag root = org.bytechen.rottenruins.event.impl.PersistentItemData.get(player);
         if (!root.contains(ROOT)) root.put(ROOT, new CompoundTag());
         return root.getCompound(ROOT);
     }
@@ -170,7 +170,7 @@ public final class VerdictCooldown {
         // 0.05 的容差够吸收两端 tick 计数的相位差，又不足以让人眼看出偏差。
         float shown = cds.getCooldownPercent(item, 0f);
         float want = Math.min(1f, remain / (float) Math.max(1, lastSetTicks(player)));
-        if (Math.abs(shown - want) > 0.05f) {
+        if (Math.abs(shown - want) > TOLERANCE) {
             cds.addCooldown(item, remain);
         }
     }
@@ -178,6 +178,7 @@ public final class VerdictCooldown {
     private static final String K_LAST_SET = "LastSet";
 
     /** 显示比例的容差：两端各有一个独立 tick 计数器，相位必有偏差，容差要大于相位差、又小于人眼能察觉的程度。 */
+    private static final float TOLERANCE = 0.05f;
 
     private static int lastSetTicks(Player player) {
         int v = tag(player).getInt(K_LAST_SET);

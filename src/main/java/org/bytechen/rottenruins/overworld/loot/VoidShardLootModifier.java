@@ -6,14 +6,14 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
-import net.minecraftforge.common.loot.IGlobalLootModifier;
-import net.minecraftforge.common.loot.LootModifier;
+import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
+import net.neoforged.neoforge.common.loot.LootModifier;
 import org.bytechen.rottenruins.overworld.registry.RegisterItem;
 import org.jetbrains.annotations.NotNull;
 
 /** Append one shard; table, player-kill and fixed probability conditions are data driven. */
 public final class VoidShardLootModifier extends LootModifier {
-    public static final Codec<VoidShardLootModifier> CODEC = RecordCodecBuilder.create(
+    public static final com.mojang.serialization.MapCodec<VoidShardLootModifier> CODEC = RecordCodecBuilder.mapCodec(
             instance -> codecStart(instance).apply(instance, VoidShardLootModifier::new));
 
     public VoidShardLootModifier(LootItemCondition[] conditions) { super(conditions); }
@@ -24,5 +24,5 @@ public final class VoidShardLootModifier extends LootModifier {
         return generatedLoot;
     }
 
-    @Override public Codec<? extends IGlobalLootModifier> codec() { return CODEC; }
+    @Override public com.mojang.serialization.MapCodec<? extends IGlobalLootModifier> codec() { return CODEC; }
 }

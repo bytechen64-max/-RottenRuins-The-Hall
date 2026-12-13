@@ -12,24 +12,26 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.gameplay.magic.casting.MagicHandle;
 import org.bytechen.rottenruins.content.magic.base.StaffBase;
 import org.bytechen.rottenruins.content.magic.spell.SuppressionField;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
+import net.neoforged.fml.common.EventBusSubscriber;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 /**
  * 抑制场正方体的棱线视觉（同 {@code SilentDaylightWardRenderer} 画法）：只画棱、
  * 辉光+芯两层、加法混合。判据全用客户端已有信息（{@code isUsingItem} + 手上法杖 +
  * 选中法术），无需同步；半径走 {@link SuppressionField#radiusOf}，与判定同一方法。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT,
-        bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT,
+        bus = EventBusSubscriber.Bus.GAME)
 public final class SuppressionFieldRenderer {
 
     /** 辉光层棱宽（格，半宽）：场很大，棱得粗一点才看得见。 */
@@ -52,6 +54,7 @@ public final class SuppressionFieldRenderer {
     private static final float SPIN_DEG_PER_SECOND = 12.0f;
 
     /** 脉冲周期（秒）：对齐法术 10 tick 的结算节奏，每跳一次亮一下。 */
+    private static final double PULSE_PERIOD_SECONDS = 0.5D;
 
     /** 正方体的 12 条棱（顶点索引 0..7）。 */
     private static final int[][] EDGES = {
@@ -86,10 +89,9 @@ public final class SuppressionFieldRenderer {
 
         PoseStack poseStack = event.getPoseStack();
         Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
-        float partialTick = event.getPartialTick();
+        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
 
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
 
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
@@ -100,23 +102,24 @@ public final class SuppressionFieldRenderer {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
         poseStack.pushPose();
-        poseStack.translate(-camera.x, -camera.y, -camera.z);
-        Matrix4f matrix = poseStack.last().pose();
+        try {
+            poseStack.translate(-camera.x, -camera.y, -camera.z);
+            Matrix4f matrix = poseStack.last().pose();
 
-        for (Player player : mc.level.players()) {
-            SuppressionField field = fieldOf(player);
-            if (field == null) {
-                continue;
+            for (Player player : mc.level.players()) {
+                SuppressionField field = fieldOf(player);
+                if (field == null) {
+                    continue;
+                }
+                renderCube(tesselator, matrix, player, partialTick);
             }
-            renderCube(buffer, tesselator, matrix, player, partialTick);
+        } finally {
+            poseStack.popPose();
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableBlend();
         }
-
-        poseStack.popPose();
-
-        RenderSystem.depthMask(true);
-        RenderSystem.enableCull();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
     }
 
     /** 玩家此刻是否在维持抑制场；是就返回那个法术物品（三条件全部来自客户端已有信息）。 */
@@ -132,7 +135,7 @@ public final class SuppressionFieldRenderer {
     }
 
     /** 画一个玩家的正方体：算尺寸 + 自转姿态，再画 12 条棱（辉光 + 芯两层）。 */
-    private static void renderCube(BufferBuilder buffer, Tesselator tesselator, Matrix4f matrix,
+    private static void renderCube(Tesselator tesselator, Matrix4f matrix,
                                    Player player, float partialTick) {
         ItemStack staff = player.getUseItem();
         // 与判定共用同一个静态方法，保证"看到的范围 = 打到的范围"
@@ -144,24 +147,24 @@ public final class SuppressionFieldRenderer {
         double seconds = (player.level().getGameTime() + partialTick) / 20.0D;
         float spin = (float) Math.toRadians(seconds * SPIN_DEG_PER_SECOND);
 
-        double phase = (seconds % 0.5D) / 0.5D;
+        double phase = (seconds % PULSE_PERIOD_SECONDS) / PULSE_PERIOD_SECONDS;
         float pulse = 0.55f + 0.45f * (float) Math.pow(1.0D - phase, 1.6D);
 
         Vec3[] vertices = cubeVertices(center, radius, spin);
+        BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         for (int[] edge : EDGES) {
             emitEdge(buffer, matrix, vertices[edge[0]], vertices[edge[1]],
                     GLOW_HALF_WIDTH, GLOW_R, GLOW_G, GLOW_B, 0.30f * pulse);
         }
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
 
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        buffer = tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         for (int[] edge : EDGES) {
             emitEdge(buffer, matrix, vertices[edge[0]], vertices[edge[1]],
                     CORE_HALF_WIDTH, CORE_R, CORE_G, CORE_B, 0.75f * pulse);
         }
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
     }
 
     /** 8 个顶点（世界坐标）：局部是 ±R 立方体（面心到中心 = R）绕 Y 轴自转；0..3 底面、4..7 顶面同序。 */
@@ -216,8 +219,8 @@ public final class SuppressionFieldRenderer {
 
     private static void vertex(BufferBuilder buffer, Matrix4f matrix, Vec3 pos,
                                float r, float g, float b, float alpha) {
-        buffer.vertex(matrix, (float) pos.x, (float) pos.y, (float) pos.z)
-                .color(r, g, b, alpha)
-                .endVertex();
+        buffer.addVertex(matrix, (float) pos.x, (float) pos.y, (float) pos.z)
+                .setColor(r, g, b, alpha)
+                ;
     }
 }

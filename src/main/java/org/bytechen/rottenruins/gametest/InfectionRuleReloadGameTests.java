@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.PathPackResources;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
@@ -14,8 +15,8 @@ import net.minecraft.util.profiling.InactiveProfiler;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.gameplay.infection.blockspread.BlockSpreadManager;
 import org.bytechen.rottenruins.gameplay.infection.evolution.EvolutionManager;
@@ -47,7 +48,7 @@ public final class InfectionRuleReloadGameTests {
             write(high, "data/test/infcore_evolution/default.json", evolution("minecraft:sheep"));
             write(high, "data/test/infcore_blockspread/nested/rule.json", spread("minecraft:gold_block"));
             try (var resources = new MultiPackResourceManager(PackType.SERVER_DATA, List.of(
-                    new PathPackResources("low", low, false), new PathPackResources("high", high, false)))) {
+                    new PathPackResources(new net.minecraft.server.packs.PackLocationInfo("low", net.minecraft.network.chat.Component.literal("low"), net.minecraft.server.packs.repository.PackSource.BUILT_IN, java.util.Optional.empty()), low), new PathPackResources(new net.minecraft.server.packs.PackLocationInfo("high", net.minecraft.network.chat.Component.literal("high"), net.minecraft.server.packs.repository.PackSource.BUILT_IN, java.util.Optional.empty()), high)))) {
                 var snapshot = InfectionRuleReloadListener.read(resources);
                 var entry = snapshot.evolution().get(TEST_TYPE.toString(), "minecraft:cow");
                 helper.assertTrue("minecraft:sheep".equals(entry.results().get(0).target()),
@@ -83,7 +84,7 @@ public final class InfectionRuleReloadGameTests {
             for (String invalid : invalidFiles) {
                 write(root, "data/test/infcore_blockspread/bad.json", invalid);
                 try (var resources = new MultiPackResourceManager(PackType.SERVER_DATA,
-                        List.of(new PathPackResources("bad-test-pack", root, false)))) {
+                        List.of(new PathPackResources(new net.minecraft.server.packs.PackLocationInfo("bad-test-pack", net.minecraft.network.chat.Component.literal("bad-test-pack"), net.minecraft.server.packs.repository.PackSource.BUILT_IN, java.util.Optional.empty()), root)))) {
                     boolean failed = false;
                     try {
                         new InfectionRuleReloadListener().reload(new PreparableReloadListener.PreparationBarrier() {

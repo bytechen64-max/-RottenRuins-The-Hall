@@ -15,12 +15,11 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.network.NetworkDirection;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.network.all.PacketActionRegistry;
 import org.bytechen.rottenruins.network.s2c.OlympiadImpactPacket;
@@ -29,11 +28,14 @@ import org.joml.Matrix4f;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.UUID;
+import net.neoforged.fml.common.EventBusSubscriber;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 /** Short, depth-tested white/violet cracks; never synthesize hits from nearby entities. */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class OlympiadImpactRenderer {
     private static final int LIFE = 5;
+    private static final int MAX_VISIBLE = 256;
     private static final Deque<Impact> IMPACTS = new ArrayDeque<>();
     private static ClientLevel currentLevel;
 
@@ -43,7 +45,7 @@ public final class OlympiadImpactRenderer {
 
     public static void register() {
         PacketActionRegistry.register(OlympiadImpactPacket.ACTION, (data, ctx) -> {
-            if (ctx.getDirection() != NetworkDirection.PLAY_TO_CLIENT
+            if (ctx.flow() != net.minecraft.network.protocol.PacketFlow.CLIENTBOUND
                     || !(data.getValue() instanceof CompoundTag tag)) return;
             ClientLevel level = Minecraft.getInstance().level;
             if (level == null || !level.dimension().location().toString().equals(tag.getString("dimension"))) return;
@@ -52,7 +54,7 @@ public final class OlympiadImpactRenderer {
             for (int i = 0; i < Math.min(hits.size(), OlympiadImpactPacket.MAX_HITS); i++) {
                 CompoundTag hit = hits.getCompound(i);
                 if (!hit.hasUUID("uuid")) continue;
-                while (IMPACTS.size() >= 256) IMPACTS.removeFirst();
+                while (IMPACTS.size() >= MAX_VISIBLE) IMPACTS.removeFirst();
                 IMPACTS.addLast(new Impact(hit.getInt("entity"), hit.getUUID("uuid"),
                         new Vec3(hit.getDouble("x"), hit.getDouble("y"), hit.getDouble("z")),
                         Mth.clamp(hit.getFloat("size"), 0.18f, 0.7f), level.getGameTime()));
@@ -68,8 +70,7 @@ public final class OlympiadImpactRenderer {
     }
 
     @SubscribeEvent
-    public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+    public static void tick(ClientTickEvent.Post event) {
         ClientLevel level = Minecraft.getInstance().level;
         resetForLevel(level);
         if (level != null) IMPACTS.removeIf(hit -> level.getGameTime() - hit.start >= LIFE);
@@ -84,7 +85,7 @@ public final class OlympiadImpactRenderer {
         Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
         PoseStack pose = event.getPoseStack();
         Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buffer = tess.getBuilder();
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
         RenderSystem.disableCull();
@@ -92,17 +93,16 @@ public final class OlympiadImpactRenderer {
         RenderSystem.depthMask(false);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         try {
-            buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             for (Impact hit : IMPACTS) {
-                float age = mc.level.getGameTime() - hit.start + event.getPartialTick();
+                float age = mc.level.getGameTime() - hit.start + event.getPartialTick().getGameTimeDeltaPartialTick(false);
                 if (age < 0 || age >= LIFE) continue;
                 Entity target = mc.level.getEntity(hit.entityId);
                 Vec3 center = hit.fallback;
                 double surface = hit.size * 1.35d;
                 if (target != null && target.getUUID().equals(hit.uuid) && !target.isRemoved()) {
-                    center = new Vec3(Mth.lerp(event.getPartialTick(), target.xOld, target.getX()),
-                            Mth.lerp(event.getPartialTick(), target.yOld, target.getY()) + target.getBbHeight() * 0.5d,
-                            Mth.lerp(event.getPartialTick(), target.zOld, target.getZ()));
+                    center = new Vec3(Mth.lerp(event.getPartialTick().getGameTimeDeltaPartialTick(false), target.xOld, target.getX()),
+                            Mth.lerp(event.getPartialTick().getGameTimeDeltaPartialTick(false), target.yOld, target.getY()) + target.getBbHeight() * 0.5d,
+                            Mth.lerp(event.getPartialTick().getGameTimeDeltaPartialTick(false), target.zOld, target.getZ()));
                     surface = target.getBbWidth() * 0.72d + 0.04d;
                 }
                 if (center.distanceToSqr(camera) > 64 * 64) continue;
@@ -113,7 +113,7 @@ public final class OlympiadImpactRenderer {
                 emitCrack(buffer, pose.last().pose(), hit.size, age / LIFE, hit.entityId);
                 pose.popPose();
             }
-            tess.end();
+            BufferUploader.drawWithShader(buffer.build());
         } finally {
             RenderSystem.depthMask(true);
             RenderSystem.enableCull();

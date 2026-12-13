@@ -1,5 +1,6 @@
 package org.bytechen.rottenruins.overworld.registry.blocks.impl;
 
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -17,7 +18,6 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlockEntities;
 import org.bytechen.rottenruins.overworld.registry.blockentity.PotentialCraftingTableBlockEntity;
 import org.jetbrains.annotations.NotNull;
@@ -52,19 +52,19 @@ public final class PotentialCraftingTableBlock extends SourceMachineBlock {
 
     @Override
     @NotNull
-    public InteractionResult use(@NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos,
+    protected ItemInteractionResult useItemOn(@NotNull ItemStack stack, @NotNull BlockState state, @NotNull Level level, @NotNull BlockPos pos,
                                  @NotNull Player player, @NotNull InteractionHand hand,
                                  @NotNull BlockHitResult hit) {
         // 潜行空手 = 旋转朝向（父类行为），否则打开界面
         if (player.isShiftKeyDown() && player.getItemInHand(hand).isEmpty()) {
-            return super.use(state, level, pos, player, hand, hit);
+            return super.useItemOn(stack, state, level, pos, player, hand, hit);
         }
         if (!level.isClientSide
                 && level.getBlockEntity(pos) instanceof PotentialCraftingTableBlockEntity station
                 && player instanceof ServerPlayer serverPlayer) {
-            NetworkHooks.openScreen(serverPlayer, station, pos);
+            serverPlayer.openMenu(station, pos);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
     /** 拆机掉内容物；合成中先扣掉已投入的材料（不可返还）。 */
@@ -80,7 +80,7 @@ public final class PotentialCraftingTableBlock extends SourceMachineBlock {
     }
 
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @Nullable BlockGetter level,
+    public void appendHoverText(@NotNull ItemStack stack, net.minecraft.world.item.Item.TooltipContext context,
                                 @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
         tooltip.add(Component.translatable("block.rotten_ruins.potential_crafting_table.hint")
                 .withStyle(ChatFormatting.GRAY));

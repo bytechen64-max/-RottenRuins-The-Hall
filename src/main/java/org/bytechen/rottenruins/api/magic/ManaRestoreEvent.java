@@ -2,7 +2,8 @@ package org.bytechen.rottenruins.api.magic;
 
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.eventbus.api.Event;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.ICancellableEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
  * {@code ManaAccount} 内部有一个小数累加器，收到多少就攒多少、攒够整点才真正进法力
  * —— 所以你把数值乘 1.5 得到的是精确的"每秒 1.5"，而不是"每秒 1 或 2"。</p>
  */
-public class ManaRestoreEvent extends Event {
+public class ManaRestoreEvent extends Event implements ICancellableEvent {
 
     /** 这次回复是哪来的。 */
     public enum Cause {
@@ -104,10 +105,7 @@ public class ManaRestoreEvent extends Event {
         setAmount(this.amount * Math.max(0f, factor));
     }
 
-    @Override
-    public boolean isCancelable() {
-        return true;
-    }
+    // 1.20.1: isCancelable()=true（本意可取消）；21.1 由 implements ICancellableEvent 承接
 
     /**
      * 回复<b>已结算</b>后抛出（不可取消），用来做统计 / HUD 提示 / 特效。

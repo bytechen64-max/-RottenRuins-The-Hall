@@ -4,13 +4,15 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
+import org.bytechen.rottenruins.client.rend.glint.ShaderPackDetector;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.VerdictFieldEntity;
 import org.bytechen.rottenruins.overworld.registry.items.verdict.VerdictDebug;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 裁决领域的绘制入口。
@@ -41,23 +43,21 @@ import org.bytechen.rottenruins.overworld.registry.items.verdict.VerdictDebug;
  * 忘了删掉这里的 —— 两者叠加成双重平移，几何被推到两倍距离之外，
  * 症状是"领域彻底看不见了"。改这一对代码时必须两边一起看。</p>
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public class VerdictFieldRenderHandler {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS || ShaderPackDetector.isShadowPass()) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        PoseStack ps = event.getPoseStack();
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
-        float pt = event.getPartialTick();
+        PoseStack ps = WorldEffectMatrices.worldToView(event);
+        Vec3 camera = event.getCamera().getPosition();
+        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
 
         // 唯一的相机平移在这里。（渲染器内部不得再平移一次，见类注释的警告。）
-        ps.pushPose();
-        ps.translate(-camera.x, -camera.y, -camera.z);
 
         int found = 0;
         for (Entity entity : mc.level.entitiesForRendering()) {
@@ -67,7 +67,6 @@ public class VerdictFieldRenderHandler {
             }
         }
 
-        ps.popPose();
 
         // 诊断：只在真的存在领域时记一行，用来确认"渲染入口到底有没有被调到"。
         // 每条 RenderLevelStageEvent 都会跑，所以这里必须做频率限制，否则日志会被刷爆。

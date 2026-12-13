@@ -9,8 +9,8 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.RegisterItem;
@@ -30,7 +30,7 @@ public final class DeathHunterLootGameTests {
 
     private static void checkDrops(GameTestHelper helper, boolean burst) {
         var level = helper.getLevel();
-        var player = helper.makeMockPlayer();
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         var position = helper.absolutePos(new BlockPos(3, 3, 3));
         var area = new AABB(position).inflate(2);
         int before = level.getEntitiesOfClass(ItemEntity.class, area).stream()
@@ -55,11 +55,11 @@ public final class DeathHunterLootGameTests {
                     .withParameter(LootContextParams.THIS_ENTITY, hunter)
                     .withParameter(LootContextParams.ORIGIN, hunter.position())
                     .withParameter(LootContextParams.DAMAGE_SOURCE, damage)
-                    .withParameter(LootContextParams.KILLER_ENTITY, player)
-                    .withParameter(LootContextParams.DIRECT_KILLER_ENTITY, player)
+                    .withParameter(LootContextParams.ATTACKING_ENTITY, player)
+                    .withParameter(LootContextParams.DIRECT_ATTACKING_ENTITY, player)
                     .withParameter(LootContextParams.LAST_DAMAGE_PLAYER, player)
                     .create(LootContextParamSets.ENTITY);
-            var table = level.getServer().getLootData().getLootTable(hunter.getLootTable());
+            var table = level.getServer().reloadableRegistries().getLootTable(hunter.getLootTable());
             expected += table.getRandomItems(params, seed).stream()
                     .filter(stack -> stack.is(RegisterItem.DEATH_DAGGER.get()))
                     .mapToInt(stack -> stack.getCount()).sum();

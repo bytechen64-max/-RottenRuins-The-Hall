@@ -48,8 +48,11 @@ public class VerdictFieldRenderer extends EntityRenderer<VerdictFieldEntity> {
     static final float HALO_RATIO = 1.28f;
 
     /** 从施法高度向上最多找几格地表（允许领域放在比自己高的台地上）。 */
+    private static final int SCAN_UP = 6;
     /** 从施法高度向下最多找几格地表。超过这个深度的落差视为"没地面"。 */
+    private static final int SCAN_DEPTH = 24;
     /** 找到地表后抬高的量，避免与地面共面产生 z-fighting。 */
+    private static final float SURFACE_LIFT = 0.02f;
 
     /** 与 DomeriteLongsword 视觉语言一致的两个色值。 */
     private static final float[] FIELD_COLOR = { 0.529f, 0.808f, 0.980f };   // 0x87CEFA
@@ -88,7 +91,7 @@ public class VerdictFieldRenderer extends EntityRenderer<VerdictFieldEntity> {
         float ownerDim = entity.isOwnerPresent() ? 1.0f : 0.45f;
 
         // 地表高度只在中心采一次，整块圆盘统一落在这一层（逐列贴地会变成起皱的薄膜，已按反馈去掉）。
-        float yOff = groundOffset(level, entity) + 0.02f;
+        float yOff = groundOffset(level, entity) + SURFACE_LIFT;
 
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
 
@@ -105,11 +108,7 @@ public class VerdictFieldRenderer extends EntityRenderer<VerdictFieldEntity> {
         // 颜色亮度失控 —— 入队，等 pack 合成完最终场景后在 MAIN_TARGET 上回放。
         if (HeldItemOutlineCompat.isOculusShaderPackActive()) {
             float groundY = (float) (entity.getY() + yOff);
-            // 投影矩阵、相机矩阵、相机位置全部<b>此刻</b>快照（回放发生在下一帧更晚阶段）。
-            VerdictFieldLateRenderQueue.enqueue(
-                    RenderSystem.getProjectionMatrix(),
-                    RenderSystem.getModelViewMatrix(),
-                    cam.x, cam.y, cam.z,
+            VerdictFieldLateRenderQueue.enqueue(poseStack.last().pose(),
                     (float) entity.getX(), groundY, (float) entity.getZ(),
                     radius, meshRadius,
                     time, intensity * ownerDim, pulsePhase, life,
@@ -145,13 +144,12 @@ public class VerdictFieldRenderer extends EntityRenderer<VerdictFieldEntity> {
 
         Matrix4f mat = poseStack.last().pose();
         Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buffer = tess.getBuilder();
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
         emitDisc(buffer, mat,
                 (float) entity.getX(), (float) (entity.getY() + yOff), (float) entity.getZ(),
                 meshRadius);
         // 用 drawWithShader 而不是 Tesselator.end()：明确按当前绑定的着色器把顶点直送 GPU。
-        BufferUploader.drawWithShader(buffer.end());
+        BufferUploader.drawWithShader(buffer.build());
 
         poseStack.popPose();
 
@@ -182,10 +180,9 @@ public class VerdictFieldRenderer extends EntityRenderer<VerdictFieldEntity> {
 
         RenderSystem.setShader(() -> shader);
         Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buffer = tess.getBuilder();
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
         emitDisc(buffer, matrix, worldX, worldY, worldZ, meshRadius);
-        BufferUploader.drawWithShader(buffer.end());
+        BufferUploader.drawWithShader(buffer.build());
     }
 
     /** 求领域地表高度（相对实体 y 的偏移）：只在<b>中心</b>采一次、整盘同高 —— 与判定形状（平面圆柱）一致；
@@ -198,9 +195,9 @@ public class VerdictFieldRenderer extends EntityRenderer<VerdictFieldEntity> {
 
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
-        float down = scanColumn(level, pos, bx, bz, baseYFloor, baseYFloor - 24, -1, baseY);
+        float down = scanColumn(level, pos, bx, bz, baseYFloor, baseYFloor - SCAN_DEPTH, -1, baseY);
         if (!Float.isNaN(down)) return down;
-        float up = scanColumn(level, pos, bx, bz, baseYFloor + 1, baseYFloor + 6, 1, baseY);
+        float up = scanColumn(level, pos, bx, bz, baseYFloor + 1, baseYFloor + SCAN_UP, 1, baseY);
         if (!Float.isNaN(up)) return up;
         return 0f;
     }
@@ -254,10 +251,10 @@ public class VerdictFieldRenderer extends EntityRenderer<VerdictFieldEntity> {
         float x = cx + Mth.cos(angle) * rNorm * meshRadius;
         float z = cz + Mth.sin(angle) * rNorm * meshRadius;
 
-        buffer.vertex(mat, x, cy, z)
-                .color(rNorm, aNorm, 0f, 1f)
-                .normal(rNorm, aNorm, 0f)
-                .endVertex();
+        buffer.addVertex(mat, x, cy, z)
+                .setColor(rNorm, aNorm, 0f, 1f)
+                .setNormal(rNorm, aNorm, 0f)
+                ;
     }
 
     private static void setUniform(ShaderInstance shader, String name, float value) {
@@ -272,11 +269,12 @@ public class VerdictFieldRenderer extends EntityRenderer<VerdictFieldEntity> {
 
     /** 限频诊断：同一 key 每 {@value #NOTE_INTERVAL_MS} 毫秒最多写一行（按内容去重不行 —— 相机每帧都在动）。 */
     private static final java.util.Map<String, Long> NOTE_LAST = new java.util.HashMap<>();
+    private static final long NOTE_INTERVAL_MS = 500L;
 
     private static void noteOnce(String key, String what) {
         long now = System.currentTimeMillis();
         Long last = NOTE_LAST.get(key);
-        if (last != null && now - last < 500L) return;
+        if (last != null && now - last < NOTE_INTERVAL_MS) return;
         NOTE_LAST.put(key, now);
         VerdictDebug.log("FieldRenderer[%s] %s", key, what);
     }

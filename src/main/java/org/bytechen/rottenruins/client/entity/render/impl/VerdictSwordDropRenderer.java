@@ -15,6 +15,7 @@ import net.minecraft.util.Mth;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.VerdictSwordDropEntity;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 /**
  * 裁决落剑渲染器 —— 一道从天而降、落地后插在地上的白色发光剑气。
@@ -37,8 +38,10 @@ public class VerdictSwordDropRenderer extends EntityRenderer<VerdictSwordDropEnt
     private static final float TWO_PI = (float) (2.0 * Math.PI);
 
     /** 刃的厚度 / 宽度。0.22 让侧转时有明显的宽度变化，又不会看起来像根木棍。 */
+    private static final float THICKNESS_RATIO = 0.22f;
 
     /** 刃宽 / 剑长。 */
+    private static final float BLADE_WIDTH_RATIO = 0.16f;
 
     /** 剑尖入地的深度（格）。太大就变成"只露出半截"。 */
     private static final float BURIED_TIP = 0.42f;
@@ -65,7 +68,7 @@ public class VerdictSwordDropRenderer extends EntityRenderer<VerdictSwordDropEnt
         // 刃宽由剑长推出来（不是实体给的 radius）：固定成 1:6 之后剪影总读得出是刃而不是针
         //（真实长剑约 1:10，那个比例在游戏里会细到看不见）。
         float height = entity.getSwordHeight() * entity.getSwordScale();
-        float width = height * 0.16f;
+        float width = height * BLADE_WIDTH_RATIO;
         if (height <= 0.05f || width <= 0.01f) return;
 
         // 落点以上的高度偏移：progress=0 时在 fallFrom 处，=1 时贴地
@@ -93,10 +96,9 @@ public class VerdictSwordDropRenderer extends EntityRenderer<VerdictSwordDropEnt
 
         Matrix4f matrix = poseStack.last().pose();
         Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buffer = tess.getBuilder();
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         emitBlade(buffer, matrix, height, width, CORE_R, CORE_G, CORE_B, alpha);
-        tess.end();
+        BufferUploader.drawWithShader(buffer.build());
 
         poseStack.popPose();
 
@@ -125,7 +127,7 @@ public class VerdictSwordDropRenderer extends EntityRenderer<VerdictSwordDropEnt
                                   float height, float width,
                                   float red, float green, float blue, float alpha) {
         float halfWidth = width * 0.5f;
-        float halfThick = halfWidth * 0.22f;
+        float halfThick = halfWidth * THICKNESS_RATIO;
 
         for (int ring = 0; ring < AXIAL_RINGS; ring++) {
             float h0 = ring / (float) AXIAL_RINGS;
@@ -165,7 +167,7 @@ public class VerdictSwordDropRenderer extends EntityRenderer<VerdictSwordDropEnt
     private static void vertex(BufferBuilder buffer, Matrix4f matrix,
                                float x, float y, float z,
                                float red, float green, float blue, float alpha) {
-        buffer.vertex(matrix, x, y, z).color(red, green, blue, alpha).endVertex();
+        buffer.addVertex(matrix, x, y, z).setColor(red, green, blue, alpha);
     }
 
     @Override

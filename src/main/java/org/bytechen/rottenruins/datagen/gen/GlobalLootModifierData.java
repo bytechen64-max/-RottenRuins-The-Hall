@@ -15,8 +15,8 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.minecraft.world.level.storage.loot.predicates.LootItemEntityPropertyCondition;
 import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition;
 import net.minecraft.world.level.storage.loot.predicates.MatchTool;
-import net.minecraftforge.common.data.GlobalLootModifierProvider;
-import net.minecraftforge.common.loot.LootTableIdCondition;
+import net.neoforged.neoforge.common.data.GlobalLootModifierProvider;
+import net.neoforged.neoforge.common.loot.LootTableIdCondition;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.loot.SourceChargeSandLootModifier;
 import org.bytechen.rottenruins.overworld.loot.StructureSpellLootModifier;
@@ -25,23 +25,23 @@ import org.bytechen.rottenruins.overworld.registry.RegisterItem;
 public final class GlobalLootModifierData extends GlobalLootModifierProvider {
     public static final float SOURCE_CHARGE_SAND_DROP_CHANCE = 0.40F;
 
-    public GlobalLootModifierData(PackOutput output) {
-        super(output, HallMod.MODID);
+    public GlobalLootModifierData(PackOutput output, java.util.concurrent.CompletableFuture<net.minecraft.core.HolderLookup.Provider> registries) {
+        super(output, registries, HallMod.MODID);
     }
 
     @Override
     protected void start() {
         add("void_shard_from_enderman", new org.bytechen.rottenruins.overworld.loot.VoidShardLootModifier(new LootItemCondition[] {
-                LootTableIdCondition.builder(EntityType.ENDERMAN.getDefaultLootTable()).build(),
+                LootTableIdCondition.builder(EntityType.ENDERMAN.getDefaultLootTable().location()).build(),
                 net.minecraft.world.level.storage.loot.predicates.LootItemKilledByPlayerCondition.killedByPlayer().build(),
                 LootItemRandomChanceCondition.randomChance(0.20F).build()
         }));
         add("source_charge_sand_from_gravel", new SourceChargeSandLootModifier(new LootItemCondition[] {
-                LootTableIdCondition.builder(Blocks.GRAVEL.getLootTable()).build(),
+                LootTableIdCondition.builder(Blocks.GRAVEL.getLootTable().location()).build(),
                 LootItemEntityPropertyCondition.hasProperties(LootContext.EntityTarget.THIS,
                         EntityPredicate.Builder.entity().of(EntityType.PLAYER)).build(),
-                MatchTool.toolMatches(ItemPredicate.Builder.item().hasEnchantment(
-                        new EnchantmentPredicate(Enchantments.SILK_TOUCH, MinMaxBounds.Ints.atLeast(1))))
+                MatchTool.toolMatches(ItemPredicate.Builder.item().withSubPredicate(net.minecraft.advancements.critereon.ItemSubPredicates.ENCHANTMENTS, net.minecraft.advancements.critereon.ItemEnchantmentsPredicate.enchantments(java.util.List.of(
+                        new EnchantmentPredicate(this.registries.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH), MinMaxBounds.Ints.atLeast(1))))))
                         .invert().build(),
                 LootItemRandomChanceCondition.randomChance(SOURCE_CHARGE_SAND_DROP_CHANCE).build()
         }));
@@ -56,7 +56,7 @@ public final class GlobalLootModifierData extends GlobalLootModifierProvider {
 
     private void addStructureSpell(String chest, Item spell, float chance) {
         add("spell_from_" + chest, new StructureSpellLootModifier(new LootItemCondition[] {
-                LootTableIdCondition.builder(new ResourceLocation("minecraft", "chests/" + chest)).build(),
+                LootTableIdCondition.builder(ResourceLocation.fromNamespaceAndPath("minecraft", "chests/" + chest)).build(),
                 LootItemRandomChanceCondition.randomChance(chance).build()
         }, spell));
     }

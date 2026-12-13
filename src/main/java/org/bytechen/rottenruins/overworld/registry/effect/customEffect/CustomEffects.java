@@ -4,9 +4,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.bytechen.rottenruins.network.NetworkHelper;
-import org.bytechen.rottenruins.network.s2c.CustomEffectSyncPacket;
-import org.bytechen.rottenruins.overworld.registry.CapabilityRegistry;
-import org.bytechen.rottenruins.overworld.registry.capability.CapabilityAttacher;
+import org.bytechen.rottenruins.network.s2c.CustomEffectSyncPayload;
+import org.bytechen.rottenruins.platform.forge.infection.attachment.Attachments;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,19 +45,25 @@ import java.util.List;
 public final class CustomEffects {
 
     /** 每多少 tick 兜底同步一次（给"剩余时长"这类会变但没触发 dirty 的东西）。 */
+    private static final int RESYNC_INTERVAL = 40;
 
     private CustomEffects() {
     }
 
     // 取容器
 
-    /** 取某个实体身上的效果容器；没挂载 capability 时返回 {@code null}。 */
+    /**
+     * 取某个实体身上的效果容器。
+     * <p>1.21.1：容器是附件 {@link Attachments#CUSTOM_EFFECT}，
+     * {@code getData} 永不返回 null（1.20.1 时代能力挂在<b>所有</b> LivingEntity 上，
+     * 所以「非 null」正是老行为）。签名保留 {@code @Nullable} 只为兼容外部判空写法。</p>
+     */
     @Nullable
     public static CustomEffectHolder getHolder(@Nullable LivingEntity entity) {
         if (entity == null) {
             return null;
         }
-        return CapabilityAttacher.getCapability(entity, CapabilityRegistry.CUSTOM_EFFECT_CAP, null);
+        return entity.getData(Attachments.CUSTOM_EFFECT);
     }
 
     // 施加 / 移除 / 查询（对应原版同名方法）
@@ -221,7 +226,7 @@ public final class CustomEffects {
             }
         }
 
-        if (changed || entity.tickCount % 40 == 0) {
+        if (changed || entity.tickCount % RESYNC_INTERVAL == 0) {
             syncToClients(entity, holder, changed);
         }
     }
@@ -258,7 +263,7 @@ public final class CustomEffects {
         }
         // 必须用 TRACKING_AND_SELF：玩家不在"追踪自己"的集合里，只用 TRACKING 的话
         // 玩家自己永远收不到自己的效果，HUD 就会一直是空的。
-        NetworkHelper.sendToTrackingAndSelf(entity, new CustomEffectSyncPacket(entity.getId(),
+        NetworkHelper.sendToTrackingAndSelf(entity, new CustomEffectSyncPayload(entity.getId(),
                 holder.serializeNBT()));
     }
 

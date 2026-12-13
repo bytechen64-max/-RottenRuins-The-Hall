@@ -27,10 +27,10 @@ import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
 import java.util.EnumSet;
 import java.util.function.Consumer;
@@ -123,6 +123,7 @@ public class DeathHunterEntity extends AbstractDeathEntity {
     private static final float EYE_OFFSET_FROM_TOP = 0.28125F * (float) SCALE;
 
     /** 近战判定距离（格，箱到箱）。恼鬼是"碰撞箱相交就打到"，这里给一点点余量。 */
+    private static final float HURT_DISTANCE = 1.2F;
 
     /** 冲刺时朝目标瞄准的距离上限（格）—— 和恼鬼一样取 3 格。 */
     private static final double CHARGE_CHASE_DISTANCE = 3.0D;
@@ -199,7 +200,7 @@ public class DeathHunterEntity extends AbstractDeathEntity {
         this.setNoGravity(true);
         this.xpReward = XP_REWARD;
         // 伤害交给基类的近战钩子（见 getAttack）；冲刺目标只管移动
-        this.setDoHurtDistance(1.2F);
+        this.setDoHurtDistance(HURT_DISTANCE);
         // 基类会在构造期用 walk/run 速度覆盖 MOVEMENT_SPEED（默认 0.6 / 1.2），
         // 所以必须把两者都设成"恼鬼 × 1.2"，否则属性表里那个 0.84 立刻被冲掉。
         this.setWalkSpeed((float) MOVEMENT_SPEED);
@@ -237,9 +238,9 @@ public class DeathHunterEntity extends AbstractDeathEntity {
     }
 
     @Override
-    public void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_CHARGING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_CHARGING, false);
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -284,8 +285,17 @@ public class DeathHunterEntity extends AbstractDeathEntity {
 
     /** 眼睛高度：碰撞箱顶部往下 {@value #EYE_OFFSET_FROM_TOP} 格（照恼鬼的算法）。 */
     @Override
-    public float getStandingEyeHeight(@NotNull Pose pose, @NotNull EntityDimensions dimensions) {
-        return dimensions.height - EYE_OFFSET_FROM_TOP;
+    protected net.minecraft.world.entity.EntityDimensions getDefaultDimensions(net.minecraft.world.entity.Pose pose) {
+        net.minecraft.world.entity.EntityDimensions base = super.getDefaultDimensions(pose);
+        // 1.21.1：getEyeHeight(Pose)/getEyeHeight() 都是 final，不能覆写；眼高改由 getDimensions 的
+        // EntityDimensions#withEyeHeight 表达。原 getStandingEyeHeight 只覆盖"其余"pose
+        // （1.20.1 LivingEntity#getEyeHeight：sleeping 特殊值、swimming/fall_flying 为 height-0.11、
+        // 其余走 standing），所以这里必须同样把这三类排除，其余 pose 才套原值，逐值等价。
+        // withEyeHeight 只改 eyeHeight 字段、不动 width/height ⇒ 碰撞箱不变。
+        return switch (pose) {
+            case SLEEPING, SWIMMING, FALL_FLYING -> base;
+            default -> base.withEyeHeight(base.height() - EYE_OFFSET_FROM_TOP);
+        };
     }
 
     /** 拾取半径：恼鬼是 0.4，同样放大。 */

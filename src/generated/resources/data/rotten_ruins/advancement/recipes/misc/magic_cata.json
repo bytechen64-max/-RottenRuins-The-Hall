@@ -1,0 +1,43 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_gold_ingot": {
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:gold_ingot"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_mysterious_mana_bottle": {
+      "conditions": {
+        "items": [
+          {
+            "items": "rotten_ruins:mysterious_mana_bottle"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "rotten_ruins:magic_cata"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_gold_ingot",
+      "has_mysterious_mana_bottle"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "rotten_ruins:magic_cata"
+    ]
+  }
+}

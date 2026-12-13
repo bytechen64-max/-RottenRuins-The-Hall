@@ -7,16 +7,16 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
 
 import java.util.Map;
 
 /** 王庭感染石块会把紧邻的原版矿吃掉，替换成腐质矿。 */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class OreInfectionHandler {
 
     private static final int INTERVAL = 40;
@@ -47,8 +47,8 @@ public final class OreInfectionHandler {
     }
 
     @SubscribeEvent
-    public static void onLevelTick(TickEvent.LevelTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) {
+    public static void onLevelTick(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
         if (level.getGameTime() % INTERVAL != 0 || level.players().isEmpty()) {
@@ -67,6 +67,7 @@ public final class OreInfectionHandler {
     }
 
     private static void tryInfect(ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!level.isLoaded(pos)) return;
         BlockState state = level.getBlockState(pos);
         Block replacement = Holder.HOSTILE.get(state.getBlock());
         if (replacement == null || random.nextFloat() >= 0.12F) {
@@ -80,7 +81,9 @@ public final class OreInfectionHandler {
 
     private static boolean touchesHallStone(ServerLevel level, BlockPos pos) {
         for (var direction : net.minecraft.core.Direction.values()) {
-            BlockState near = level.getBlockState(pos.relative(direction));
+            BlockPos neighbor = pos.relative(direction);
+            if (!level.isLoaded(neighbor)) continue;
+            BlockState near = level.getBlockState(neighbor);
             if (near.is(RegisterBlock.HALL_STONE.get())) {
                 return true;
             }

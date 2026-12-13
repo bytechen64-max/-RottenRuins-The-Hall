@@ -2,10 +2,21 @@ package org.bytechen.rottenruins.network.all.tools;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
+/**
+ * 通用载荷的"数据段"（1.21.1 侧保留多类型形态）。
+ *
+ * <p>保留本类而不是收敛成只传 NBT 的原因：{@code MeatBurstPacket} 走 {@code ofInt}，
+ * 外部还有大量 {@code ofNbt(...)} 调用点，保留多类型可以零改动保住这些调用点的源码形态。</p>
+ *
+ * <p><b>wire 格式与 1.20.1 逐字节相同</b>：{@code writeEnum(type)}（= varint ordinal）→ 该类型的原生写入。
+ * 新增的 {@link #STREAM_CODEC} 只是把同一套读写包成 {@code StreamCodec}。</p>
+ */
 public class UniversalPacketData<T> {
     private final DataType type;
     private final T value;
@@ -62,4 +73,18 @@ public class UniversalPacketData<T> {
             case EMPTY -> {}
         }
     }
+
+    /** 1.21.1 的 codec 形态：读写顺序与 {@link #write}/{@link #read} 完全一致。 */
+    public static final StreamCodec<RegistryFriendlyByteBuf, UniversalPacketData<?>> STREAM_CODEC =
+            new StreamCodec<>() {
+                @Override
+                public UniversalPacketData<?> decode(RegistryFriendlyByteBuf buf) {
+                    return UniversalPacketData.read(buf);
+                }
+
+                @Override
+                public void encode(RegistryFriendlyByteBuf buf, UniversalPacketData<?> data) {
+                    data.write(buf);
+                }
+            };
 }

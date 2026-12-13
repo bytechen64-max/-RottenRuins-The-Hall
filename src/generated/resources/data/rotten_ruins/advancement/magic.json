@@ -1,0 +1,34 @@
+{
+  "parent": "rotten_ruins:root",
+  "criteria": {
+    "source_charge_sand": {
+      "conditions": {
+        "items": [
+          {
+            "items": "rotten_ruins:source_charge_sand"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.rotten_ruins.magic.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "rotten_ruins:source_charge_sand"
+    },
+    "title": {
+      "translate": "advancements.rotten_ruins.magic.title"
+    }
+  },
+  "requirements": [
+    [
+      "source_charge_sand"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

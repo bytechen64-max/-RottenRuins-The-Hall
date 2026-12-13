@@ -2,7 +2,7 @@ package org.bytechen.rottenruins.datagen.gen;
 
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.worldgen.BootstapContext;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
@@ -32,7 +32,7 @@ public final class HallOreData {
 
     private HallOreData() {}
 
-    public static void bootstrapConfiguredFeatures(BootstapContext<ConfiguredFeature<?, ?>> context) {
+    public static void bootstrapConfiguredFeatures(BootstrapContext<ConfiguredFeature<?, ?>> context) {
         BlockMatchTest stone = new BlockMatchTest(RegisterBlock.HALL_STONE.get());
         context.register(DOMITE_ORE, new ConfiguredFeature<>(Feature.ORE,
                 new OreConfiguration(stone, RegisterBlock.DOMITE_MINERAL.get().defaultBlockState(), 5)));
@@ -40,7 +40,7 @@ public final class HallOreData {
                 new OreConfiguration(stone, RegisterBlock.DOMERITE_MINERAL.get().defaultBlockState(), 8)));
     }
 
-    public static void bootstrapPlacedFeatures(BootstapContext<PlacedFeature> context) {
+    public static void bootstrapPlacedFeatures(BootstrapContext<PlacedFeature> context) {
         HolderGetter<ConfiguredFeature<?, ?>> features = context.lookup(Registries.CONFIGURED_FEATURE);
         // 三角分布：胚晶集中在 Y=36 附近，云铁集中在 Y=68 附近。
         context.register(DOMITE_SKY, placed(features, DOMITE_ORE, 4, 128, 672));

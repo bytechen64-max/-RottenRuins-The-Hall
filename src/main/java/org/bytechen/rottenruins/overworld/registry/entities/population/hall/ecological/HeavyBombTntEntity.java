@@ -13,13 +13,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.api.render.IAutoRenderableEntity;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.ShockwaveEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.UUID;
@@ -69,9 +68,9 @@ public class HeavyBombTntEntity extends Entity implements IAutoRenderableEntity 
     }
 
     @Override
-    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
-        if (teleport || steps <= 0) {
-            super.lerpTo(x, y, z, yRot, xRot, steps, teleport);
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        if (steps <= 0) {
+            super.lerpTo(x, y, z, yRot, xRot, steps);
             this.lerpSteps = 0;
             return;
         }
@@ -160,7 +159,7 @@ public class HeavyBombTntEntity extends Entity implements IAutoRenderableEntity 
     }
 
     @Override
-    public void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
     @Override
@@ -177,11 +176,9 @@ public class HeavyBombTntEntity extends Entity implements IAutoRenderableEntity 
         tag.putBoolean("Exploded", exploded);
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
     @Override
     public ResourceLocation model() {
         return MODEL;

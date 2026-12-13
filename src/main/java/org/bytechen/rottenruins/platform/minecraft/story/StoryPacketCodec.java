@@ -1,5 +1,6 @@
 package org.bytechen.rottenruins.platform.minecraft.story;
 
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,7 +18,7 @@ public final class StoryPacketCodec {
         if (message instanceof StoryMessage.TimedSequence s)
             return timedSequence(player, s.pages(), s.pageTicks(), s.startTime(), s.session());
         if (message instanceof StoryMessage.Definition d) {
-            CompoundTag tag = encode(d.story(), d.startTime(), d.session());
+            CompoundTag tag = encode(d.story(), d.startTime(), d.session(), player.registryAccess());
             tag.putString("dimension", player.level().dimension().location().toString());
             return tag;
         }
@@ -31,7 +32,7 @@ public final class StoryPacketCodec {
     private static CompoundTag caption(ServerPlayer player, Component text, int readingTicks,
             float yawOffset, double distance, double height, boolean append, boolean autoplay) {
 
-        String json = Component.Serializer.toJson(text);
+        String json = Component.Serializer.toJson(text, player.registryAccess());
         if (json.length() > MAX_TEXT_LENGTH || !Float.isFinite(yawOffset)
                 || !Double.isFinite(distance) || !Double.isFinite(height)) {
             throw new IllegalArgumentException("Invalid story text or placement");
@@ -54,7 +55,7 @@ public final class StoryPacketCodec {
         }
         ListTag encoded = new ListTag();
         for (Component page : pages) {
-            String json = Component.Serializer.toJson(page);
+            String json = Component.Serializer.toJson(page, player.registryAccess());
             if (json.length() > MAX_TEXT_LENGTH) throw new IllegalArgumentException("Story page too long");
             encoded.add(StringTag.valueOf(json));
         }
@@ -68,7 +69,7 @@ public final class StoryPacketCodec {
         tag.putString("dimension", player.level().dimension().location().toString());
         return tag;
     }
-    public static CompoundTag encode(StoryDefinition story, long startTime, UUID session) {
+    public static CompoundTag encode(StoryDefinition story, long startTime, UUID session, HolderLookup.Provider registries) {
 
         CompoundTag tag = new CompoundTag();
         tag.putString("story", story.id().toString());
@@ -78,9 +79,9 @@ public final class StoryPacketCodec {
         long cursor = startTime;
         for (var page : story.pages()) {
             CompoundTag entry = new CompoundTag();
-            Component text = Component.Serializer.fromJson(page.textJson());
+            Component text = Component.Serializer.fromJson(page.textJson(), registries);
             if (page.font() != null) text = text.copy().withStyle(style -> style.withFont(page.font()));
-            entry.putString("text", Component.Serializer.toJson(text));
+            entry.putString("text", Component.Serializer.toJson(text, registries));
             entry.putInt("ticks", story.timing() == StoryDefinition.Timing.CLOCKED ? page.durationTicks() : page.holdTicks());
             entry.putBoolean("clocked", story.timing() == StoryDefinition.Timing.CLOCKED);
             entry.putBoolean("autoplay", story.timing() != StoryDefinition.Timing.READABLE);

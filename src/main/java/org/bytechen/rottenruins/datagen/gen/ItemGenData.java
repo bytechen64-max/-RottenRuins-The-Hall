@@ -4,9 +4,9 @@ import org.bytechen.rottenruins.HallMod;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
-import net.minecraftforge.client.model.generators.ItemModelProvider;
-import net.minecraftforge.common.data.ExistingFileHelper;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
+import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.bytechen.rottenruins.overworld.registry.items.BaseGlowingGeoItem;
 import org.bytechen.rottenruins.content.magic.base.StaffBase;
 
@@ -61,11 +61,8 @@ public class ItemGenData extends ItemModelProvider {
             "knowledge_mortal", "knowledge_infernal", "knowledge_end", "rampart_shield_shard",
             "crude_living_helmet", "crude_living_chestplate", "crude_living_leggings", "crude_living_boots",
             "dreamlike_helmet", "dreamlike_chestplate", "dreamlike_leggings", "dreamlike_boots",
-            // 铭刻之钟：贴图已到位（textures/item/inscribed_bell.png），模型仍是手写的
-            // 单层 generated（layer0 指向自己的贴图）；想改回自动生成就删掉这行 + 手写 json。
-            "inscribed_bell",
-            // 异常长铳：GeckoLib 模型 + builtin/entity + 自定义 display，模型手写
-            "anomaly_long_gun"
+            // 铭刻之钟：暂无专属贴图，模型借原版时钟
+            "inscribed_bell", "anomaly_long_gun"
     );
 
     /** 没有专属贴图的刷怪蛋：用原版蛋形模板；进不进创造栏由 {@code RegisterTab} 决定。 */
@@ -73,8 +70,8 @@ public class ItemGenData extends ItemModelProvider {
 
     @Override
     protected void registerModels() {
-        ForgeRegistries.ITEMS.getValues().forEach(item -> {
-            ResourceLocation loc = ForgeRegistries.ITEMS.getKey(item);
+        BuiltInRegistries.ITEM.stream().forEach(item -> {
+            ResourceLocation loc = BuiltInRegistries.ITEM.getKey(item);
             if (loc != null && loc.getNamespace().equals(HallMod.MODID)) {
                 if(item instanceof BaseGlowingGeoItem)return;
                 String path = loc.getPath();

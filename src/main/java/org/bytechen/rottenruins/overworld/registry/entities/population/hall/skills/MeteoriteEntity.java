@@ -21,7 +21,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.api.render.IAutoRenderableEntity;
 import org.bytechen.rottenruins.config.ConfigHelper;
@@ -30,8 +29,8 @@ import org.bytechen.rottenruins.overworld.manager.BlockSpreadManager;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
 import org.bytechen.rottenruins.utils.entity.EntityParticleUtils;
 import org.bytechen.rottenruins.api.infection.IInfectedEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayList;
@@ -47,17 +46,22 @@ public class MeteoriteEntity extends Entity implements IAutoRenderableEntity {
     private static final float GRAVITY = 0.08f;
     private static final float AIR_FRICTION = 0.99f;
 
+    private static final int MAX_TRAIL_POINTS = 40;
 
+    private static final int RING_SPAWN_INTERVAL = 2;
     public static final int RING_MAX_AGE = 30;
     private final List<TailRing> tailRings = new ArrayList<>();
 
+    private static final int AOE_RING_INTERVAL = 4;
     public static final int AOE_RING_MAX_AGE = 80;
     public static final float AOE_RING_START_R = 1.0f;
     public static final float AOE_RING_SPEED = 0.35f;
     private final List<AoeRing> aoeRings = new ArrayList<>();
 
     private static final float ICOSA_RADIUS = 1.0f;
+    private static final double PARTICLE_SPEED = 0.15;
 
+    private static final float GROUND_EFFECT_RADIUS = 8.0f;
 
     private static final ResourceLocation DUMMY = ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "textures/misc/white.png");
 
@@ -211,7 +215,7 @@ public class MeteoriteEntity extends Entity implements IAutoRenderableEntity {
         if (currentTick != lastTrailRecordTick) {
             lastTrailRecordTick = currentTick;
             trailPositions.addLast(position());
-            while (trailPositions.size() > 40) {
+            while (trailPositions.size() > MAX_TRAIL_POINTS) {
                 trailPositions.removeFirst();
             }
         }
@@ -239,7 +243,7 @@ public class MeteoriteEntity extends Entity implements IAutoRenderableEntity {
             for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class, aoe,
                     e -> e.isAlive() && !isExcluded(e))) {
                 EntityParticleUtils.spawnParticles(target, ParticleTypes.END_ROD,
-                        cfgParticleDensity, 0.15, 1.0f);
+                        cfgParticleDensity, PARTICLE_SPEED, 1.0f);
             }
         } else {
             // 服务端：对非 hall 感染生物造成伤害，治疗 hall 感染生物
@@ -317,7 +321,7 @@ public class MeteoriteEntity extends Entity implements IAutoRenderableEntity {
         Vec3 meteorVel = getDeltaMovement();
         // 仅飞行阶段生成新圆环（非 fading 且未撞击）
         if (!isFading() && !hasImpacted
-                && level().getGameTime() % 2 == 0
+                && level().getGameTime() % RING_SPAWN_INTERVAL == 0
                 && meteorVel.lengthSqr() > 0.0001) {
             tailRings.add(new TailRing(position(), meteorVel.scale(-1.5), meteorVel.normalize()));
         }
@@ -339,7 +343,7 @@ public class MeteoriteEntity extends Entity implements IAutoRenderableEntity {
         long gameTime = level().getGameTime();
 
         // 活跃期（展开+保持+收缩）生成新圆环，停留期只让现有圆环自然老化
-        if (timer > cfgLingerDuration && gameTime % 4 == 0) {
+        if (timer > cfgLingerDuration && gameTime % AOE_RING_INTERVAL == 0) {
             aoeRings.add(new AoeRing(position()));
         }
 
@@ -371,7 +375,7 @@ public class MeteoriteEntity extends Entity implements IAutoRenderableEntity {
             // 外圈扩散粒子
             for (int j = 0; j < 50; j++) {
                 double angle = level().random.nextDouble() * 2.0 * Math.PI;
-                double dist = Math.sqrt(level().random.nextDouble()) * 8.0f;
+                double dist = Math.sqrt(level().random.nextDouble()) * GROUND_EFFECT_RADIUS;
                 double px = x + Math.cos(angle) * dist;
                 double pz = z + Math.sin(angle) * dist;
                 serverLevel.sendParticles(ParticleTypes.END_ROD,
@@ -423,8 +427,8 @@ public class MeteoriteEntity extends Entity implements IAutoRenderableEntity {
     // 数据同步 / 存档
 
     @Override
-    public void defineSynchedData() {
-        this.entityData.define(FADE_TIMER, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(FADE_TIMER, 0);
     }
 
     @Override
@@ -439,11 +443,9 @@ public class MeteoriteEntity extends Entity implements IAutoRenderableEntity {
         tag.putInt("fadeTimer", entityData.get(FADE_TIMER));
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
     // IGeoResources
 
     @Override public ResourceLocation model()     { return DUMMY; }

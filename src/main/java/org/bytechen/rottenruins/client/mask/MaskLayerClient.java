@@ -6,10 +6,10 @@ import org.bytechen.rottenruins.client.mask.render.MaskLayerRenderUtils;
 import org.bytechen.rottenruins.client.mask.render.MaskLayerShaders;
 import org.bytechen.rottenruins.client.mask.render.pass.DeathCoreMaskPass;
 import org.bytechen.rottenruins.client.mask.render.pass.GlowMaskPass;
-import net.minecraftforge.client.event.ModelEvent;
-import net.minecraftforge.client.event.RegisterShadersEvent;
-import net.minecraftforge.client.event.TextureStitchEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
+import net.neoforged.bus.api.IEventBus;
 
 /**
  * mask 效果层系统的客户端初始化。
@@ -43,14 +43,15 @@ public final class MaskLayerClient {
     }
 
     private static void onRegisterGeometryLoaders(ModelEvent.RegisterGeometryLoaders event) {
-        event.register(GeometryLoaderMaskLayers.LOADER_ID, new GeometryLoaderMaskLayers());
+        event.register(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(HallMod.MODID,
+                GeometryLoaderMaskLayers.LOADER_ID), new GeometryLoaderMaskLayers());
     }
 
     private static void onRegisterShaders(RegisterShadersEvent event) {
         MaskLayerShaders.onRegisterShaders(event);
     }
 
-    private static void onTextureStitch(TextureStitchEvent event) {
+    private static void onTextureStitch(TextureAtlasStitchedEvent event) {
         // quad 缓存以 sprite 实例为键；重新 stitch 会造出全新实例，旧条目必须丢弃，
         // 否则重启资源包后会一直画着旧贴图烘出来的几何。
         MaskLayerRenderUtils.clear();

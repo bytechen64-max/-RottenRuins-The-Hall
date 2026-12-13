@@ -11,13 +11,14 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.entity.player.AttackEntityEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.content.magic.effect.FlameSlashEffect;
 import org.bytechen.rottenruins.content.magic.effect.ShieldEffect;
@@ -25,20 +26,22 @@ import org.bytechen.rottenruins.overworld.registry.effect.customEffect.CustomEff
 import org.bytechen.rottenruins.overworld.registry.effect.customEffect.RegisterCustomEffect;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
 import org.bytechen.rottenruins.utils.SpellDamageUtil;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 护盾 / 藤甲 / 焰斩三个效果的结算入口。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class WardHandlers {
 
     private static final double SLASH_RANGE = 3.5d;
+    private static final double SLASH_MIN_DOT = 0.5d;
 
     private WardHandlers() {
     }
 
     @SubscribeEvent
-    public static void onLivingHurt(LivingHurtEvent event) {
+    public static void onLivingHurt(LivingIncomingDamageEvent event) {
         LivingEntity entity = event.getEntity();
         if (entity.level().isClientSide()) {
             return;
@@ -107,7 +110,7 @@ public final class WardHandlers {
             if (delta.lengthSqr() > SLASH_RANGE * SLASH_RANGE) {
                 continue;
             }
-            if (delta.normalize().dot(look) < 0.5d) {
+            if (delta.normalize().dot(look) < SLASH_MIN_DOT) {
                 continue;
             }
             result.add(target);
@@ -115,13 +118,30 @@ public final class WardHandlers {
         return result;
     }
 
-    /** 武器攻击力 + 玩家自身攻击力。 */
+    /**
+     * 武器攻击力 + 玩家自身攻击力。
+     *
+     * <p><b>1.21.1 迁移（两层都变了，别只改一半）</b>：</p>
+     * <ol>
+     *   <li>取值：{@code ItemStack#getAttributeModifiers(EquipmentSlot)} 已删，换
+     *       {@code getAttributeModifiers()} → {@link ItemAttributeModifiers}，
+     *       遍历 {@code modifiers()}，元素是 {@code Entry(Holder<Attribute>, AttributeModifier, EquipmentSlotGroup)}；</li>
+     *   <li>枚举：{@code Operation.ADDITION} 在 1.21.1 叫 <b>{@code ADD_VALUE}</b>
+     *       （1.21 只剩 ADD_VALUE / ADD_MULTIPLIED_BASE / ADD_MULTIPLIED_TOTAL）。
+     *       这里是<b>比较点</b>，写错不会编译报错，只会让该分支永不命中、静默少算伤害。</li>
+     * </ol>
+     */
     private static float slashDamage(ServerPlayer player, ItemStack weapon) {
         double total = player.getAttributeBaseValue(Attributes.ATTACK_DAMAGE);
-        for (AttributeModifier modifier : weapon.getAttributeModifiers(
-                net.minecraft.world.entity.EquipmentSlot.MAINHAND).get(Attributes.ATTACK_DAMAGE)) {
-            if (modifier.getOperation() == AttributeModifier.Operation.ADDITION) {
-                total += modifier.getAmount();
+        for (ItemAttributeModifiers.Entry entry : weapon.getAttributeModifiers().modifiers()) {
+            if (!entry.slot().test(net.minecraft.world.entity.EquipmentSlot.MAINHAND)) {
+                continue;
+            }
+            if (entry.attribute().value() != Attributes.ATTACK_DAMAGE.value()) {
+                continue;
+            }
+            if (entry.modifier().operation() == AttributeModifier.Operation.ADD_VALUE) {
+                total += entry.modifier().amount();
             }
         }
         return (float) Math.max(1.0d, total);

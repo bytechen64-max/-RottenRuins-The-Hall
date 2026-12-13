@@ -12,8 +12,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.overworld.registry.RegisterItem;
 import org.bytechen.rottenruins.platform.forge.combat.slash.SlashServer;
 import org.bytechen.rottenruins.gameplay.combat.slash.SlashEngine;
@@ -38,7 +38,7 @@ public final class SlashCombatGameTests {
     @GameTest(template="empty",batch="slash_strength_critical",timeoutTicks=60)
     public static void strengthCriticalKeepsEnchantAndBypassAdditive(GameTestHelper helper) {
         ServerPlayer p=player(helper);ItemStack stack=new ItemStack(RegisterItem.DOMERITE_LONGSWORD.get());
-        stack.enchant(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS,1);
+        stack.enchant(ench(p, net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 1);
         p.setItemInHand(InteractionHand.MAIN_HAND,stack);
         p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST,100,1));
         p.setOnGround(false);p.fallDistance=1;
@@ -53,7 +53,7 @@ public final class SlashCombatGameTests {
     @GameTest(template="empty",batch="slash_default_strength",timeoutTicks=60)
     public static void defaultSlashReadsStrengthFromAttackAttribute(GameTestHelper helper) {
         ServerPlayer p=player(helper);ItemStack stack=new ItemStack(RegisterItem.TRUE_COPPER.get());
-        stack.enchant(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS,1);
+        stack.enchant(ench(p, net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 1);
         p.setItemInHand(InteractionHand.MAIN_HAND,stack);
         Cow target=cow(helper,p.position().add(0,0,2));
         var weapon=(org.bytechen.rottenruins.api.combat.slash.ISlashWeapon)stack.getItem();
@@ -101,7 +101,7 @@ public final class SlashCombatGameTests {
     public static void fallingCriticalSnapshotHitsMultipleTargets(GameTestHelper helper) {
         ServerPlayer p = player(helper);
         ItemStack stack = new ItemStack(RegisterItem.TRUE_COPPER.get());
-        stack.enchant(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS, 1);
+        stack.enchant(ench(p, net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 1);
         p.setItemInHand(InteractionHand.MAIN_HAND, stack);
         p.fallDistance = 1; p.setOnGround(false);
         Cow a = cow(helper, p.position().add(0, 0, 2)), b = cow(helper, p.position().add(1, 0, 2));
@@ -118,7 +118,7 @@ public final class SlashCombatGameTests {
     public static void criticalRulesAndForgeOverrides(GameTestHelper helper) {
         ServerPlayer p = player(helper);
         ItemStack stack = new ItemStack(RegisterItem.TRUE_COPPER.get());
-        stack.enchant(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS, 1);
+        stack.enchant(ench(p, net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 1);
         p.setItemInHand(InteractionHand.MAIN_HAND, stack);
         Cow target = cow(helper, p.position().add(0, 0, 2));
         var weapon = (org.bytechen.rottenruins.api.combat.slash.ISlashWeapon) stack.getItem();
@@ -137,22 +137,22 @@ public final class SlashCombatGameTests {
         p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 100));
         helper.assertTrue(!org.bytechen.rottenruins.gameplay.combat.slash.SlashCriticalPolicy.eligible(p), "Blindness excludes vanilla critical");
         p.removeEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
-        java.util.function.Consumer<net.minecraftforge.event.entity.player.CriticalHitEvent> deny = event -> {
-            if(event.getEntity()==p)event.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
+        java.util.function.Consumer<net.neoforged.neoforge.event.entity.player.CriticalHitEvent> deny = event -> {
+            if(event.getEntity()==p)event.setCriticalHit(false);
         };
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(deny);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(deny);
         try {
             var hit = org.bytechen.rottenruins.platform.forge.combat.slash.SlashCriticals.resolve(context,weapon,target,true);
             helper.assertTrue(!hit.critical() && Math.abs(hit.damage()-7)<.001, "Forge can deny a vanilla critical");
-        } finally { net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(deny); }
-        java.util.function.Consumer<net.minecraftforge.event.entity.player.CriticalHitEvent> allow = event -> {
-            if(event.getEntity()==p) {event.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);event.setDamageModifier(2);}
+        } finally { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(deny); }
+        java.util.function.Consumer<net.neoforged.neoforge.event.entity.player.CriticalHitEvent> allow = event -> {
+            if(event.getEntity()==p) {event.setCriticalHit(true);event.setDamageMultiplier(2);}
         };
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(allow);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(allow);
         try {
             var hit = org.bytechen.rottenruins.platform.forge.combat.slash.SlashCriticals.resolve(context,weapon,target,false);
             helper.assertTrue(hit.critical() && Math.abs(hit.damage()-13)<.001, "Forge can force a custom multiplier; enchant bonus stays additive");
-        } finally { net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(allow); }
+        } finally { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(allow); }
         cleanup(helper,p,target); helper.succeed();
     }
     @GameTest(template = "empty", batch = "slash_area", timeoutTicks = 60)
@@ -242,7 +242,7 @@ public final class SlashCombatGameTests {
     @GameTest(template="empty",batch="slash_fire_aspect",timeoutTicks=60)
     public static void fireAspectIgnitesSlashTargets(GameTestHelper helper) {
         ServerPlayer p=player(helper);ItemStack stack=new ItemStack(RegisterItem.TRUE_COPPER.get());
-        stack.enchant(net.minecraft.world.item.enchantment.Enchantments.FIRE_ASPECT,1);
+        stack.enchant(ench(p, net.minecraft.world.item.enchantment.Enchantments.FIRE_ASPECT), 1);
         p.setItemInHand(InteractionHand.MAIN_HAND,stack);
         Cow target=cow(helper,p.position().add(0,0,2));
         SlashEngine.request(p);
@@ -255,7 +255,7 @@ public final class SlashCombatGameTests {
     @GameTest(template="empty",batch="slash_fire_aspect_rollback",timeoutTicks=60)
     public static void rejectedSlashRollsBackFireAspect(GameTestHelper helper) {
         ServerPlayer p=player(helper);ItemStack stack=new ItemStack(RegisterItem.TRUE_COPPER.get());
-        stack.enchant(net.minecraft.world.item.enchantment.Enchantments.FIRE_ASPECT,1);
+        stack.enchant(ench(p, net.minecraft.world.item.enchantment.Enchantments.FIRE_ASPECT), 1);
         p.setItemInHand(InteractionHand.MAIN_HAND,stack);
         Cow target=cow(helper,p.position().add(0,0,2));
         // 50 damage sets lastHurt=50 and a 20 tick invulnerability window, so the slash hit is rejected.
@@ -272,7 +272,7 @@ public final class SlashCombatGameTests {
     @GameTest(template="empty",batch="slash_knockback_enchant",timeoutTicks=60)
     public static void knockbackEnchantAddsToSlashKnockback(GameTestHelper helper) {
         ServerPlayer p=player(helper);ItemStack stack=new ItemStack(RegisterItem.TRUE_COPPER.get());
-        stack.enchant(net.minecraft.world.item.enchantment.Enchantments.KNOCKBACK,2);
+        stack.enchant(ench(p, net.minecraft.world.item.enchantment.Enchantments.KNOCKBACK), 2);
         p.setItemInHand(InteractionHand.MAIN_HAND,stack);
         Cow target=cow(helper,p.position().add(0,0,2));
         SlashEngine.request(p);
@@ -285,16 +285,18 @@ public final class SlashCombatGameTests {
     private static ServerPlayer player(GameTestHelper helper) {
         // Do not invoke the real login pipeline: the mod's login sync handlers
         // expect a real Netty channel. This fixture exercises combat, not login.
+        var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "slash-test");
         var p = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
-                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "slash-test")) {
-            @Override public void defineSynchedData() { super.defineSynchedData(); }
+                profile,
+                net.minecraft.server.level.ClientInformation.createDefault()) {
             @Override public float getAttackStrengthScale(float partial) { return 0; }
         };
         new net.minecraft.server.network.ServerGamePacketListenerImpl(helper.getLevel().getServer(),
-                new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND), p);
+                new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND), p,
+                net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false));
         p.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(6);
         for (int tick = 1; tick <= 20; tick++) helper.runAfterDelay(tick,
-                () -> SlashServer.tick(new net.minecraftforge.event.TickEvent.PlayerTickEvent(net.minecraftforge.event.TickEvent.Phase.END, p)));
+                () -> SlashServer.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p)));
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
         // Ground and clear air around each isolated scene, independent of structure size.
         for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) {
@@ -312,7 +314,12 @@ public final class SlashCombatGameTests {
     }
     private static void cleanup(GameTestHelper helper, ServerPlayer player, Cow... cows) {
         for (Cow cow : cows) cow.discard();
-        SlashServer.logout(new net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(player));
+        SlashServer.logout(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(player));
         player.discard();
+    }
+    /** 1.21.1: 附魔是数据驱动 registry，ItemStack#enchant 收 Holder<Enchantment> 而不是 ResourceKey。 */
+    private static net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> ench(
+            ServerPlayer p, net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> key) {
+        return p.level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolderOrThrow(key);
     }
 }

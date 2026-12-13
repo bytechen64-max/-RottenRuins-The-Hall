@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "rotten_ruins:wand",
+    "rotten_ruins:wand_nature",
+    "rotten_ruins:wand_fire",
+    "rotten_ruins:wand_death",
+    "rotten_ruins:wand_light",
+    "rotten_ruins:wand_void",
+    "rotten_ruins:wand_water",
+    "rotten_ruins:wand_mysterious",
+    "rotten_ruins:wand_common"
+  ]
+}

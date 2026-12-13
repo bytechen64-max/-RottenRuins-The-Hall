@@ -1,7 +1,7 @@
 package org.bytechen.rottenruins.platform.forge.combat.slash;
 
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.common.ForgeHooks;
+import net.neoforged.neoforge.common.CommonHooks;
 import org.bytechen.rottenruins.api.combat.slash.*;
 import org.bytechen.rottenruins.gameplay.combat.slash.SlashRuntime;
 
@@ -10,7 +10,7 @@ public final class ForgeSlashServices implements SlashRuntime.Services {
     static boolean resolvingTarget() { return RESOLVING_TARGET.get(); }
     @Override public boolean allowAttack(SlashContext context, LivingEntity target) {
         RESOLVING_TARGET.set(true);
-        try { return ForgeHooks.onPlayerAttackTarget(context.player(), target); }
+        try { return CommonHooks.onPlayerAttackTarget(context.player(), target); }
         finally { RESOLVING_TARGET.remove(); }
     }
     @Override public SlashRuntime.Hit critical(SlashContext context, ISlashWeapon weapon, LivingEntity target, boolean eligible) {

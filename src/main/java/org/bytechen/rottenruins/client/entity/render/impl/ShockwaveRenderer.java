@@ -21,6 +21,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL30;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 /**
  * 冲击波渲染器：空气折射 / 波前透镜。
@@ -115,31 +116,27 @@ public class ShockwaveRenderer extends EntityRenderer<ShockwaveEntity> {
         Matrix3f nrm = new Matrix3f(ps.last().normal());
         ps.popPose();
 
-        // 爆心（世界空间）—— 从 pose 的平移列读取（此时缩放为 r、平移为爆心）
-        float cx = pose.m30(), cy = pose.m31(), cz = pose.m32();
-
         if (HeldItemOutlineCompat.isOculusShaderPackActive()) {
-            ShockwaveLateRenderQueue.enqueue(pose, nrm, cx, cy, cz, r, maxR,
+            ShockwaveLateRenderQueue.enqueue(pose, nrm, r,
                     alpha, e.getLifeProgress(), e.getRingPosition(), e.getRingWidth());
             return;
         }
 
         doSceneCopy();
-        drawShockwave(pose, nrm, sh, cx, cy, cz, r,
+        drawShockwave(pose, nrm, sh, r,
                 alpha, e.getLifeProgress(), e.getRingPosition(), e.getRingWidth());
     }
 
     /** 晚重放路径：主帧缓冲此时已是合成后的画面，先拷贝再画球壳。 */
     static void renderOneDeferred(Matrix4f pose, Matrix3f nrm,
-                                   float cx, float cy, float cz,
-                                   float radius, float maxRadius,
+                                   float radius,
                                    float alpha, float lifeProgress,
                                    float ringPosition, float ringWidth) {
         ShaderInstance sh = SplendidingShaders.shockwaveShader;
         if (sh == null) return;
 
         doSceneCopy();
-        drawShockwave(pose, nrm, sh, cx, cy, cz, radius,
+        drawShockwave(pose, nrm, sh, radius,
                 alpha, lifeProgress, ringPosition, ringWidth);
     }
 
@@ -186,20 +183,13 @@ public class ShockwaveRenderer extends EntityRenderer<ShockwaveEntity> {
 
     /** Draw the shockwave sphere with the given pose and uniforms. */
     private static void drawShockwave(Matrix4f pose, Matrix3f nrm, ShaderInstance sh,
-                                       float cx, float cy, float cz, float radius,
+                                       float radius,
                                        float alpha, float lifeProgress,
                                        float ringPosition, float ringWidth) {
         Minecraft mc = Minecraft.getInstance();
         // uPixelSize 的分母必须是被采样那张纹理（场景拷贝）的尺寸，否则整幅折射会偏移
         float w = Math.max(1, copyW > 0 ? copyW : mc.getWindow().getWidth());
         float h = Math.max(1, copyH > 0 ? copyH : mc.getWindow().getHeight());
-
-        // 爆心 → 视图空间：view 最后一行 (m03,m13,m23) 的相反数是相机位置
-        // （列主序，故 m30/m31/m32 即"第 4 行的前 3 列"）。
-        Matrix4f view = RenderSystem.getModelViewMatrix();
-        float centerVSx = view.m00() * cx + view.m10() * cy + view.m20() * cz + view.m30();
-        float centerVSy = view.m01() * cx + view.m11() * cy + view.m21() * cz + view.m31();
-        float centerVSz = view.m02() * cx + view.m12() * cy + view.m22() * cz + view.m32();
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -218,7 +208,7 @@ public class ShockwaveRenderer extends EntityRenderer<ShockwaveEntity> {
         // uGlow 必须显式写回 1.0：uniform 是全局的，斩击复用时会置 0，否则冲击波丢亮带
         setUniform(sh, "uGlow", 1.0f);
         setUniform(sh, "uPixelSize", 1.0f / w, 1.0f / h);
-        setUniform(sh, "uCenterVS", centerVSx, centerVSy, centerVSz);
+        setUniform(sh, "uCenterVS", pose.m30(), pose.m31(), pose.m32());
         // 球壳真实半径要当常数用：用 length(vPos) 反推拿到的是插值量，会沿网格起锯齿
         setUniform(sh, "uWaveRadius", radius);
 
@@ -234,15 +224,14 @@ public class ShockwaveRenderer extends EntityRenderer<ShockwaveEntity> {
         if (hasDepth) sh.setSampler("DepthTexture", depthTex);
 
         Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.getBuilder();
-        buf.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
         for (int la = 0; la < LAT; la++)
             for (int lo = 0; lo < LON; lo++) {
                 float[] a = V[la][lo], b = V[la][lo+1], c = V[la+1][lo], d = V[la+1][lo+1];
                 vert(buf, pose, nrm, a); vert(buf, pose, nrm, c); vert(buf, pose, nrm, b);
                 vert(buf, pose, nrm, b); vert(buf, pose, nrm, c); vert(buf, pose, nrm, d);
             }
-        tess.end();
+        BufferUploader.drawWithShader(buf.build());
 
         RenderSystem.activeTexture(GL13.GL_TEXTURE0);
         RenderSystem.bindTexture(prev);
@@ -321,12 +310,12 @@ public class ShockwaveRenderer extends EntityRenderer<ShockwaveEntity> {
     }
 
     private static void vert(BufferBuilder buf, Matrix4f pose, Matrix3f nrm, float[] p) {
-        float nx = nrm.m00*p[0] + nrm.m01*p[1] + nrm.m02*p[2];
-        float ny = nrm.m10*p[0] + nrm.m11*p[1] + nrm.m12*p[2];
-        float nz = nrm.m20*p[0] + nrm.m21*p[1] + nrm.m22*p[2];
+        float nx = nrm.m00 * p[0] + nrm.m10 * p[1] + nrm.m20 * p[2];
+        float ny = nrm.m01 * p[0] + nrm.m11 * p[1] + nrm.m21 * p[2];
+        float nz = nrm.m02 * p[0] + nrm.m12 * p[1] + nrm.m22 * p[2];
         float len = (float)Math.sqrt(nx*nx + ny*ny + nz*nz);
         if (len > 1e-6f) { nx /= len; ny /= len; nz /= len; }
-        buf.vertex(pose, p[0], p[1], p[2]).color(1f, 1f, 1f, 1f).normal(nx, ny, nz).endVertex();
+        buf.addVertex(pose, p[0], p[1], p[2]).setColor(1f, 1f, 1f, 1f).setNormal(nx, ny, nz);
     }
 
     @Override public ResourceLocation getTextureLocation(ShockwaveEntity e) { return DUMMY; }

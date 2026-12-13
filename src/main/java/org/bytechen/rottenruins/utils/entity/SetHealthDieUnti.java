@@ -1,6 +1,6 @@
 package org.bytechen.rottenruins.utils.entity;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -31,7 +31,7 @@ public final class SetHealthDieUnti {
             return;
         }
         float before = HealthAccess.read(target);
-        target.entityData.set(DATA_HEALTH_ID,count);
+        target.getEntityData().set(DATA_HEALTH_ID,count);
         finish(target, source, before);
     }
     /** 不钳制直接写原始血量（可写负值，避免 1.0E-7 这种残血让生物不死）。 */

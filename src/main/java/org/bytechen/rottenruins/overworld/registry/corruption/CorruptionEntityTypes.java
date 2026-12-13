@@ -3,9 +3,9 @@ package org.bytechen.rottenruins.overworld.registry.corruption;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.base.HallEntityManager;
@@ -57,9 +57,9 @@ import org.bytechen.rottenruins.utils.ModUtils;
 public class CorruptionEntityTypes {
 
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
-            DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, HallMod.MODID);
+            DeferredRegister.create(BuiltInRegistries.ENTITY_TYPE, HallMod.MODID);
 
-    private static <T extends AbstractRottenEntity> RegistryObject<EntityType<T>> registerMob(
+    private static <T extends AbstractRottenEntity> DeferredHolder<EntityType<?>, EntityType<T>> registerMob(
             String name, float width, float height,
             EntityType.EntityFactory<T> factory,
             Supplier<AttributeSupplier.Builder> attributes) {
@@ -80,103 +80,103 @@ public class CorruptionEntityTypes {
         };
     }
 
-    public static final RegistryObject<EntityType<CorruptionZombieEntity>> CORRUPTION_ZOMBIE =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionZombieEntity>> CORRUPTION_ZOMBIE =
             registerMob("corruption_zombie", 0.6f, 1.95f,
                     (t, l) -> new CorruptionZombieEntity(t, l, defaultResources("corruption_zombie")),
                     CorruptionZombieEntity::createAttributes);
-    public static final RegistryObject<EntityType<CorruptionPlayerEntity>> CORRUPTION_PLAYER =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionPlayerEntity>> CORRUPTION_PLAYER =
             registerMob("corruption_player", 0.6f, 1.95f,
                     (t, l) -> new CorruptionPlayerEntity(t, l, defaultResources("corruption_player")),
                     CorruptionPlayerEntity::createAttributes);
-    public static final RegistryObject<EntityType<CorruptionCowEntity>> CORRUPTION_COW =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionCowEntity>> CORRUPTION_COW =
             registerMob("corruption_cow", 0.8f, 1.2f,
                     (t, l) -> new CorruptionCowEntity(t, l, defaultResources("corruption_cow")),
                     CorruptionCowEntity::createAttributes);
-    public static final RegistryObject<EntityType<CorruptionSheepEntity>> CORRUPTION_SHEEP =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionSheepEntity>> CORRUPTION_SHEEP =
             registerMob("corruption_sheep", 0.8f, 1.2f,
                     (t, l) -> new CorruptionSheepEntity(t, l, defaultResources("corruption_sheep")),
                     CorruptionSheepEntity::createAttributes);
-    public static final RegistryObject<EntityType<CorruptionPigEntity>> CORRUPTION_PIG =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionPigEntity>> CORRUPTION_PIG =
             registerMob("corruption_pig", 0.8f, 1.2f,
                     (t, l) -> new CorruptionPigEntity(t, l, defaultResources("corruption_pig")),
                     CorruptionPigEntity::createAttributes);
-    public static final RegistryObject<EntityType<CorruptionBatEntity>> CORRUPTION_BAT =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionBatEntity>> CORRUPTION_BAT =
             registerMob("corruption_bat", 0.6f, 0.9f,
                     (t, l) -> new CorruptionBatEntity(t, l, defaultResources("corruption_bat")),
                     CorruptionBatEntity::createAttributes);
-    public static final RegistryObject<EntityType<CorruptionSkeletonEntity>> CORRUPTION_SKELETON =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionSkeletonEntity>> CORRUPTION_SKELETON =
             registerMob("corruption_skeleton", 0.6f, 1.99f,
                     (t, l) -> new CorruptionSkeletonEntity(t, l, defaultResources("corruption_skeleton")),
                     CorruptionSkeletonEntity::createAttributes);
-    public static final RegistryObject<EntityType<CorruptionBoneRuinsEntity>> CORRUPTION_BONE_RUINS =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionBoneRuinsEntity>> CORRUPTION_BONE_RUINS =
             registerMob("corruption_bone_ruins", 0.6f, 1.99f,
                     (t, l) -> new CorruptionBoneRuinsEntity(t, l, defaultResources("corruption_bone_ruins")),
                     CorruptionBoneRuinsEntity::createAttributes);
-    public static final RegistryObject<EntityType<CorruptionVillagerEntity>> CORRUPTION_VILLAGER =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionVillagerEntity>> CORRUPTION_VILLAGER =
             registerMob("corruption_villager", 0.6f, 1.99f,
                     (t, l) -> new CorruptionVillagerEntity(t, l, defaultResources("corruption_villager")),
                     CorruptionVillagerEntity::createAttributes);
-    public static final RegistryObject<EntityType<CorruptionWolfEntity>> CORRUPTION_WOLF =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionWolfEntity>> CORRUPTION_WOLF =
             registerMob("corruption_wolf", 1.15f, 0.95f,
                     (t, l) -> new CorruptionWolfEntity(t, l, defaultResources("corruption_wolf")),
                     CorruptionWolfEntity::createAttributes);
-    public static final RegistryObject<EntityType<CorruptionChickenEntity>> CORRUPTION_CHICKEN =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionChickenEntity>> CORRUPTION_CHICKEN =
             registerMob("corruption_chicken", 0.5f, 0.5f,
                     (t, l) -> new CorruptionChickenEntity(t, l, defaultResources("corruption_chicken")),
                     CorruptionChickenEntity::createAttributes);
 
-    public static final RegistryObject<EntityType<DegeneratePigEntity>> DEGENERATE_PIG =
+    public static final DeferredHolder<EntityType<?>, EntityType<DegeneratePigEntity>> DEGENERATE_PIG =
             registerMob("degenerate_pig", 1.35f, 1.35f,
                     (t, l) -> new DegeneratePigEntity(t, l, defaultResources("degenerate_pig")),
                     DegeneratePigEntity::createAttributes);
-    public static final RegistryObject<EntityType<DegenerateZombieEntity>> DEGENERATE_ZOMBIE =
+    public static final DeferredHolder<EntityType<?>, EntityType<DegenerateZombieEntity>> DEGENERATE_ZOMBIE =
             registerMob("degenerate_zombie", 0.6f, 1.95f,
                     (t, l) -> new DegenerateZombieEntity(t, l, defaultResources("degenerate_zombie")),
                     DegenerateZombieEntity::createAttributes);
-    public static final RegistryObject<EntityType<DegenerateVillagerEntity>> DEGENERATE_VILLAGER =
+    public static final DeferredHolder<EntityType<?>, EntityType<DegenerateVillagerEntity>> DEGENERATE_VILLAGER =
             registerMob("degenerate_villager", 0.6f, 2.6f,
                     (t, l) -> new DegenerateVillagerEntity(t, l, defaultResources("degenerate_villager")),
                     DegenerateVillagerEntity::createAttributes);
-    public static final RegistryObject<EntityType<DegenerateCowEntity>> DEGENERATE_COW =
+    public static final DeferredHolder<EntityType<?>, EntityType<DegenerateCowEntity>> DEGENERATE_COW =
             registerMob("degenerate_cow", 1.2f, 1.6f,
                     (t, l) -> new DegenerateCowEntity(t, l, defaultResources("degenerate_cow")),
                     DegenerateCowEntity::createAttributes);
 
-    public static final RegistryObject<EntityType<GrovelerEntity>> GROVELER =
+    public static final DeferredHolder<EntityType<?>, EntityType<GrovelerEntity>> GROVELER =
             registerMob("groveler", 1.2f, 1.8f,
                     (t, l) -> new GrovelerEntity(t, l, defaultResources("groveler")),
                     GrovelerEntity::createAttributes);
-    public static final RegistryObject<EntityType<AttackerEntity>> ATTACKER =
+    public static final DeferredHolder<EntityType<?>, EntityType<AttackerEntity>> ATTACKER =
             registerMob("attacker", 2.0f, 4.5f,
                     (t, l) -> new AttackerEntity(t, l, defaultResources("attacker")),
                     AttackerEntity::createAttributes);
-    public static final RegistryObject<EntityType<BearerEntity>> BEARER =
+    public static final DeferredHolder<EntityType<?>, EntityType<BearerEntity>> BEARER =
             registerMob("bearer", 1.0f, 1.0f,
                     (t, l) -> new BearerEntity(t, l, defaultResources("bearer")),
                     BearerEntity::createAttributes);
-    public static final RegistryObject<EntityType<LongArmBeastEntity>> LONG_ARM_BEAST =
+    public static final DeferredHolder<EntityType<?>, EntityType<LongArmBeastEntity>> LONG_ARM_BEAST =
             registerMob("long_arm_beast", 1.65f, 3.9f,
                     (t, l) -> new LongArmBeastEntity(t, l, defaultResources("long_arm_beast")),
                     LongArmBeastEntity::createAttributes);
-    public static final RegistryObject<EntityType<ShockerEntity>> SHOCKER =
+    public static final DeferredHolder<EntityType<?>, EntityType<ShockerEntity>> SHOCKER =
             registerMob("shocker", 1.5f, 2.8f,
                     (t, l) -> new ShockerEntity(t, l, defaultResources("shocker")),
                     ShockerEntity::createAttributes);
-    public static final RegistryObject<EntityType<HumusColumnEntity>> HUMUS_COLUMN =
+    public static final DeferredHolder<EntityType<?>, EntityType<HumusColumnEntity>> HUMUS_COLUMN =
             registerMob("humus_column", 0.9f, 1.65f,
                     (t, l) -> new HumusColumnEntity(t, l, defaultResources("humus_column")),
                     HumusColumnEntity::createAttributes);
-    public static final RegistryObject<EntityType<SummoningPillarEntity>> SUMMONING_PILLAR =
+    public static final DeferredHolder<EntityType<?>, EntityType<SummoningPillarEntity>> SUMMONING_PILLAR =
             registerMob("summoning_pillar", 0.9f, 1.65f,
                     (t, l) -> new SummoningPillarEntity(t, l, defaultResources("summoning_pillar")),
                     SummoningPillarEntity::createAttributes);
-    public static final RegistryObject<EntityType<OriginalBugEntity>> ORIGINAL_BUG =
+    public static final DeferredHolder<EntityType<?>, EntityType<OriginalBugEntity>> ORIGINAL_BUG =
             registerMob("original_bug", 0.6f, 0.8f,
                     (t, l) -> new OriginalBugEntity(t, l, defaultResources("original_bug")),
                     OriginalBugEntity::createAttributes);
 
     /** 骨刺：死亡/技能时弹射的骨制飞刺（GeckoLib 模型） */
-    public static final RegistryObject<EntityType<BoneSpikeEntity>> BONE_SPIKE =
+    public static final DeferredHolder<EntityType<?>, EntityType<BoneSpikeEntity>> BONE_SPIKE =
             EntityTypeRegistry.registerProjectile("bone_spike", 0.3f, 0.3f,
                     (type, level) -> new BoneSpikeEntity(type, level, spike -> {
                         spike.setModel(ModUtils.modLoc("geo/bone_spike.geo.json"));
@@ -185,7 +185,7 @@ public class CorruptionEntityTypes {
                     }));
 
     /** 酸球：腐化村民吐出的酸液弹（GeckoLib 模型） */
-    public static final RegistryObject<EntityType<AcidBallProjectile>> ACID_BALL =
+    public static final DeferredHolder<EntityType<?>, EntityType<AcidBallProjectile>> ACID_BALL =
             EntityTypeRegistry.registerProjectile("acid_ball", 0.5f, 0.5f,
                     (type, level) -> new AcidBallProjectile(type, level, ball -> {
                         ball.setModel(ModUtils.modLoc("geo/acid_ball.geo.json"));
@@ -194,7 +194,7 @@ public class CorruptionEntityTypes {
                     }));
 
     /** 毒箭：腐化骷髅的远程射击（GeckoLib 模型） */
-    public static final RegistryObject<EntityType<PoisonArrowProjectile>> POISON_ARROW =
+    public static final DeferredHolder<EntityType<?>, EntityType<PoisonArrowProjectile>> POISON_ARROW =
             EntityTypeRegistry.registerProjectile("poison_arrow", 0.5f, 0.5f,
                     (type, level) -> new PoisonArrowProjectile(type, level, arrow -> {
                         arrow.setModel(ModUtils.modLoc("geo/poison_arrow.geo.json"));
@@ -203,18 +203,18 @@ public class CorruptionEntityTypes {
                     }));
 
     /** 通用腐蚀弹体：吐息/箭雨/喷吐/酸弹共用（运行时配置伤害/颜色/重力/效果） */
-    public static final RegistryObject<EntityType<CorruptionDart>> CORRUPTION_DART =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionDart>> CORRUPTION_DART =
             EntityTypeRegistry.registerNoopEntity("corruption_dart", 0.3f, 0.3f, CorruptionDart::new);
 
     /** 腐蚀液池：技能落点的持续区域 */
-    public static final RegistryObject<EntityType<CorruptionPoolEntity>> CORRUPTION_POOL =
+    public static final DeferredHolder<EntityType<?>, EntityType<CorruptionPoolEntity>> CORRUPTION_POOL =
             EntityTypeRegistry.registerNoopEntity("corruption_pool", 3.0f, 0.4f, CorruptionPoolEntity::new);
 
     /** 方块墙（自绘立方体，临时阻挡/墙技能） */
-    public static final RegistryObject<EntityType<CuboidEntity>> CUBOID =
+    public static final DeferredHolder<EntityType<?>, EntityType<CuboidEntity>> CUBOID =
             EntityTypeRegistry.registerNoopEntity("cuboid", 1.0f, 1.0f, CuboidEntity::new);
 
     /** 护盾（自绘二十面体） */
-    public static final RegistryObject<EntityType<ShieldEntity>> SHIELD =
+    public static final DeferredHolder<EntityType<?>, EntityType<ShieldEntity>> SHIELD =
             EntityTypeRegistry.registerNoopEntity("shield", 1.0f, 1.0f, ShieldEntity::new);
 }

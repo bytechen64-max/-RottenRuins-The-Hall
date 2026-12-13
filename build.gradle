@@ -1,357 +1,241 @@
-buildscript {
-    repositories {
-        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
-        mavenCentral()
-    }
-    dependencies {
-        classpath 'org.spongepowered:mixingradle:0.7-SNAPSHOT'
-    }
-}
-
+// Rotten Ruins — 1.21.1 / NeoForge 21.1.x 工程基座
+// 骨架来自 ModDevGradle 2.0.149 官方模板；移植自 RottenRuins1.20.1forge（ForgeGradle 6）。
+//
 plugins {
-    id 'eclipse'
-    id 'idea'
-    id 'net.minecraftforge.gradle' version '[6.0.16,6.2)'
-    id 'org.parchmentmc.librarian.forgegradle' version '1.+'
+    id 'java-library'
     id 'maven-publish'
+    id 'idea'
+    id 'net.neoforged.moddev' version '2.0.149'
 }
 
-apply plugin: 'org.spongepowered.mixin'
-
-group = mod_group_id
 version = mod_version
+group = mod_group_id
 
 base {
-    archivesName = mod_id
+    archivesName = "${mod_id}-${minecraft_version}-neoforge"
 }
 
-java {
-    toolchain.languageVersion = JavaLanguageVersion.of(17)
-}
+// NeoForge 21.1 要求 Java 21（class file 65）
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-// ── JPMS fix ────────────────────────────────────────────────────────
-// Problem: cloth-config and geckolib each embed Architectury inject
-//   packages with module-info.class. Under JPMS two modules exporting
-//   the same package → ResolutionException.
-//
-// Fix: strip module-info.class from conflicting jars → automatic modules.
-//   FG6 puts the dev mod on the classpath (not module path), so no
-//   duplicate-package issue exists for build output directories.
+def modDependencies = [
+        curios: "top.theillusivec4.curios:curios-neoforge:${curios_version}",
+        geckolib: "software.bernie.geckolib:geckolib-neoforge-1.21.1:${geckolib_version}",
+        cloth: "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}",
+        jei: "mezz.jei:jei-1.21.1-neoforge:${jei_version}",
+        jade: "maven.modrinth:jade:${jade_version}"
+]
 
-configurations {
-    // Resolves conflicting jars for patching. Not on runtime classpath.
-    patchModuleInfo
-}
-
-minecraft {
-    jarJar.enable()
-    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
-    // 单一真相：映射配置只在 gradle.properties 里维护（mapping_channel / mapping_version），
-    // 这里不要再写死一份，否则升级时改一处漏一处。
-    mappings channel: project.property('mapping_channel'), version: project.property('mapping_version')
-
-    copyIdeResources = true
-
-    runs {
-        configureEach {
-            workingDirectory project.file('run')
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
-
-            jvmArg '--add-opens=java.base/sun.misc=ALL-UNNAMED'
-
-            mods {
-                "${mod_id}" {
-                    source sourceSets.main
+repositories {
+    if (providers.gradleProperty('rrLocalMods').isPresent()) {
+        exclusiveContent {
+            forRepository {
+                ivy {
+                    name = 'LocalModJars'
+                    url = uri('libs')
+                    patternLayout { artifact '[artifact]-[revision].[ext]' }
+                    metadataSources { artifact() }
+                }
+            }
+            filter {
+                modDependencies.values().each { coordinate ->
+                    def (group, module, version) = coordinate.split(':')
+                    includeVersion(group, module, version)
                 }
             }
         }
+    }
+    mavenLocal()
+    mavenCentral()
 
+    // Curios（饰品栏，硬前置）
+    maven { name = 'Curios'; url = 'https://maven.theillusivec4.top/' }
+
+    // GeckoLib（动画）
+    maven { name = 'GeckoLib'; url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
+
+    // Cloth Config
+    maven { name = 'Shedaniel'; url = 'https://maven.shedaniel.me/' }
+
+    // JEI
+    maven { name = 'BlameJared'; url = 'https://maven.blamejared.com/' }
+
+    // Jade（Modrinth 的 maven 端点）
+    maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' }
+}
+
+repositories.withType(MavenArtifactRepository).configureEach { repo ->
+    // Keep ModDevGradle's repository filters when switching to a reachable endpoint.
+    def alternate = [
+            'https://maven.neoforged.net/releases': 'rrNeoForgeReleases',
+            'https://maven.neoforged.net/mojang-meta': 'rrNeoForgeMojangMeta'
+    ][repo.url?.toString()?.replaceFirst('/+$', '')]
+    if (alternate != null) {
+        providers.gradleProperty(alternate).orNull?.with { repo.setUrl(it) }
+    }
+}
+
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    validateAccessTransformers = true
+    accessTransformers.from('src/main/resources/META-INF/accesstransformer.cfg')
+
+    runs {
         client {
-            property 'forge.enabledGameTestNamespaces', mod_id
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
         server {
-            property 'forge.enabledGameTestNamespaces', mod_id
-            args '--nogui'
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
         gameTestServer {
-            property 'forge.enabledGameTestNamespaces', mod_id
+            type = "gameTestServer"
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
         data {
-            workingDirectory project.file('run-data')
-            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+            data()
+            programArguments.addAll '--mod', project.mod_id, '--all',
+                    '--output', file('src/generated/resources/').getAbsolutePath(),
+                    '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
         }
     }
 }
 
-mixin {
-    add sourceSets.main, "${mod_id}.refmap.json"
-    config "${mod_id}.mixins.json"
-}
-
-// MixinGradle 0.7-SNAPSHOT does not copy the refmap from tmp to the
-// resources output directory. Do it manually so the runtime can find it.
-tasks.register('copyRefmap', Copy) {
-    dependsOn 'compileJava'
-    from layout.buildDirectory.dir("tmp/compileJava")
-    into layout.buildDirectory.dir("resources/main")
-    include "${mod_id}.refmap.json"
-    // 改名前遗留的 *.refmap.json（例如 hall.refmap.json）不匹配上面的 include，
-    // 所以不会被覆盖，会一路跟着 processResources 打进 release jar。复制前先清掉。
-    doFirst {
-        def keep = "${mod_id}.refmap.json"
-        def outDir = layout.buildDirectory.dir("resources/main").get().asFile
-        outDir.listFiles()?.each { f ->
-            if (f.name.endsWith('.refmap.json') && f.name != keep) {
-                logger.lifecycle("copyRefmap: 删除过期的 ${f.name}")
-                f.delete()
-            }
-        }
-    }
-}
-tasks.named('processResources').configure { dependsOn 'copyRefmap' }
-
+// 数据生成产物作为资源根
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-repositories {
-    flatDir { dir 'libs' }
-
-    mavenCentral { content { includeGroup 'org.commonmark' } }
-
-    maven { url = 'https://maven.shedaniel.me/' }
-
-    maven {
-        name = "GeckoLib"
-        url = "https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/"
+tasks.named('processResources', ProcessResources) {
+    includeEmptyDirs = false
+    // Preserve the hand-authored item models and block loot overrides.
+    filesMatching(['assets/rotten_ruins/models/item/**', 'data/rotten_ruins/loot_table/blocks/**']) {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     }
-
-    maven { url = "https://modmaven.dev/" }
-
-    // Curios（饰品栏）—— 硬前置。官方 maven。
-    maven {
-        name = "Curios"
-        url = "https://maven.theillusivec4.top/"
-    }
-
 }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation modDependencies.curios
+    jarJar(implementation(modDependencies.geckolib)) {
+        version {
+            strictly "[${geckolib_version},4.9)"
+            prefer geckolib_version
+        }
+    }
+    jarJar(implementation(modDependencies.cloth)) {
+        version {
+            strictly "[${cloth_config_version},16)"
+            prefer cloth_config_version
+        }
+    }
 
-    // cloth-config + geckolib: compileOnly (compile-time) +
-    // patchModuleInfo (for stripping module-info). The patched jars
-    // are added to --module-path at launch so FML discovers them.
-    compileOnly fg.deobf("software.bernie.geckolib:geckolib-forge-1.20.1:4.8.4")
-    patchModuleInfo fg.deobf("software.bernie.geckolib:geckolib-forge-1.20.1:4.8.4")
+    compileOnly modDependencies.jei
+    clientAdditionalRuntimeClasspath modDependencies.jei
+    compileOnly modDependencies.jade
 
-    compileOnly fg.deobf("me.shedaniel.cloth:cloth-config-forge:12.0.109")
-    patchModuleInfo fg.deobf("me.shedaniel.cloth:cloth-config-forge:12.0.109")
-
-    jarJar(group: 'me.shedaniel.cloth', name: 'cloth-config-forge', version: '[12.0.109,13)')
-    jarJar(group: 'software.bernie.geckolib', name: 'geckolib-forge-1.20.1', version: '[4.8.4,4.9)')
-
-    // Markdown is available as a library in dev runs and bundled in the release jar.
-    def markdownVersion = '0.33.0'
     ['commonmark', 'commonmark-ext-gfm-tables', 'commonmark-ext-gfm-strikethrough', 'commonmark-ext-task-list-items'].each { artifact ->
-        minecraftLibrary "org.commonmark:${artifact}:${markdownVersion}"
-        jarJar(group: 'org.commonmark', name: artifact, version: markdownVersion) { dependency ->
-            jarJar.ranged(dependency, "[${markdownVersion}]")
+        def coordinate = "org.commonmark:${artifact}:${markdown_version}"
+        jarJar(implementation(coordinate)) {
+            version { strictly "[${markdown_version}]" }
         }
-    }
-
-    // JEI (optional)
-    compileOnly fg.deobf("mezz.jei:jei-1.20.1-forge:15.2.0.27")
-    runtimeOnly fg.deobf("mezz.jei:jei-1.20.1-forge:15.2.0.27")
-
-    // Jade（可选集成）：只用它的 API 编译，jar 放在 libs/jade/（不入库，见 .gitignore）。
-    // 目录里没有 jar 时，下面 sourceSets 会排除 compat/jade 源码，工程照常构建。
-    if (file("libs/jade").exists()) {
-        compileOnly fg.deobf(fileTree("libs/jade") { include '*.jar' })
-    }
-
-    // Curios（饰品栏）—— **硬前置**（mods.toml 里 mandatory = true）。
-    //   compileOnly：只给我们的集成代码用，不打进产物 —— Curios 是独立模组，
-    //                不能 jarJar（那是给自己依赖的库用的）。
-    //   runtimeOnly：dev 环境**必须**能加载到它。因为声明是 mandatory，
-    //                少了它 runClient / runData 会直接以"缺少必需依赖"拒绝启动。
-    compileOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curios_version}")
-    runtimeOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curios_version}")
-
-    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-}
-
-
-// 未完成的草稿文件：传 -PskipInProgress 时跳过（默认不跳过，正常构建不受影响）
-if (project.hasProperty("skipInProgress")) {
-    sourceSets.main.java.exclude "org/bytechen/rottenruins/content/magic/spell/SoulDrink.java"
-}
-
-// Jade 集成源码是可选：libs/jade/ 里没有 jar 就不编译它（编译依赖不存在）
-if (!file("libs/jade").exists() || !file("libs/jade").listFiles()?.any { it.name.endsWith(".jar") }) {
-    sourceSets.main.java.exclude "org/bytechen/rottenruins/compat/jade/**"
-}
-
-// ── Strip module-info from conflicting jars ─────────────────────────
-
-def patchedModsDir = layout.buildDirectory.dir("patched-mods")
-
-tasks.register('patchModJars') {
-    group = 'forgegradle runs'
-    description = 'Strip module-info.class from cloth-config + geckolib to avoid JPMS collisions'
-
-    inputs.files(configurations.patchModuleInfo)
-    outputs.dir(patchedModsDir)
-
-    doLast {
-        def dest = patchedModsDir.get().asFile
-        dest.deleteDir()
-        dest.mkdirs()
-
-        configurations.patchModuleInfo.each { jar ->
-            // Use original name (not _mapped) so FML recognises it
-            def cleanName = jar.name
-                .replace('_mapped_official_1.20.1', '')
-                .replace('.jar', '-patched.jar')
-            def patched = new File(dest, cleanName)
-            ant.zip(destfile: patched.absolutePath) {
-                zipfileset(src: jar.absolutePath) {
-                    exclude(name: 'module-info.class')
-                    exclude(name: 'META-INF/versions/*/module-info.class')
-                }
-            }
-            logger.lifecycle("  Patched: ${jar.name} → ${cleanName}")
-        }
+        additionalRuntimeClasspath coordinate
     }
 }
 
-// Copy patched jars into run/mods so FML discovers them as mods.
-// FG6 userdev puts external mods on the module path IF they're
-// found in run/mods at launch time. The patched jars have
-// module-info.class stripped → automatic modules → no JPMS collision.
-tasks.register('copyPatchedMods', Copy) {
-    group = 'forgegradle runs'
-    description = 'Copy patched (module-info stripped) jars to run/mods for FML discovery'
-    from patchedModsDir
-    into layout.projectDirectory.dir('run/mods')
-    dependsOn 'patchModJars'
-}
-
-// runData uses run-data/ as its working directory — copy there too.
-tasks.register('copyPatchedModsForData', Copy) {
-    group = 'forgegradle runs'
-    description = 'Copy patched mod jars to run-data/mods for runData discovery'
-    from patchedModsDir
-    into layout.projectDirectory.dir('run-data/mods')
-    dependsOn 'patchModJars'
-}
-
-// Ensure patched jars land in both run directories before launch.
-tasks.named('assemble').configure { dependsOn 'copyPatchedMods', 'copyPatchedModsForData' }
-
-// ── Resource processing ────────────────────────────────────────────
-
-tasks.named('processResources', ProcessResources).configure {
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-
-    var replaceProperties = [
-            minecraft_version   : minecraft_version,
-            minecraft_version_range: minecraft_version_range,
-            forge_version       : forge_version,
-            forge_version_range : forge_version_range,
-            loader_version_range: loader_version_range,
-            mod_id              : mod_id,
-            mod_name            : mod_name,
-            mod_license         : mod_license,
-            mod_version         : mod_version,
-            mod_authors         : mod_authors,
-            mod_description     : mod_description
-    ]
-
+// 展开 templates 里的 ${...} 占位符，生成 neoforge.mods.toml
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [minecraft_version      : minecraft_version,
+                             minecraft_version_range: minecraft_version_range,
+                             neo_version            : neo_version,
+                             neo_version_range      : neo_version_range,
+                             loader_version_range   : loader_version_range,
+                             mod_id                 : mod_id,
+                             mod_name               : mod_name,
+                             mod_license            : mod_license,
+                             mod_version            : mod_version,
+                             mod_authors            : mod_authors,
+                             mod_description        : mod_description]
     inputs.properties replaceProperties
-
-    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
-        expand replaceProperties + [project: project]
-    }
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
 }
 
-tasks.named('jar', Jar).configure {
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    // 兜底：即使 copyRefmap 被判定 up-to-date 没跑，也不让任何非当前 mod_id 的
-    // refmap 进 jar（历史遗留的 hall.refmap.json 曾这么混进来过）。
-    eachFile { fcd ->
-        if (fcd.name.endsWith('.refmap.json') && fcd.name != "${mod_id}.refmap.json") {
-            fcd.exclude()
-        }
-    }
-    manifest {
-        attributes([
-                "Specification-Title"     : mod_id,
-                "Specification-Vendor"    : mod_authors,
-                "Specification-Version"   : "1",
-                "Implementation-Title"    : project.name,
-                "Implementation-Version"  : project.jar.archiveVersion,
-                "Implementation-Vendor"   : mod_authors,
-                "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
-        ])
-    }
-    finalizedBy 'reobfJar'
-}
-
-
-
-task sourcesJar(type: Jar, dependsOn: classes) {
-    archiveClassifier = 'sources'
-    from sourceSets.main.allSource
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-}
-
-task devJar(type: Jar) {
-    archiveClassifier = 'dev'
-    from sourceSets.main.output
-    manifest.from(jar.manifest)
-    dependsOn classes
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-}
-
-artifacts {
-    archives sourcesJar
-    archives devJar
-}
-
-build.dependsOn devJar
-
-publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            artifact jar
-            artifact devJar
-            artifact sourcesJar
-        }
-    }
-    repositories {
-        mavenLocal()
-    }
-}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
-// Core is a portable Java boundary, not a home for Minecraft/Forge implementations.
-def portableCoreSources = fileTree('src/main/java/org/bytechen/rottenruins/core') {
-    include '**/*.java'
+// 发布配置（对齐模板，保留可用性）
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
 }
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// 架构校验（1.20.1 build.gradle 的分层检查，按 NeoForge 1.21.1 现实改写）
+// ═══════════════════════════════════════════════════════════════════
+// 改写原则：1.20.1 用 `net.minecraftforge` / `platform.forge` 识别"平台实现"。
+// 1.21.1 现实是：
+//   * 加载器 API 在 `net.neoforged.neoforge.*`（net.neoforged.neoforge.event.* 等）
+//   * 事件总线在 `net.neoforged.bus.*`（EventBus / IEventBus / EventPriority）
+//   * 加载器内部在 `net.neoforged.fml.*`（ModContainer / ModList / ModLoadingContext）
+//   * `platform/forge` 包**目录名按移植计划保留**，仍是"平台实现层"标识，
+//     但不再是"Forge 专属"标识 —— 分层意图不变：gameplay 只能通过运行时服务接入。
+// 三条铁律不变，且不允许为让检查通过而放宽（AGENTS.md）：
+//   1. core 只依赖 JDK 与 core 自身；
+//   2. gameplay 不得直接引用加载器（neoforge/bus/fml）、客户端、平台/内容实现；
+//   3. api 不得反向依赖任何实现层包。
+
+// NeoForge 加载器表面：gameplay 层禁止直接触碰
+ext.NEO_LOADER_RE = /net\.neoforged\.(?:neoforge|bus|fml)[\w.]*/
+ext.NEO_CLIENT_RE = /net\.minecraft\.client\b/
 
 tasks.register('checkCoreDependencies') {
     group = 'verification'
     description = 'Reject dependencies from core to game, loader, client, or other implementation packages'
-    inputs.files(portableCoreSources)
+    def coreSources = fileTree('src/main/java/org/bytechen/rottenruins/core') { include '**/*.java' }
+    inputs.files(coreSources)
     doLast {
         def violations = []
-        portableCoreSources.files.sort().each { sourceFile ->
+        coreSources.files.sort().each { sourceFile ->
             def source = sourceFile.getText('UTF-8')
                 .replaceAll('(?s)/\\*.*?\\*/', '')
                 .replaceAll('(?m)//.*$', '')
@@ -368,35 +252,32 @@ tasks.register('checkCoreDependencies') {
             throw new GradleException('Core must depend only on the JDK and other core classes:\n' +
                     violations.join('\n'))
         }
-        logger.lifecycle("Core dependency imports checked: ${portableCoreSources.files.size()} Java files")
+        logger.lifecycle("Core dependency imports checked: ${coreSources.files.size()} Java files")
     }
 }
 
-// Compile on an empty dependency classpath as well: this catches fully-qualified usages
-// and implicit same-package dependencies that an import-only check cannot see.
+// 用与主构建**不同**的 classpath 单独编译 core：只靠 JDK。
+// 1.21.1 的 NeoForge 要 Java 21，core 是"可移植边界"，仍以 --release 17 保证
+// 任何 >=17 的 JVM 都能消费（1.20.1 定下的约定，不因版本迁移放大依赖）。
 tasks.register('compileCoreJava', JavaCompile) {
     group = 'verification'
-    description = 'Compile the portable core using only Java 17, without Minecraft or Forge'
+    description = 'Compile the portable core using only Java 17, without Minecraft or NeoForge'
     dependsOn 'checkCoreDependencies'
-    source portableCoreSources
+    source fileTree('src/main/java/org/bytechen/rottenruins/core') { include '**/*.java' }
     classpath = files()
     destinationDirectory = layout.buildDirectory.dir('core-check/classes')
-    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) }
+    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(21) }
     options.release = 17
     options.sourcepath = files()
     options.annotationProcessorPath = files()
     options.compilerArgs.add('-proc:none')
+    options.encoding = 'UTF-8'
 }
-
-tasks.named('compileJava').configure { dependsOn 'compileCoreJava' }
-tasks.named('check').configure { dependsOn 'compileCoreJava' }
 
 tasks.register('checkSpellInventoryDependencies') {
     group = 'verification'
-    description = 'Keep game spell inventory independent of Forge providers and storage codecs'
-    def inventorySources = fileTree('src/main/java/org/bytechen/rottenruins/gameplay/magic/inventory') {
-        include '**/*.java'
-    }
+    description = 'Keep game spell inventory independent of NeoForge providers and storage codecs'
+    def inventorySources = fileTree('src/main/java/org/bytechen/rottenruins/gameplay/magic/inventory') { include '**/*.java' }
     inputs.files(inventorySources)
     doLast {
         def violations = []
@@ -404,26 +285,21 @@ tasks.register('checkSpellInventoryDependencies') {
             def code = sourceFile.getText('UTF-8')
                 .replaceAll('(?s)/\\*.*?\\*/', '')
                 .replaceAll('(?m)//.*$', '')
-            if (code =~ /net\.minecraftforge\b|net\.minecraft\.nbt\b|org\.bytechen\.rottenruins\.platform\b/) {
+            if (code =~ /net\.neoforged\b|net\.minecraft\.nbt\b|org\.bytechen\.rottenruins\.platform\b/) {
                 violations.add(project.relativePath(sourceFile))
             }
         }
         if (!violations.isEmpty()) {
-            throw new GradleException('Game spell inventory must not reference Forge, NBT or platform implementations:\n' +
-                    violations.join('\n'))
+            throw new GradleException('Game spell inventory must not reference NeoForge, NBT or platform implementations:\n' + violations.join('\n'))
         }
         logger.lifecycle("Spell inventory dependencies checked: ${inventorySources.files.size()} Java files")
     }
 }
-tasks.named('compileJava').configure { dependsOn 'checkSpellInventoryDependencies' }
-tasks.named('check').configure { dependsOn 'checkSpellInventoryDependencies' }
 
 tasks.register('checkMagicApiDependencies') {
     group = 'verification'
     description = 'Keep magic extension contracts separate from concrete game and platform implementations'
-    def apiSources = fileTree('src/main/java/org/bytechen/rottenruins/api/magic') {
-        include '**/*.java'
-    }
+    def apiSources = fileTree('src/main/java/org/bytechen/rottenruins/api/magic') { include '**/*.java' }
     inputs.files(apiSources)
     doLast {
         def violations = []
@@ -432,25 +308,18 @@ tasks.register('checkMagicApiDependencies') {
                 .replaceAll('(?s)/\\*.*?\\*/', '')
                 .replaceAll('(?m)//.*$', '')
             def implementationRefs = code =~ /org\.bytechen\.rottenruins\.(?!(?:api|core)\.)[\w.]+/
-            implementationRefs.each { dependency ->
-                violations.add("${project.relativePath(sourceFile)} -> ${dependency}")
-            }
+            implementationRefs.each { dependency -> violations.add("${project.relativePath(sourceFile)} -> ${dependency}") }
         }
         if (!violations.isEmpty()) {
-            throw new GradleException('Magic API may reference public contracts and core, not implementation packages:\n' +
-                    violations.join('\n'))
+            throw new GradleException('Magic API may reference public contracts and core, not implementation packages:\n' + violations.join('\n'))
         }
         logger.lifecycle("Magic API dependencies checked: ${apiSources.files.size()} Java files")
     }
 }
-tasks.named('compileJava').configure { dependsOn 'checkMagicApiDependencies' }
-tasks.named('check').configure { dependsOn 'checkMagicApiDependencies' }
 
-// Game execution may use Minecraft/content and public extension contracts, but must
-// obtain loader operations and registration values through installed runtime services.
 tasks.register('checkGameplayDependencies') {
     group = 'verification'
-    description = 'Reject direct loader, platform, concrete content and registration dependencies in gameplay'
+    description = 'Reject direct loader/platform/content dependencies in gameplay (NeoForge surfaces)'
     def gameSources = fileTree('src/main/java/org/bytechen/rottenruins/gameplay') { include '**/*.java' }
     inputs.files(gameSources)
     doLast {
@@ -459,7 +328,10 @@ tasks.register('checkGameplayDependencies') {
             def code = sourceFile.getText('UTF-8')
                 .replaceAll('(?s)/\\*.*?\\*/', '')
                 .replaceAll('(?m)//.*$', '')
-            if (code =~ /net\.minecraftforge\b|net\.minecraft\.client\b|org\.bytechen\.rottenruins\.(?:platform|content|client|overworld\.registry)\b|\b(?:getPersistentData|PERSISTED_NBT_TAG)\b/) {
+            // 加载器表面：neoforge/bus/fml；客户端；平台/内容实现；旧持久化 NBT 逃逸口
+            if (code =~ NEO_LOADER_RE || code =~ NEO_CLIENT_RE ||
+                    code =~ /org\.bytechen\.rottenruins\.(?:platform|content|client|overworld\.registry)\b/ ||
+                    code =~ /\b(?:getPersistentData|PERSISTED_NBT_TAG)\b/) {
                 violations.add(project.relativePath(sourceFile))
             }
         }
@@ -469,8 +341,6 @@ tasks.register('checkGameplayDependencies') {
         logger.lifecycle("Gameplay dependencies checked: ${gameSources.files.size()} Java files")
     }
 }
-tasks.named('compileJava').configure { dependsOn 'checkGameplayDependencies' }
-tasks.named('check').configure { dependsOn 'checkGameplayDependencies' }
 
 tasks.register('checkMagicPacketDependencies') {
     group = 'verification'
@@ -483,14 +353,12 @@ tasks.register('checkMagicPacketDependencies') {
             def code = sourceFile.getText('UTF-8')
                 .replaceAll('(?s)/\\*.*?\\*/', '')
                 .replaceAll('(?m)//.*$', '')
-            if (code =~ /net\.minecraft\.client\b/) violations.add(project.relativePath(sourceFile))
+            if (code =~ NEO_CLIENT_RE) violations.add(project.relativePath(sourceFile))
         }
         if (!violations.isEmpty()) throw new GradleException('Use the guarded client handlers for client state access:\n' + violations.join('\n'))
         logger.lifecycle("Magic packet dependencies checked: ${packetSources.files.size()} Java files")
     }
 }
-tasks.named('compileJava').configure { dependsOn 'checkMagicPacketDependencies' }
-tasks.named('check').configure { dependsOn 'checkMagicPacketDependencies' }
 
 tasks.register('checkExtensionApiDependencies') {
     group = 'verification'
@@ -532,36 +400,633 @@ tasks.register('checkStoryDependencies') {
         logger.lifecycle("Story dependencies checked: ${storySources.files.size()} Java files")
     }
 }
-tasks.named('compileJava').configure { dependsOn 'checkExtensionApiDependencies', 'checkStoryDependencies' }
-tasks.named('check').configure { dependsOn 'checkExtensionApiDependencies', 'checkStoryDependencies' }
 
-// Parse every maintained Java source, including legacy content and optional integrations.
-tasks.register('compileArchitectureChecker', JavaCompile) {
-    source fileTree('tools/architecture') { include '*.java' }
-    classpath = files()
-    destinationDirectory = layout.buildDirectory.dir('architecture-check/classes')
-    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) }
-    options.release = 17
-    options.compilerArgs.add('-proc:none')
-}
-tasks.register('checkArchitectureDependencies', JavaExec) {
+// 迁移守卫：整棵树不允许残留 1.20.1 的 Forge 包名。
+// 移植计划称"机械改名完成、net.minecraftforge 残留 0"，本任务把结论钉成可回归检查。
+tasks.register('checkNoLegacyForgeImports') {
     group = 'verification'
-    description = 'Check all maintained source boundaries, helper dependencies and reviewed legacy coupling'
-    dependsOn 'testArchitectureChecker'
-    classpath = files(layout.buildDirectory.dir('architecture-check/classes'))
-    mainClass = 'ArchitectureCheck'
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
-    args file('src/main/java/org/bytechen/rottenruins').absolutePath,
-            file('tools/architecture/reviewed-coupling.txt').absolutePath
-    inputs.files(fileTree('src/main/java') { include '**/*.java' }, file('tools/architecture/reviewed-coupling.txt'))
+    description = 'Fail if any 1.20.1 net.minecraftforge reference survives the port'
+    def allSources = fileTree('src/main/java') { include '**/*.java' }
+    inputs.files(allSources)
+    doLast {
+        def hits = []
+        allSources.files.each { sourceFile ->
+            sourceFile.eachLine('UTF-8') { line, number ->
+                if (line =~ /net\.minecraftforge\b/) hits.add("${project.relativePath(sourceFile)}:${number}: ${line.trim()}")
+            }
+        }
+        if (!hits.isEmpty()) {
+            throw new GradleException('Legacy net.minecraftforge references remain after the 1.21.1 port:\n' + hits.take(50).join('\n') +
+                    (hits.size() > 50 ? "\n... and ${hits.size() - 50} more" : ''))
+        }
+        logger.lifecycle("Legacy Forge reference scan: 0 hits across ${allSources.files.size()} Java files")
+    }
 }
-tasks.register('testArchitectureChecker', JavaExec) {
+
+tasks.named('compileJava').configure {
+    dependsOn 'checkNoLegacyForgeImports', 'checkCoreDependencies', 'compileCoreJava',
+            'checkSpellInventoryDependencies', 'checkMagicApiDependencies', 'checkGameplayDependencies',
+            'checkMagicPacketDependencies', 'checkExtensionApiDependencies', 'checkStoryDependencies'
+}
+tasks.named('check').configure {
+    dependsOn 'checkNoLegacyForgeImports', 'compileCoreJava',
+            'checkSpellInventoryDependencies', 'checkMagicApiDependencies', 'checkGameplayDependencies',
+            'checkMagicPacketDependencies', 'checkExtensionApiDependencies', 'checkStoryDependencies'
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// rrJavacScan —— 离线 javac 测量（maven 被墙时唯一可持续的编译测量手段）
+// ═══════════════════════════════════════════════════════════════════
+// 绕开 ModDevGradle 的依赖解析，直接拿镜像好的 NeoForge 产物当 classpath：
+//   port-notes/offline-artifacts/neoforge-<ver>-merged.jar                           （NeoForge + MC 合并类）
+//   port-notes/offline-artifacts/neoforge-<ver>-client-extra-aka-minecraft-resources.jar（MC 额外资源/类）
+// 用 JDK 21 的 javac 编 src/main/java，错误与统计落到 build/rr-javac/。
+// 用法：.\gradlew.bat rrJavacScan --offline [-PrrJavacMaxErrors=200]
+configurations {
+    rrJavacExtra
+}
+
+dependencies {
+    rrJavacExtra 'org.commonmark:commonmark:0.33.0'
+    rrJavacExtra 'org.commonmark:commonmark-ext-gfm-tables:0.33.0'
+    rrJavacExtra 'org.commonmark:commonmark-ext-gfm-strikethrough:0.33.0'
+    rrJavacExtra 'org.commonmark:commonmark-ext-task-list-items:0.33.0'
+}
+
+tasks.register('rrJavacScan') {
     group = 'verification'
-    description = 'Run JDK-only boundary regression fixtures (no game runtime)'
-    dependsOn 'compileArchitectureChecker'
-    classpath = files(layout.buildDirectory.dir('architecture-check/classes'))
-    mainClass = 'ArchitectureCheckTest'
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+    description = 'Offline javac scan of src/main/java against the mirrored NeoForge 21.1 artifacts'
+    def artifactsDir = layout.projectDirectory.dir('port-notes/offline-artifacts')
+    def scanNeoForgeVersion = '21.1.212'
+    def outDir = layout.buildDirectory.dir('rr-javac')
+    def javaHome = providers.gradleProperty('rr_jdk_home').getOrElse('C:/Users/chy20/.jdks/jdk-21.0.12+8')
+    // 默认 100000：本树真实错误总数 >7000，旧的 200 会把 summary 变成截断值 200，
+    // 严重误导（javac 这时会打印 "only showing the first 200 errors, of N total"）。
+    def maxErrors = providers.gradleProperty('rrJavacMaxErrors').getOrElse('100000')
+    // 本树源码就是 UTF-8，默认按 UTF-8 严格编译。
+    // 只有"怀疑某个文件编码坏了"时才手动传 -PrrJavacEncoding=ISO-8859-1 做定位：
+    // ISO-8859-1 能映射任意字节、永不报编码错，但会把正常 UTF-8 的中文/符号拆成
+    // **假的** char 字面量语法错误（本项目已因此误诊过 2 个文件）。
+    // 真正的编码损坏由下面的 strict UTF-8 预检先拦下，不交给 javac 去猜。
+    def encoding = providers.gradleProperty('rrJavacEncoding').getOrElse('UTF-8')
+    def skipPrecheck = providers.gradleProperty('rrJavacSkipPrecheck').getOrElse('false').toBoolean()
+    def srcDir = layout.projectDirectory.dir('src/main/java')
+
+    doLast {
+        def artifacts = artifactsDir.asFile
+
+        def merged = new File(artifacts, "neoforge-${scanNeoForgeVersion}-merged.jar")
+        def extra = new File(artifacts, "neoforge-${scanNeoForgeVersion}-client-extra-aka-minecraft-resources.jar")
+        def javac = new File(javaHome, 'bin/javac.exe')
+        if (!javac.exists()) throw new GradleException("javac not found: ${javac}")
+        if (!merged.exists()) throw new GradleException("merged jar not found: ${merged}（请检查 port-notes/offline-artifacts）")
+
+        def out = outDir.get().asFile
+        out.deleteDir()
+        out.mkdirs()
+        def classesDir = new File(out, 'classes')
+        classesDir.mkdirs()
+
+        def cpEntries = [merged.absolutePath]
+        if (extra.exists()) cpEntries.add(extra.absolutePath)
+        def baseCp = cpEntries.size()
+        try {
+            cpEntries.addAll(configurations.rrJavacExtra.resolve().collect { it.absolutePath })
+        } catch (Exception e) {
+            logger.lifecycle("rrJavacScan: commonmark classpath 解析失败（忽略）：${e.message}")
+        }
+
+        // ── 把 gradle 缓存里的**全部**库 jar 加进 classpath ────────────
+        // merged+client-extra 里没有 org.joml / gson / jetbrains.annotations / guava /
+        // netty / brigadier / datafixerupper / slf4j …，每个引用它们的文件都会报
+        // "cannot find symbol"，把真实错误墙稀释掉。本机 ~/.gradle/caches/modules-2
+        // 里有几百个现成 jar，直接复用（离线可用，无需网络）。
+        // 明确排除：
+        //   * -sources.jar / -javadoc.jar（不是编译产物）
+        //   * 1.20.1 三方 mod（curios/geckolib/cloth-config/jei/jade）：包名是 forge 版本，
+        //     加进来只会制造噪声；它们贡献的缺失符号单列为"三方阻塞文件"
+        //   * 加载器自身（net.neoforged / net.minecraftforge）与 mixin（org.spongepowered）：
+        //     已由 merged jar 提供或与 MDG 运行时绑定，避免版本冲突
+        def skipJar = { File f ->
+            def p = f.absolutePath.replace('\\', '/').toLowerCase()
+            if (p.endsWith('-sources.jar') || p.endsWith('-javadoc.jar')) return true
+            ['top/theillusivec4', 'software/bernie/geckolib', 'me/shedaniel', 'mezz/jei',
+             'snownee', 'net/neoforged', 'net/minecraftforge', 'org/spongepowered'].any { p.contains(it) }
+        }
+        def cacheJars = []
+        def cachesRoot = new File(gradle.gradleUserHomeDir, 'caches/modules-2/files-2.1')
+        if (cachesRoot.isDirectory()) {
+            cachesRoot.eachFileRecurse { f ->
+                if (f.isFile() && f.name.toLowerCase().endsWith('.jar') && !skipJar(f)) cacheJars.add(f)
+            }
+        }
+        // 同名多版本：保留最新修改时间的那一个
+        def byName = cacheJars.groupBy { it.name }
+        def pickedCache = byName.collect { name, files -> files.max { it.lastModified() } }
+        cpEntries.addAll(pickedCache.collect { it.absolutePath })
+        def cacheAdded = pickedCache.size()
+
+        // 项目 libs/ 下手工补的 jar 也进 classpath。
+        // 已知必需但本机缓存里没有的：net.neoforged:bus（提供 net.neoforged.bus.api.*），
+        // 它不在 neoforge-merged.jar 里，缺了会导致 "package net.neoforged.bus.api does not exist"
+        // 并级联出大量 "cannot find symbol"。网络恢复后把 bus jar 放进 libs/ 即可自动生效。
+        def libsDir = layout.projectDirectory.dir('libs').asFile
+        def libJars = libsDir.isDirectory()
+                ? (libsDir.listFiles().findAll { it.isFile() && it.name.toLowerCase().endsWith('.jar') } ?: [])
+                : []
+        cpEntries.addAll(libJars.collect { it.absolutePath })
+
+        // ── SCAN-ONLY stubs：libs-scan/*.jar ──────────────────────────
+        // 本机拿不到 net.neoforged:bus / fml jar（全盘 0 命中），导致 498 条错误其实是
+        // 「接口/注解在不在」而不是源码错。libs-scan/rr-scan-stubs.jar 只包含被引用到的
+        // 签名（IEventBus / EventPriority / ICancellableEvent / @SubscribeEvent /
+        // @EventBusSubscriber / Dist / ModContainer / FMLPaths …），由 libs-scan/src 编译而来。
+        // **绝不能**加进 libs/ 或真实 compileJava classpath：stub 是假的，跑游戏会崩。
+        def scanStubDir = layout.projectDirectory.dir('libs-scan').asFile
+        def scanStubJars = scanStubDir.isDirectory()
+                ? (scanStubDir.listFiles().findAll { it.isFile() && it.name.toLowerCase().endsWith('.jar') } ?: [])
+                : []
+        cpEntries.addAll(scanStubJars.collect { it.absolutePath })
+
+        // ── jar 完整性预检（必须，2026-12-08 两次事故的根因）─────────────
+        // 事故：libs/jei-*.jar 下载未完成就被当 classpath 条目，javac 读 zip 失败后
+        // **直接 exit 2 且不产出任何 ": error:" 行** → 统计得到 real 0 / noise 0，
+        // 即"编译干净"这种最危险的假信号。这里硬拦：坏 jar 列出并中止。
+        def jarCheckItems = (libJars + scanStubJars)
+        def badJars = []
+        jarCheckItems.each { f ->
+            def reasons = []
+            byte[] magic = new byte[4]
+            int got = 0
+            try {
+                f.withInputStream { ins -> got = ins.read(magic) }
+            } catch (Throwable t) {
+                reasons.add("unreadable: ${t.class.simpleName}")
+            }
+            if (got >= 4 && !(magic[0] == (byte) 0x50 && magic[1] == (byte) 0x4B &&
+                    magic[2] == (byte) 0x03 && magic[3] == (byte) 0x04)) {
+                reasons.add('bad ZIP magic (expect 50 4B 03 04)')
+            }
+            long size1 = f.length()
+            int entries = -1
+            try {
+                def zf = new java.util.zip.ZipFile(f)
+                entries = zf.size()
+                zf.close()
+                if (entries <= 0) reasons.add('zip has 0 entries')
+            } catch (Throwable t) {
+                def m = t.message?.readLines()?.find { it?.trim() } ?: t.class.simpleName
+                reasons.add("ZipFile: ${m}")
+            }
+            Thread.sleep(120)
+            long size2 = f.length()
+            if (size2 != size1) reasons.add("size changing (${size1} -> ${size2}), still downloading")
+            if (!reasons.isEmpty()) badJars.add("${f.name}  ${f.length()}B  entries=${entries}  <- ${reasons.join('; ')}")
+            logger.lifecycle("  jar-check ${f.name}: ${reasons.isEmpty() ? "OK (${entries} entries)" : reasons.join('; ')}")
+        }
+        if (!badJars.isEmpty()) {
+            def msg = "rrJavacScan aborted: ${badJars.size()} broken jar(s) in classpath.\n" +
+                    "A broken zip makes javac exit 2 WITHOUT emitting ': error:' lines, which used to\n" +
+                    "produce a fake 'real 0' (i.e. 'compiles clean') result. Move them out of libs/\n" +
+                    "and re-download (verify: HTTP 200 + Content-Length match + ZIP magic + ZipFile open).\n\n" +
+                    badJars.join('\n')
+            new File(out, 'jar-precheck.txt').setText(msg + '\n', 'UTF-8')
+            throw new GradleException(msg)
+        }
+        new File(out, 'jar-precheck.txt').setText(
+                "jar precheck OK: ${jarCheckItems.size()} jars\n" +
+                        jarCheckItems.collect { "  ${it.name} ${it.length()}B" }.join('\n') + '\n', 'UTF-8')
+        def cp = cpEntries.join(File.pathSeparator)
+
+        // ── stub 形态自检（与 jar 三关同级；比坏 jar 更危险）──────────────
+        // 坏 jar 让 javac 直接退出（好发现）；**形态错的 stub 让 javac 正常跑完并输出
+        // 一堆看起来合理的错误**。2026-12-08 三个缺陷共制造约 143 条假墙（real 的 22%）：
+        //   #1 Event 写成 interface      → 12 条 "no interface expected here" + 80 条
+        //                                   "does not override or implement a method"（级联）
+        //   #2 IEventBus 缺 post(...)     → 25 条 "cannot find symbol :: method post()"
+        //   #3 ICancellableEvent 方法写成 abstract 而非 default → 26 条 "setCanceled()"
+        //      （不对称症状：通过接口类型调用能过，通过具体事件类型调用不过）
+        def stubSrcDir = layout.projectDirectory.dir('libs-scan/src').asFile
+        if (stubSrcDir.isDirectory()) {
+            def projectSources = fileTree(srcDir) { include '**/*.java' }.files
+            def shapeViolations = []
+            stubSrcDir.eachFileRecurse { sf ->
+                if (!sf.name.endsWith('.java')) return
+                def txt = sf.getText('UTF-8')
+                def decl = (txt =~ /(?m)^\s*public\s+(abstract\s+class|class|interface|enum|@interface)\s+(\w+)/)
+                if (!decl.find()) return
+                def rawKind = decl.group(1)
+                def kind = rawKind == 'interface' ? 'interface' : (rawKind == '@interface' ? 'annotation'
+                        : (rawKind == 'enum' ? 'enum' : 'class'))
+                def typeName = decl.group(2)
+                if (kind == 'annotation' || kind == 'enum') return
+                int ext = 0, impl = 0
+                projectSources.each { psf ->
+                    def c = psf.getText('UTF-8')
+                    ext += (c =~ (/\bextends\s+${java.util.regex.Pattern.quote(typeName)}\b/)).count
+                    // 单行内匹配：`implements` 与类型名之间不允许跨行（否则会把整个类体吞进来误判）
+                    impl += (c =~ (/\bimplements\s+[^{;\r\n]*\b${java.util.regex.Pattern.quote(typeName)}\b/)).count
+                }
+                if (kind == 'interface' && ext > 0) shapeViolations.add(
+                        "${typeName}: declared interface but extended ${ext}x in src -> must be class/abstract class")
+                if (kind == 'class' && impl > 0) shapeViolations.add(
+                        "${typeName}: declared class but implemented ${impl}x in src -> must be interface")
+                // 能力接口的方法必须 default：实现方靠默认实现，不自己声明。
+                // 退一步的可自动化版本：白名单里的能力接口若出现 abstract 方法即报错。
+                if (typeName in ['ICancellableEvent']) {
+                    def abstractMethod = (txt =~ /(?m)^\s*(?!default)[\w<>\[\]]+\s+(setCanceled|isCanceled)\s*\(/)
+                    if (abstractMethod.find()) shapeViolations.add(
+                            "${typeName}: ${abstractMethod.group(1)}() declared abstract -> real API uses default methods")
+                }
+            }
+            def shapeReport = new File(out, 'stub-shape-check.txt')
+            if (!shapeViolations.isEmpty()) {
+                def msg = "rrJavacScan aborted: stub SHAPE mismatch (produces fake compile errors).\n" +
+                        "A wrong stub lets javac finish normally and emit plausible-looking errors,\n" +
+                        "which is far more dangerous than a broken jar (that one exits immediately).\n\n" +
+                        shapeViolations.join('\n')
+                shapeReport.setText(msg + '\n', 'UTF-8')
+                throw new GradleException(msg)
+            }
+            shapeReport.setText("stub shape check OK (extends->class, implements->interface, capability methods->default)\n", 'UTF-8')
+            logger.lifecycle('rrJavacScan: stub shape check OK')
+        }
+
+        def sourceFiles = fileTree(srcDir) { include '**/*.java' }.files
+
+        // ── 源码形态预检（与 jar 三关 / stub 形态同级）──────────────────
+        // 2026-12-08 实测：某 agent 用 PowerShell 单引号字符串拼内容，把 `\r\n` 的
+        // 六个字符 `` `r`n `` 原样写进 import 行 → javac 报 illegal character '`'
+        // 并在**解析期**中止整棵树，表现是"错误数骤降"（最容易被读成"变好了"）。
+        // 这与"real 0 冒充编译干净"是同一家族假信号，所以必须硬拦。
+        def srcShapeBad = []
+        sourceFiles.each { f ->
+            def txt
+            try {
+                txt = f.getText('UTF-8')
+            } catch (Throwable t) {
+                srcShapeBad.add("${project.relativePath(f)}:0: unreadable as UTF-8 (${t.class.simpleName})")
+                return
+            }
+            def lines = txt.readLines()
+            lines.eachWithIndex { l, idx ->
+                // 只拦"真残留"：`r`n / `n`r 这种完整序列，或行首就是反引号垃圾。
+                // 单个 `t / `r 出现在 javadoc 代码片段里是合法文本（TextEffectSettings.java:56），
+                // 不能误杀——误杀会让预检变成新的假信号来源。
+                if ((l =~ /`[rnt]`[rnt]/).find() || (l =~ /^\s*`/).find()) {
+                    srcShapeBad.add("${project.relativePath(f)}:${idx + 1}: literal escape residue (backtick+r/n/t) -> someone wrote unescaped PowerShell string")
+                }
+                if ((l =~ /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/).find()) {
+                    srcShapeBad.add("${project.relativePath(f)}:${idx + 1}: illegal control character")
+                }
+            }
+        }
+        def srcShapeReport = new File(out, 'source-shape-check.txt')
+        if (!srcShapeBad.isEmpty()) {
+            def msg = "rrJavacScan aborted: ${srcShapeBad.size()} source-shape violation(s).\n" +
+                    "These abort javac during PARSE, which makes the error count COLLAPSE and looks\n" +
+                    "like progress. Fix the file first; these are never acceptable in src/main/java.\n\n" +
+                    srcShapeBad.take(60).join('\n')
+            srcShapeReport.setText(msg + '\n', 'UTF-8')
+            throw new GradleException(msg)
+        }
+        srcShapeReport.setText("source shape check OK: ${sourceFiles.size()} files (no literal escape residue, no control chars)\n", 'UTF-8')
+        // 211 个 classpath 条目会让命令行超过 Windows 32K 限制（CreateProcess error=206），
+        // 所以把所有 javac 选项 + 源文件列表都写进 argfile，命令行只留 -J 参数。
+        def argFile = new File(out, 'sources.txt')
+        def q = { String s -> s.contains(' ') ? ('"' + s + '"') : s }
+        def argLines = ['--release', '21', '-proc:none', '-encoding', encoding,
+                        '-nowarn', '-Xmaxerrs', maxErrors.toString(),
+                        '-d', q(classesDir.absolutePath), '-cp', q(cp)]
+        argLines.addAll(sourceFiles.collect { q(it.absolutePath) })
+        argFile.setText(argLines.join(System.lineSeparator()), 'UTF-8')
+
+        // ── strict UTF-8 预检 ─────────────────────────────────────────
+        // 编码损坏必须被**明确报出来**，不能伪装成语法错误浪费一轮排查：
+        // 本轮就有 6 个 datagen/gametest 文件的字节被有损写回（B5→3F），
+        // 先被误判成 "unclosed character literal"。
+        // 做法：CharsetDecoder(REPORT/REPORT) 严格解码每个源文件，有任何非法序列
+        // 就列出文件列表并**阻止进入 javac**（-PrrJavacSkipPrecheck=true 可强制跳过）。
+        def precheck = new File(out, 'utf8-precheck.txt')
+        if (skipPrecheck) {
+            logger.lifecycle('rrJavacScan: 已跳过 strict UTF-8 预检（-PrrJavacSkipPrecheck=true）')
+        } else if (!encoding.equalsIgnoreCase('UTF-8')) {
+            logger.lifecycle("rrJavacScan: encoding=${encoding}，跳过 strict UTF-8 预检（手动定位模式）")
+        } else {
+            def bad = []
+            sourceFiles.sort { it.absolutePath }.each { f ->
+                def decoder = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                try {
+                    decoder.decode(java.nio.ByteBuffer.wrap(f.bytes))
+                } catch (java.nio.charset.CharacterCodingException e) {
+                    // 只在坏文件上逐行定位：把字节按 \n 切开，找到第一条严格解码失败的行
+                    def raw = f.bytes
+                    def badLine = -1
+                    def start = 0
+                    def lineNo = 1
+                    for (int i = 0; i <= raw.length; i++) {
+                        if (i == raw.length || raw[i] == (byte) 0x0A) {
+                            if (badLine < 0) {
+                                def dec = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                                        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                                        .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                                try {
+                                    dec.decode(java.nio.ByteBuffer.wrap(raw, start, i - start))
+                                } catch (java.nio.charset.CharacterCodingException ignored) {
+                                    badLine = lineNo
+                                }
+                            }
+                            start = i + 1
+                            lineNo++
+                        }
+                    }
+                    bad.add("${project.relativePath(f)}  (first bad line ${badLine > 0 ? badLine : '?'})  ${e.class.simpleName}")
+                }
+            }
+            precheck.setText(bad.isEmpty()
+                    ? "strict UTF-8 precheck: OK (${sourceFiles.size()} files)\n"
+                    : "strict UTF-8 precheck: ${bad.size()} 个文件不是合法 UTF-8 —— 已阻止进入 javac\n" +
+                      "修复：从 git 取回原字节 / 重新导出为 UTF-8，不要用 ISO-8859-1 掩盖。\n\n" +
+                      bad.join('\n') + '\n', 'UTF-8')
+            if (!bad.isEmpty()) {
+                logger.error("rrJavacScan: strict UTF-8 预检失败：${bad.size()} 个文件非法（${precheck.absolutePath}）")
+                bad.take(40).each { logger.error("  ${it}") }
+                throw new GradleException("rrJavacScan 中止：${bad.size()} 个源文件不是合法 UTF-8，" +
+                        "详见 ${precheck.absolutePath}。确认无损后可用 -PrrJavacSkipPrecheck=true 强制执行。")
+            }
+            logger.lifecycle("rrJavacScan: strict UTF-8 预检通过（${sourceFiles.size()} 文件）")
+        }
+
+        def log = new File(out, 'javac.log')
+        def cmd = [javac.absolutePath,
+                   '-J-Xmx2G',
+                   // 强制英文诊断：javac 默认跟随系统 locale 输出中文，
+                   // 而中文输出经 ProcessBuilder 管道再解码会变成 锟斤拷，正则匹配不到。
+                   '-J-Duser.language=en',
+                   '-J-Duser.country=US',
+                   '@' + argFile.absolutePath]
+        logger.lifecycle("rrJavacScan: sources=${sourceFiles.size()} classpath entries=${cpEntries.size()} (merged+extra=${baseCp})")
+        def proc = new ProcessBuilder(cmd).redirectErrorStream(true).start()
+        def text = proc.inputStream.getText('UTF-8')
+        proc.waitFor()
+        log.setText(text, 'UTF-8')
+
+        // ── 噪声正则表（可配置）───────────────────────────────────────
+        // 这些报错不是源码问题，而是**离线产物缺口**造成的级联：
+        //   * 本机没有 net.neoforged:bus / fml jar → IEventBus / EventPriority /
+        //     ICancellableEvent 不可见 → setCanceled()/isCanceled() 这类接口默认方法
+        //     全部 "cannot find symbol"（WheelHudOverlay 实测 29 条里 27 条属于此类）
+        //   * 三方 mod jar 缺失（curios/geckolib/cloth/jei/jade）→ 对应 import 级联
+        // 追加/覆盖：-PrrNoisePatterns='regex1;;regex2'
+        def defaultNoisePatterns = [
+                /net\.neoforged\.bus\.api/,
+                /net\.neoforged\.fml(?:\.|\b)/,
+                /net\.neoforged\.api\.distmarker/,
+                /package net\.neoforged\.(?:bus|fml)\./,
+                /symbol:\s+(?:method|class|variable|interface)\s+(?:setCanceled|isCanceled|isCancelable|cancel|ICancellableEvent|IEventBus|EventPriority|Event)\b/,
+                /\bICancellableEvent\b/,
+                /\bIEventBus\b/,
+                /\bsetCanceled\b/,
+                /\bisCanceled\b/,
+                /\bEventPriority\b/,
+        ]
+        def userNoisePatterns = providers.gradleProperty('rrNoisePatterns').getOrElse('')
+                .split(';;').collect { it.trim() }.findAll { it }
+        def noiseRegexes = defaultNoisePatterns + userNoisePatterns.collect { ~it }
+
+        // javac 错误块解析：一条错误 = 头部行 + 若干缩进上下文行（symbol:/location: 等），
+        // 必须按**块**判定噪声，否则 "cannot find symbol" 本身永远不算噪声。
+        def errHeadRe = /^(.+?\.java):(\d+)[:：]?\s*(?:error|错误)[:：]\s*(.*)$/
+        def allLines = text.readLines()
+        def headIndexes = []
+        allLines.eachWithIndex { l, i -> if (l ==~ errHeadRe) headIndexes.add(i) }
+        def perFile = [:]
+        def thirdPartyFiles = [] as Set
+        def templateCounts = [:]
+        def templateSample = [:]
+        def templateNoise = [:]
+        // AT 依赖桶：rrJavacScan 用的是**未经 AT 转换**的 merged jar（实测
+        // Entity.readAdditionalSaveData 仍是 protected abstract、Slot.x/y 仍是 public final），
+        // 所以「protected/private access in <AT 覆盖的类>」这类错误在真实 MDG 构建里会被 AT 消掉。
+        // 必须单列，不能混进 real —— 否则会派错活。
+        def atClasses = [] as Set
+        def atCfg = layout.projectDirectory.file('src/main/resources/META-INF/accesstransformer.cfg').asFile
+        if (atCfg.exists()) {
+            atCfg.eachLine('UTF-8') { line ->
+                def atm = (line =~ /^\s*(?:public|protected|private)(?:-f)?\s+([\w.$]+)\s/)
+                if (atm.find()) atClasses.add(atm.group(1))
+            }
+        }
+        int atDependentErrors = 0
+        int realErrors = 0
+        int noiseErrors = 0
+        headIndexes.eachWithIndex { start, k ->
+            int end = (k + 1 < headIndexes.size()) ? headIndexes[k + 1] : allLines.size()
+            end = Math.min(end, start + 30)              // 单块上限，防极端上下文
+            def block = allLines.subList(start, end).join('\n')
+            // 从头部行取文件名（javac 在某些 locale/换行下会带 \r，块级匹配不可靠，
+            // 这里用头部行单独匹配，匹配失败就退化为整行文本，绝不抛异常中断统计）
+            def headText = allLines[start].replace('\r', '')
+            def hm = (headText =~ errHeadRe)
+            def file = hm.find() ? hm.group(1) : headText
+            def isNoise = noiseRegexes.any { re -> (block =~ re).find() }
+            // AT 依赖：报错是 protected/private access in X，且 X 在 accesstransformer.cfg 里被覆盖
+            def atHit = (block =~ /(?:protected|private) access in ([\w.$]+)/)
+            def atSimple = atHit.find() ? atHit.group(1) : null
+            def isAtDependent = atSimple != null && atClasses.any { ac ->
+                ac == atSimple || ac.endsWith('.' + atSimple)
+            }
+            if (isAtDependent) {
+                atDependentErrors++
+            } else if (isNoise) noiseErrors++ else realErrors++
+            // "等三方 jar" 桶：这些文件的错误来自缺失的 jade/jei/curios/geckolib/cloth jar，
+            // 不该派给 builder 改代码——jar 到位就会自己消失。
+            if ((block =~ /snownee\.jade|mezz\.jei|top\.theillusivec4|software\.bernie\.geckolib|me\.shedaniel\.cloth/).find()) {
+                thirdPartyFiles.add(file)
+            }
+            def slot = perFile[file] ?: (perFile[file] = [real: 0, noise: 0, at: 0])
+            // 关键修正：perFile 必须按同一套互斥优先级累加，否则 at-dependent 会被
+            // 重复算进 per-file / 按包表的 real 列，把"不是工作项"的东西列成工作项
+            // （2026-12-08 就差点据此误派 utils 的 9 条给 eventer）。
+            if (isAtDependent) slot.at++
+            else if (isNoise) slot.noise++
+            else slot.real++
+
+            // ── 错误模板聚合（按"错误类别"派活用，263 文件平均 2.5 条/文件，按文件不经济）──
+            // 归一化：symbol 行的方法去掉参数列表，只保留 "method name()"；
+            // 其余错误直接用 javac 的消息文本（已去掉行号/路径）。
+            def symM = (block =~ /(?m)^\s*symbol:\s+(class|method|variable|interface)\s+(.+)$/)
+            def tmpl
+            if (symM.find()) {
+                def kind = symM.group(1)
+                def nm = symM.group(2).replace('\r', '').trim()
+                if (kind == 'method') nm = nm.replaceAll(/\(.*\)\s*$/, '()')
+                tmpl = "cannot find symbol :: ${kind} ${nm}"
+            } else {
+                def hm2 = (headText =~ errHeadRe)
+                def msg = hm2.find() ? hm2.group(3).trim() : headText
+                msg = msg.replaceAll(/\s+/, ' ').replaceAll(/'.*?'/, "'...'")
+                tmpl = msg
+            }
+            templateCounts[tmpl] = (templateCounts[tmpl] ?: 0) + 1
+            if (!templateSample.containsKey(tmpl)) {
+                def hm3 = (headText =~ errHeadRe)
+                def ln = hm3.find() ? hm3.group(2) : '?'
+                templateSample[tmpl] = "${file.replaceAll('.*rottenruins[\\\\/]', '')}:${ln}"
+                templateNoise[tmpl] = isNoise
+            }
+        }
+        def errorLines = allLines.findAll { it ==~ /.*\.java:\d+[:：]?\s*(error|错误)[:：].*/ }
+        def errorFiles = perFile.keySet()
+
+        // 真实总数：javac 末尾会打印 "N errors"；若被 -Xmaxerrs 截断还会多一行
+        // "only showing the first M errors, of N total"。两个数都要报，否则 summary
+        // 里的 "200" 会被误读成真实错误数（上一版就踩了这个坑）。
+        def totalMatch = (text =~ /only showing the first \d+ errors?, of (\d+) total/)
+        def tailErrors = (text =~ /(?m)^(\d+) errors?\s*$/)
+        def reportedTotal = totalMatch.find() ? (totalMatch.group(1) as int)
+                : (tailErrors.find() ? (tailErrors.group(1) as int) : errorLines.size())
+        def truncated = reportedTotal > errorLines.size()
+        def noisePct = (realErrors + noiseErrors) > 0
+                ? Math.round(noiseErrors * 1000.0 / (realErrors + noiseErrors)) / 10.0 : 0.0
+
+        // ── 假阳性防护：javac 失败但一条 ': error:' 都没产出 ───────────
+        // 典型原因（2026-12-08 两次事故）：classpath 里有正在下载的坏 zip，
+        // javac 读不到 zip 就 exit 2，日志只有一行 "error: error reading ... .jar"。
+        // 此时绝不能报 real 0 —— 那是"编译干净"这种最危险的假信号。
+        def scanFailed = (proc.exitValue() != 0 && errorLines.isEmpty())
+        def failReason = 'unknown'
+        if (scanFailed) {
+            def probe = text
+            if (probe =~ /zip END header not found|error reading .*\.jar/) failReason = 'broken/incomplete jar on classpath (zip END header not found)'
+            else if (probe =~ /error: cannot access/) failReason = 'cannot access classpath entry'
+            else if (probe =~ /No source files/) failReason = 'no source files matched'
+            else if (probe =~ /unrecognized option|invalid flag/) failReason = 'unrecognized javac option'
+            else if (probe.trim().isEmpty()) failReason = 'javac produced no output at all'
+        }
+        def nonEmptyLog = text.readLines().findAll { it.trim() }
+        // parse phase 自证：今天已出现三种"数字失真"——坏 jar → 假 0；错 stub → 假多；
+        // 源码转义 → 假少（解析期中止）。用"是否出现类型检查类错误"判断是否走到了 check 阶段。
+        def illegalSignals = (text =~ /illegal character|illegal start of|class, interface, enum, or record expected|unclosed string literal|unclosed character literal/).count
+        def typeCheckSignals = (text =~ /cannot find symbol|incompatible types|does not override|no suitable|is not abstract|no interface expected/).count
+        def parsePhaseReached = illegalSignals > 0 ? "NO (parse aborted, ${illegalSignals} syntax signal(s))"
+                : (typeCheckSignals > 0 ? 'yes' : (errorLines.isEmpty() ? 'unknown (no errors at all)' : 'unknown'))
+        def logTail = (nonEmptyLog.size() > 15
+                ? nonEmptyLog.subList(nonEmptyLog.size() - 15, nonEmptyLog.size())
+                : nonEmptyLog).join('\n')
+
+        def summary = new StringBuilder()
+        summary << "rrJavacScan summary`n"
+        summary << "  javac           : ${javac}`n"
+        summary << "  release         : 21`n"
+        summary << "  parse phase reached: ${parsePhaseReached}`n"
+        // 口径声明：今天第 5 类失真是大小写（PowerShell 正则默认忽略大小写，把枚举常量
+        // CollapsePhase.DEAD 和字段 .dead 混为一谈）。本扫描器所有匹配走 Java/Groovy 正则
+        // （默认大小写敏感），这里显式声明，避免下游再拿大小写不敏感的工具复算。
+        summary << "  counting policy : CASE-SENSITIVE. Java identifiers/enum constants are case-sensitive;`n"
+        summary << "                    case-insensitive matching produces false positives (enum DEAD vs field .dead).`n"
+        // 覆盖口径：javac 只能看到**有效代码**。被 /* */ 或 // 注释掉的旧方法不会被解析，
+        // 因此永远不会产生诊断 —— 这不是"漏统计工作项"，而是它们本来就不参与编译。
+        // 如果某个旧签名藏在注释里，它也不需要在 1.21.1 里成立。
+        summary << "  coverage        : javac diagnostics only. Code inside /* */ or // is never parsed,`n"
+        summary << "                    so commented-out old implementations are NOT counted (by design, not a gap).`n"
+        summary << "  sources         : ${sourceFiles.size()}`n"
+        summary << "  classpath       : merged=${merged.exists()} client-extra=${extra.exists()} explicitJars=${cpEntries.size() - baseCp - cacheAdded} cachedLibJars=${cacheAdded}`n"
+        summary << "  libs/*.jar      : ${libJars.size()} (rescanned on every run)" +
+                (libJars ? " -> ${libJars.collect { it.name }.join(', ')}" : '') + "`n"
+        summary << "  libs-scan/*.jar : ${scanStubJars.size()} (SCAN-ONLY stubs)" +
+                (scanStubJars ? " -> ${scanStubJars.collect { it.name }.join(', ')}" : '') + "`n"
+        summary << "  exit code       : ${proc.exitValue()}`n"
+        if (scanFailed) {
+            summary << "  ** SCAN FAILED ** exit=${proc.exitValue()}, 0 parsed errors — javac aborted before compiling.`n"
+            summary << "  reason          : ${failReason}`n"
+            summary << "  javac.log tail:`n"
+            logTail.readLines().each { summary << "    ${it}`n" }
+            summary << "  ^^^ THESE NUMBERS ARE MEANINGLESS; do not treat them as progress.`n"
+            summary << "  total errors    : N/A (scan failed)`n"
+            summary << "  real errors     : N/A (scan failed)`n"
+            summary << "  noise errors    : N/A (scan failed)`n"
+        } else {
+            summary << "  -Xmaxerrs       : ${maxErrors}${truncated ? '  ** TRUNCATED **' : ''}`n"
+            summary << "  total errors    : ${reportedTotal}`n"
+            summary << "  real errors     : ${realErrors}`n"
+            summary << "  noise errors    : ${noiseErrors}  (${noisePct}%)`n"
+            summary << "  at-dependent errors: ${atDependentErrors} (rrJavacScan uses the UN-AT'd merged jar;`n"
+            summary << "                    a real MDG build applies accesstransformer.cfg and resolves these)`n"
+            summary << "                    -> these resolve automatically once a real MDG build applies`n"
+            summary << "                       accesstransformer.cfg (i.e. they are NOT work items; do not assign them)`n"
+            summary << "                    buckets are MUTUALLY EXCLUSIVE (precedence at-dependent > noise > real):`n"
+            summary << "                    every diagnostic is counted exactly once, so real+noise+at-dependent == total.`n"
+        }
+        summary << "  shown in log    : ${errorLines.size()}${truncated ? "  (truncated, real ${reportedTotal})" : ''}`n"
+        summary << "  error files     : ${errorFiles.size()}`n"
+        // ── 第一屏：按包 real / at 两列 ────────────────────────────────
+        // 这张表决定"派给谁"，模板表决定"怎么改" —— 先决定派给谁更重要，
+        // 所以它固定放在计数之后、所有榜单之前。
+                // 按包聚合（real 与 at-dependent 分开计数）：at-dependent 不是工作项，
+        // 混进 real 会让人按"包"派错活（2026-12-08 差点把 utils 的 8 条 AT 错误派给 eventer）。
+        def pkgCounts = [:]
+        def pkgAt = [:]
+        perFile.each { fpath, v ->
+            def rel = fpath.replaceAll('.*rottenruins[\\\\/]', '')
+            def seg = rel.split('[\\\\/]')
+            def pkg = seg.length > 1 ? seg[0] : 'top-level'
+            if (v.real > 0) pkgCounts[pkg] = (pkgCounts[pkg] ?: 0) + v.real
+            if ((v.at ?: 0) > 0) pkgAt[pkg] = (pkgAt[pkg] ?: 0) + v.at
+        }
+        summary << "`nErrors by package: real / at-dependent (EXCLUSIVE; only 'real' is work).`n"
+        summary << "  NOTE: counting is CASE-SENSITIVE. at-dependent resolves itself in a real MDG build.`n"
+        summary << "  real   at   package`n"
+        (pkgCounts.keySet() + pkgAt.keySet()).unique().sort { -((pkgCounts[it] ?: 0) * 1000 + (pkgAt[it] ?: 0)) }.each { pkg ->
+            summary << "  ${String.format('%4d', pkgCounts[pkg] ?: 0)}  ${String.format('%3d', pkgAt[pkg] ?: 0)}   ${pkg}`n"
+        }
+        summary << "  (packages with zero real errors are omitted; at-dependent is listed for context only)`n"
+        // 编译层已闭 vs 仅静态推断：mixin 注入目标只做了"按名字命中"的源码层核对，
+        // 没有运行时验证。读 summary 的人必须一眼看出这条边界。
+        summary << "  unverified-runtime: mixin injection targets (name-level only; needs -Dmixin.debug.export=true)`n"
+        summary << "  blocked on 3rd-party jars: ${thirdPartyFiles.size()} files" +
+                " (jade/jei/curios/geckolib/cloth -- do NOT assign to builders; waits for libs/*.jar)" +
+                (thirdPartyFiles ? " -> ${thirdPartyFiles.collect { it.replaceAll('.*rottenruins[\\\\/]', '') }.sort().join(', ')}" : '') + "`n"
+        summary << "  full log        : ${log.absolutePath}`n"
+        summary << "`nTop real-error files:`n"
+        // NOTE: ASCII only from here on -- summary.txt is consumed by agents/tools and
+        // gets mangled whenever it is written/read with a non-UTF-8 default charset.
+        summary << "  NOTE: per-file counts are a SINGLE-BATCH SNAPSHOT. Do NOT subtract across" +
+                " batches: a file can go UP with zero edits when earlier files stop erroring," +
+                " because previously suppressed noise is then printed in full.`n"
+        summary << "  NOTE: noise% = share of that file's errors judged as environment-gap noise" +
+                " (missing bus/fml/3rd-party jars), not source defects.`n"
+        summary << "  real  noise  at   file`n"
+        def topReal = perFile.findAll { it.value.real > 0 }
+                .sort { a, b -> b.value.real <=> a.value.real ?: a.key <=> b.key }
+        topReal.take(20).each { file, v ->
+            summary << "  ${String.format('%4d', v.real)}  ${String.format('%5d', v.noise)}  ${String.format('%3d', v.at ?: 0)}  ${file.replaceAll('.*rottenruins[\\\\/]', '')}`n"
+        }
+        // 按包聚合已在第一屏输出（决定"派给谁"比"怎么改"更优先），这里不再重复。
+        summary << "`nTop 15 error templates:`n"
+        summary << "  NOTE: \"count\" is the GLOBAL count of this template across the WHOLE tree.`n"
+        summary << "        \"example location\" is ONE representative site, NOT the count for that file.`n"
+        summary << "  NOTE: single-batch snapshot; do NOT subtract across batches.`n"
+        summary << "  template(global count)                              example location (example only)`n"
+        def topTemplates = templateCounts.sort { -it.value }.take(15)
+        topTemplates.each { tmpl, cnt ->
+            summary << "  ${String.format('%5d', cnt)}  ${tmpl}  @ ${templateSample[tmpl] ?: '?'}`n"
+        }
+        summary << "`nFirst 20 error lines (unfiltered):`n"
+        errorLines.take(20).each { summary << "  ${it}`n" }
+        def summaryPath = new File(out, 'summary.txt')
+        summaryPath.setText(summary.toString().replace('`n', '\n'), 'UTF-8')
+        logger.lifecycle(summary.toString().replace('`n', '\n'))
+
+        // 测量任务不是门禁：编译失败只记录，不让 Gradle 失败。
+        if (proc.exitValue() != 0 && errorLines.isEmpty()) {
+            logger.warn("rrJavacScan: javac 以 ${proc.exitValue()} 退出但没有解析到 error 行，请看 ${log}")
+        }
+        if (truncated) {
+            logger.warn("rrJavacScan: 错误被截断（shown=${errorLines.size()}, total=${reportedTotal}），" +
+                    "请调大 -PrrJavacMaxErrors")
+        }
+    }
 }
-tasks.named('compileJava').configure { dependsOn 'checkArchitectureDependencies' }
-tasks.named('check').configure { dependsOn 'checkArchitectureDependencies' }

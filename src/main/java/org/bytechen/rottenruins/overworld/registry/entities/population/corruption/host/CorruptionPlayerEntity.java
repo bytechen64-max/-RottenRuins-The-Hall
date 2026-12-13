@@ -28,9 +28,9 @@ public class CorruptionPlayerEntity extends BaseHostEntity {
     }
 
     @Override
-    public void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(SKIN_PLAYER_ID, "");
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SKIN_PLAYER_ID, "");
     }
 
     /** UUID 或玩家名。未指定时按命名牌上的玩家名查询皮肤。 */

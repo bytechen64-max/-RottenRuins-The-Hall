@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import org.bytechen.rottenruins.client.entity.render.GeoEntityRender;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.StormMantaEntity;
-import software.bernie.geckolib.core.object.Color;
+import software.bernie.geckolib.util.Color;
 
 /**
  * 放逐舱的渲染器：把模型缩小、翻正朝向，再补一圈发光描边。

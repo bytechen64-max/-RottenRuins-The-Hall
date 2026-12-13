@@ -7,7 +7,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -18,17 +17,17 @@ import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
 import org.bytechen.rottenruins.overworld.difficulty.HallDifficultyAttributes;
 import org.bytechen.rottenruins.overworld.registry.entities.ai.ChaseLockGoal;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.infected.BaseInfectedEntity;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
 import java.util.function.Consumer;
 
@@ -39,6 +38,8 @@ public class AbnormalSquidEntity extends BaseUlceratedEntity {
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
     private static final RawAnimation ATTACK = RawAnimation.begin().thenPlay("attack");
     private static final RawAnimation ADVANCE = RawAnimation.begin().thenPlay("advance");
+    private static final int ADVANCE_DURATION = 24;
+    private static final int ADVANCE_COOLDOWN = 60;
     private int advanceTicks;
     private int advanceCooldown;
     private int attackTicks;
@@ -49,7 +50,7 @@ public class AbnormalSquidEntity extends BaseUlceratedEntity {
         super(type, level, resources);
         moveControl = new SmoothSwimmingMoveControl(this, 85, 10, 0.15F, 0.05F, false);
         lookControl = new SmoothSwimmingLookControl(this, 10);
-        setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
+        setPathfindingMalus(PathType.WATER, 0.0F);
         setHasWalkAnim(false);
         setWalkSpeed(0.15F);
         setRunSpeed(0.15F);
@@ -64,9 +65,9 @@ public class AbnormalSquidEntity extends BaseUlceratedEntity {
     }
 
     @Override
-    public void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(ACTION, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ACTION, 0);
     }
 
     @Override
@@ -88,10 +89,8 @@ public class AbnormalSquidEntity extends BaseUlceratedEntity {
         return level.isUnobstructed(this);
     }
 
-    @Override public boolean canBreatheUnderwater() { return true; }
+    @Override public boolean canDrownInFluidType(net.neoforged.neoforge.fluids.FluidType type) { return false; }
     @Override public boolean isPushedByFluid() { return false; }
-    @Override public MobType getMobType() { return MobType.WATER; }
-
     @Override
     public void travel(Vec3 input) {
         if (isEffectiveAi() && isInWater() && !isFakeDying()) {
@@ -127,8 +126,8 @@ public class AbnormalSquidEntity extends BaseUlceratedEntity {
                 && hasLineOfSight(target)) {
             // 锁定发动时的目标位置，保留普通碰撞，不穿墙或瞬移。
             advanceDestination = target.getBoundingBox().getCenter();
-            advanceTicks = 24;
-            advanceCooldown = 60;
+            advanceTicks = ADVANCE_DURATION;
+            advanceCooldown = ADVANCE_COOLDOWN;
             entityData.set(ACTION, 1);
             getNavigation().stop();
         }

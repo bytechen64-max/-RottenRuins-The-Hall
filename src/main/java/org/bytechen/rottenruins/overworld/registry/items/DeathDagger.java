@@ -25,7 +25,7 @@ import java.util.List;
  */
 public final class DeathDagger extends SwordItem implements ISlashWeapon {
     public DeathDagger() {
-        super(Tiers.IRON, 1, -1.6F, new Properties());
+        super(Tiers.IRON, new Properties().attributes(SwordItem.createAttributes(Tiers.IRON, 1, -1.6F)));
     }
 
     @Override public SlashSpec slashSpec(net.minecraft.world.entity.player.Player player, ItemStack stack) {
@@ -50,7 +50,7 @@ public final class DeathDagger extends SwordItem implements ISlashWeapon {
 
     private static void applyApoptosis(LivingEntity target, LivingEntity attacker) {
         if (target.getRandom().nextFloat() < 0.25F) {
-            target.addEffect(new MobEffectInstance(RegisterEffect.APOPTOSIS.get(), 160, 0), attacker);
+            target.addEffect(new MobEffectInstance(RegisterEffect.APOPTOSIS, 160, 0), attacker);
         }
     }
 
@@ -61,8 +61,8 @@ public final class DeathDagger extends SwordItem implements ISlashWeapon {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        super.appendHoverText(stack, level, tooltip, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, tooltip, flag);
         tooltip.add(Component.translatable("tooltip.rotten_ruins.death_dagger").withStyle(ChatFormatting.GRAY));
     }
 }

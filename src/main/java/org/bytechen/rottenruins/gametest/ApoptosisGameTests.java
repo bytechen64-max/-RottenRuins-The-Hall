@@ -8,8 +8,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.ModDamageTypes;
 import org.bytechen.rottenruins.overworld.registry.RegisterEffect;
@@ -19,10 +19,10 @@ import org.bytechen.rottenruins.overworld.registry.RegisterEffect;
 public final class ApoptosisGameTests {
     @GameTest(template = "potential_empty", batch = "apoptosis")
     public static void damageTimingArmorAndResistance(GameTestHelper helper) {
-        var player = helper.makeMockPlayer();
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         var effect = RegisterEffect.APOPTOSIS.get();
         player.getAttribute(Attributes.ARMOR).setBaseValue(30);
-        player.addEffect(new MobEffectInstance(effect, 160, 1));
+        player.addEffect(new MobEffectInstance(RegisterEffect.APOPTOSIS, 160, 1));
         for (int i = 0; i < 39; i++) effect.applyEffectTick(player, 1);
         close(helper, player.getHealth(), 20);
         effect.applyEffectTick(player, 1);
@@ -41,9 +41,9 @@ public final class ApoptosisGameTests {
 
     @GameTest(template = "potential_empty", batch = "apoptosis")
     public static void healingAndFoodRegeneration(GameTestHelper helper) {
-        var player = helper.makeMockPlayer();
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         player.setHealth(10);
-        player.addEffect(new MobEffectInstance(RegisterEffect.APOPTOSIS.get(), 200, 0));
+        player.addEffect(new MobEffectInstance(RegisterEffect.APOPTOSIS, 200, 0));
         player.heal(4);
         close(helper, player.getHealth(), 12);
         var food = player.getFoodData();

@@ -1,7 +1,5 @@
 package org.bytechen.rottenruins.client.entity.render.impl;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.bytechen.rottenruins.client.rend.glint.LateOutlineRenderState;
@@ -42,11 +40,11 @@ public final class CollapsarHaloLateRenderQueue {
         // 回放时必须用<b>当时</b>的投影矩阵才能对上。第一人称手部渲染会临时换成
         // 手部 FOV 的投影，回放时机在它之后，不重新设一次就有可能整体错位/看不见。
         ENTRIES.add(new Entry(new Matrix4f(pose), bl, tl, tr, br,
-                new Matrix4f(RenderSystem.getProjectionMatrix()), time, alpha, content, agitation));
+                WorldEffectMatrices.captureProjection(), time, alpha, content, agitation));
     }
 
     /**
-     * 回放本帧所有光环。由 {@code CosmicAfterLevelMixin} 在 {@code renderLevel()} TAIL 调用
+     * 回放本帧所有光环。由 {@code CosmicAfterLevelMixin} 在 the post-scene pass 调用
      * —— 此时光影已经把最终画面合成进主帧缓冲，深度也已写入。
      */
     public static void renderAll() {
@@ -60,17 +58,13 @@ public final class CollapsarHaloLateRenderQueue {
 
         LateOutlineRenderState.prepareMainTargetPass();
 
-        Matrix4f savedProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
-        try {
-            // 本帧所有光环共用入队时的同一份投影（同一帧内不会变），设一次即可
-            RenderSystem.setProjectionMatrix(new Matrix4f(ENTRIES.get(0).projection()),
-                    VertexSorting.DISTANCE_TO_ORIGIN);
+        try (var projection = new WorldEffectMatrices.ProjectionScope()) {
             for (Entry e : ENTRIES) {
+                projection.use(e.projection());
                 CollapsarHaloRenderer.drawHalo(e.pose, e.bl, e.tl, e.tr, e.br,
                         e.time, e.alpha, e.content, e.agitation);
             }
         } finally {
-            RenderSystem.setProjectionMatrix(savedProjection, VertexSorting.DISTANCE_TO_ORIGIN);
             LateOutlineRenderState.finishMainTargetPass();
             ENTRIES.clear();
         }

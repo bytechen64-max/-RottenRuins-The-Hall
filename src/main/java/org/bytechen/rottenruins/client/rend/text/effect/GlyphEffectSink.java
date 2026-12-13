@@ -1,8 +1,8 @@
 package org.bytechen.rottenruins.client.rend.text.effect;
 
 import net.minecraft.util.FormattedCharSink;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * "这个 sink 能接收逐字位移"的<b>鸭子接口</b>。

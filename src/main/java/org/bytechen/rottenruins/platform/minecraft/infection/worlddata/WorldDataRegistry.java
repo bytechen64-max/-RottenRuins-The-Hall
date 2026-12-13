@@ -118,8 +118,17 @@ public final class WorldDataRegistry {
         Supplier<T> constructor = (Supplier<T>) CONSTRUCTORS.get(id);
         if (deserializer == null || constructor == null) return null;
 
-        // Minecraft 1.20.1: computeIfAbsent(Function<CompoundTag, T>, Supplier<T>, String)
-        T data = level.getDataStorage().computeIfAbsent(deserializer, constructor, id.toString());
+        // 1.20.1: computeIfAbsent(Function<CompoundTag, T>, Supplier<T>, String)
+        // 1.21.1（源码核验 21.1.212）: computeIfAbsent(SavedData.Factory<T>, String)，
+        // 且 Factory 的读取器是 BiFunction<CompoundTag, HolderLookup.Provider, T>。
+        // 这里把老三参 shape 适配掉，注册 API（Function<CompoundTag, T>）对外保持不变，
+        // 存档文件名仍是 id.toString() —— 世界存档 key 布局零变化。
+        T data = level.getDataStorage().computeIfAbsent(
+                new net.minecraft.world.level.saveddata.SavedData.Factory<>(
+                        constructor,
+                        (tag, provider) -> deserializer.apply(tag),
+                        null),
+                id.toString());
 
         // 设置 level 引用供后续 sync 使用
         if (data != null) {

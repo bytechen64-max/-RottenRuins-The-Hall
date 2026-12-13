@@ -2,9 +2,9 @@ package org.bytechen.rottenruins.overworld.registry;
 
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.core.registries.Registries;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.feature.HallPatchFeature;
 import org.bytechen.rottenruins.overworld.registry.feature.HallTreeFeature;
@@ -25,10 +25,10 @@ import org.bytechen.rottenruins.overworld.registry.feature.HallVineFeature;
 public class RegisterFeature {
 
     public static final DeferredRegister<Feature<?>> FEATURES =
-            DeferredRegister.create(ForgeRegistries.FEATURES, HallMod.MODID);
+            DeferredRegister.create(Registries.FEATURE, HallMod.MODID);
 
     /** 王庭树：王庭原木 + 王庭树叶 */
-    public static final RegistryObject<Feature<NoneFeatureConfiguration>> HALL_TREE =
+    public static final DeferredHolder<Feature<?>, Feature<NoneFeatureConfiguration>> HALL_TREE =
             FEATURES.register("hall_tree",
                     () -> new HallTreeFeature(NoneFeatureConfiguration.CODEC));
 
@@ -38,24 +38,24 @@ public class RegisterFeature {
      * 注意这里在 supplier 内部才调用 {@code RegisterBlock.X.get()} ——
      * 方块与地物的注册顺序不保证，提前取值可能拿到 null。
      */
-    public static final RegistryObject<Feature<NoneFeatureConfiguration>> HALL_GRASS_PATCH =
+    public static final DeferredHolder<Feature<?>, Feature<NoneFeatureConfiguration>> HALL_GRASS_PATCH =
             FEATURES.register("hall_grass_patch",
                     () -> new HallPatchFeature(NoneFeatureConfiguration.CODEC,
                             RegisterBlock.HALL_GRASS.get()));
 
     /** 王庭花丛：把 {@code hall:hall_flower} 铺成一片 */
-    public static final RegistryObject<Feature<NoneFeatureConfiguration>> HALL_FLOWER_PATCH =
+    public static final DeferredHolder<Feature<?>, Feature<NoneFeatureConfiguration>> HALL_FLOWER_PATCH =
             FEATURES.register("hall_flower_patch",
                     () -> new HallPatchFeature(NoneFeatureConfiguration.CODEC,
                             RegisterBlock.HALL_FLOWER.get()));
 
     /** 王庭藤蔓（向下）：从崖壁与洞顶垂挂 */
-    public static final RegistryObject<Feature<HallVineFeature.Config>> HALL_VINE_DOWN =
+    public static final DeferredHolder<Feature<?>, Feature<HallVineFeature.Config>> HALL_VINE_DOWN =
             FEATURES.register("hall_vine_down",
                     () -> new HallVineFeature(HallVineFeature.Config.CODEC));
 
     /** 王庭藤蔓（向上）：从地面竖着长起来 */
-    public static final RegistryObject<Feature<HallVineFeature.Config>> HALL_VINE_UP =
+    public static final DeferredHolder<Feature<?>, Feature<HallVineFeature.Config>> HALL_VINE_UP =
             FEATURES.register("hall_vine_up",
                     () -> new HallVineFeature(HallVineFeature.Config.CODEC));
 

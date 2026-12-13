@@ -21,7 +21,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.api.IBlockingWeapon;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.items.CrimsonVow;
@@ -57,6 +56,7 @@ public class CrimsonVowChargeEntity extends Entity {
     /** 视线射线最长距离（格）。 */
     public static final double AIM_RANGE = 42.0;
     /** 落点找地面时向下最多扫描的格数。 */
+    private static final int GROUND_SCAN = 24;
 
     /** 生成后的存活上限（tick）—— 兜底，正常路径由 {@link #tick()} 提前结束。 */
     private static final int MAX_LIFE = CHARGE_TICKS + 200;
@@ -77,9 +77,9 @@ public class CrimsonVowChargeEntity extends Entity {
     }
 
     @Override
-    public void defineSynchedData() {
-        entityData.define(DATA_CHARGE, 0f);
-        entityData.define(DATA_RADIUS, MIN_RADIUS);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_CHARGE, 0f);
+        builder.define(DATA_RADIUS, MIN_RADIUS);
     }
 
     public float getCharge() { return entityData.get(DATA_CHARGE); }
@@ -243,7 +243,7 @@ public class CrimsonVowChargeEntity extends Entity {
      */
     private static double groundYBelow(Level level, int x, int z, int fromY) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int limit = fromY - 24;
+        int limit = fromY - GROUND_SCAN;
         for (int y = fromY; y >= limit; y--) {
             pos.set(x, y, z);
             if (!level.hasChunkAt(pos)) return Double.NaN;
@@ -281,11 +281,9 @@ public class CrimsonVowChargeEntity extends Entity {
         tag.putFloat("Radius", getRadius());
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
     //  静态工厂
 
     /** 在玩家脚下起阵。同一玩家已有法阵时先把旧的散掉（不会叠两个）。 */

@@ -1,12 +1,12 @@
 package org.bytechen.rottenruins.client.cosmic;
 
 import org.bytechen.rottenruins.client.cosmic.render.CosmicShaders;
-import net.minecraftforge.client.event.ModelEvent;
-import net.minecraftforge.client.event.RegisterShadersEvent;
-import net.minecraftforge.client.event.TextureStitchEvent;
-import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.IEventBus;
 
 /**
  * Client-side registration for the cosmic starfield shader system,
@@ -31,19 +31,19 @@ public class CosmicClient {
         modEventBus.addListener(CosmicClient::onRegisterShaders);
         modEventBus.addListener(CosmicClient::onTextureAtlasStitched);
 
-        MinecraftForge.EVENT_BUS.addListener(CosmicClient::onScreenRenderPre);
-        MinecraftForge.EVENT_BUS.addListener(CosmicClient::onScreenRenderPost);
+        NeoForge.EVENT_BUS.addListener(CosmicClient::onScreenRenderPre);
+        NeoForge.EVENT_BUS.addListener(CosmicClient::onScreenRenderPost);
     }
 
     public static void onRegisterGeometryLoaders(ModelEvent.RegisterGeometryLoaders event) {
-        event.register("cosmic", new GeometryLoaderCosmic());
+        event.register(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("rotten_ruins", "cosmic"), new GeometryLoaderCosmic());
     }
 
     public static void onRegisterShaders(RegisterShadersEvent event) {
         CosmicShaders.onRegisterShaders(event);
     }
 
-    public static void onTextureAtlasStitched(TextureStitchEvent event) {
+    public static void onTextureAtlasStitched(TextureAtlasStitchedEvent event) {
         CosmicShaders.onTextureAtlasStitched(event);
     }
 

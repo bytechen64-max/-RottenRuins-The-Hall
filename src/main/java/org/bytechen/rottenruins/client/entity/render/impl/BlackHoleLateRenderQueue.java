@@ -38,11 +38,11 @@ public final class BlackHoleLateRenderQueue {
     /** 入队一个黑洞的延迟渲染。必须在渲染线程调用。 */
     public static void enqueue(Vector3f bhView, Matrix4f modelView,
                                 float radius, float bend, float sphereRadius) {
-        ENTRIES.add(new Entry(new Vector3f(bhView), new Matrix4f(modelView),
+        ENTRIES.add(new Entry(WorldEffectMatrices.captureProjection(), new Vector3f(bhView), new Matrix4f(modelView),
                 radius, bend, sphereRadius));
     }
 
-    /** 回放所有入队的黑洞。由 {@code CosmicAfterLevelMixin} 在 renderLevel() TAIL 调用。 */
+    /** 回放所有入队的黑洞。由 {@code CosmicAfterLevelMixin} 在 the post-scene pass 调用。 */
     public static void renderAll() {
         if (ENTRIES.isEmpty()) return;
 
@@ -54,8 +54,9 @@ public final class BlackHoleLateRenderQueue {
 
         LateOutlineRenderState.prepareMainTargetPass();
 
-        try {
+        try (var projection = new WorldEffectMatrices.ProjectionScope()) {
             for (Entry e : ENTRIES) {
+                projection.use(e.projection());
                 BlackHoleRenderer.renderOneDeferred(
                         e.bhView, e.modelView, e.radius, e.bend, e.sphereRadius);
             }
@@ -67,6 +68,6 @@ public final class BlackHoleLateRenderQueue {
 
     // ── internal ──────────────────────────────────────────────
 
-    private record Entry(Vector3f bhView, Matrix4f modelView,
+    private record Entry(Matrix4f projection, Vector3f bhView, Matrix4f modelView,
                          float radius, float bend, float sphereRadius) {}
 }

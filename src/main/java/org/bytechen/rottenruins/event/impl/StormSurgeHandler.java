@@ -8,6 +8,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -15,7 +16,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
+import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.StormMantaEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.StormWhirlpoolEntity;
 import org.bytechen.rottenruins.utils.SpellDamageUtil;
@@ -45,6 +48,7 @@ public final class StormSurgeHandler {
     public static final int SLOW_TICKS = 60;
 
     /** 减速等级（0 = 缓慢 I）。 */
+    private static final int SLOW_AMPLIFIER = 1;
 
     /** 飞行阶段的击退强度（每 tick 叠加到速度上）。 */
     /** ????????????????"?????"?? */
@@ -53,13 +57,22 @@ public final class StormSurgeHandler {
     /** ?????????????? */
 
     /** 漩涡的向心拉力。 */
+    private static final double POOL_PULL = 0.09D;
 
     /** 漩涡的切向甩动。 */
+    private static final double POOL_SWIRL = 0.10D;
 
     /** 漩涡每 tick 允许的最大速度增量。 */
+    private static final double POOL_MAX_DV = 0.14D;
 
-    private static final UUID REACH_MODIFIER_ID = UUID.fromString("7c7a4a52-9f4e-4a45-8f3a-6f1d2b9e5c10");
-    private static final UUID ATTACK_SPEED_MODIFIER_ID = UUID.fromString("2d1f9b64-3a7c-4c8e-9b52-1e5f7a3d9c21");
+    /**
+     * 修饰符 id：1.21.1 的 {@link AttributeModifier} 是 record，标识改为
+     * {@code ResourceLocation}（UUID 版本已被删除），所以这里用命名空间 id。
+     */
+    private static final ResourceLocation REACH_MODIFIER_ID =
+            ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "storm_surge_reach");
+    private static final ResourceLocation ATTACK_SPEED_MODIFIER_ID =
+            ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "storm_surge_attack_speed");
 
     private StormSurgeHandler() {
     }
@@ -72,8 +85,8 @@ public final class StormSurgeHandler {
         if (!(caster instanceof Player player)) {
             return;
         }
-        applyDoubling(player, ForgeMod.ENTITY_REACH.get(), REACH_MODIFIER_ID, "Storm surge reach");
-        applyDoubling(player, Attributes.ATTACK_SPEED, ATTACK_SPEED_MODIFIER_ID, "Storm surge attack speed");
+        applyDoubling(player, Attributes.ENTITY_INTERACTION_RANGE, REACH_MODIFIER_ID);
+        applyDoubling(player, Attributes.ATTACK_SPEED, ATTACK_SPEED_MODIFIER_ID);
     }
 
     /** 收掉 {@link #grantCasterBuffs} 挂的修饰器；玩家不在线或已死都安全。 */
@@ -82,23 +95,27 @@ public final class StormSurgeHandler {
             return;
         }
         if (level.getEntity(ownerUUID) instanceof Player player) {
-            removeModifier(player, ForgeMod.ENTITY_REACH.get(), REACH_MODIFIER_ID);
+            removeModifier(player, Attributes.ENTITY_INTERACTION_RANGE, REACH_MODIFIER_ID);
             removeModifier(player, Attributes.ATTACK_SPEED, ATTACK_SPEED_MODIFIER_ID);
         }
     }
 
-    private static void applyDoubling(Player player, net.minecraft.world.entity.ai.attributes.Attribute attribute,
-                                      UUID id, String name) {
+    /**
+     * 挂「×2」修饰符：1.20.1 的 {@code Operation.MULTIPLY_TOTAL} + amount 1.0 等价于
+     * 1.21.1 的 {@code ADD_MULTIPLIED_TOTAL} + amount 1.0（最终值 ×(1+1)）；
+     * record 构造没有 name 参数，名字信息由 id 承担。
+     */
+    private static void applyDoubling(Player player, Holder<Attribute> attribute, ResourceLocation id) {
         AttributeInstance instance = player.getAttribute(attribute);
         if (instance == null) {
             return;
         }
         instance.removeModifier(id);
-        instance.addTransientModifier(new AttributeModifier(id, name, 1.0D, AttributeModifier.Operation.MULTIPLY_TOTAL));
+        instance.addTransientModifier(
+                new AttributeModifier(id, 1.0D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
     }
 
-    private static void removeModifier(Player player, net.minecraft.world.entity.ai.attributes.Attribute attribute,
-                                       UUID id) {
+    private static void removeModifier(Player player, Holder<Attribute> attribute, ResourceLocation id) {
         AttributeInstance instance = player.getAttribute(attribute);
         if (instance != null) {
             instance.removeModifier(id);
@@ -119,7 +136,7 @@ public final class StormSurgeHandler {
         boolean hurtTick = manta.tickCount % DAMAGE_INTERVAL == 0;
         for (LivingEntity target : targets) {
             // ??? + ???????????????????"?"????
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, 1, false, false));
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, SLOW_AMPLIFIER, false, false));
             if (hurtTick && damagePlayerSpell(owner, target, source, DAMAGE)) {
                 level.playSound(null, target.blockPosition(), SoundEvents.PLAYER_SPLASH,
                         SoundSource.PLAYERS, 0.5F, 1.5F);
@@ -152,14 +169,14 @@ public final class StormSurgeHandler {
             Vec3 radial = new Vec3(offset.x / dist, 0.0D, offset.z / dist);
             Vec3 tangent = new Vec3(-radial.z, 0.0D, radial.x);
             // 外沿甩得凶、中心拉得狠：越靠外切向越大，越靠里向心越大。
-            double swirl = 0.10D * Math.min(1.0D, dist / StormWhirlpoolEntity.RADIUS);
-            Vec3 dv = tangent.scale(swirl).subtract(radial.scale(0.09D));
-            if (dv.length() > 0.14D) {
-                dv = dv.normalize().scale(0.14D);
+            double swirl = POOL_SWIRL * Math.min(1.0D, dist / StormWhirlpoolEntity.RADIUS);
+            Vec3 dv = tangent.scale(swirl).subtract(radial.scale(POOL_PULL));
+            if (dv.length() > POOL_MAX_DV) {
+                dv = dv.normalize().scale(POOL_MAX_DV);
             }
             target.setDeltaMovement(target.getDeltaMovement().add(dv));
             target.hurtMarked = true;
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, 1, false, false));
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, SLOW_AMPLIFIER, false, false));
             if (hurtTick) {
                 // 无视无敌帧：清零后再打，打完再清零。前者保证每 10 tick 必定结一次账，
                 // 后者避免领域把目标的无敌帧一直占着、让玩家自己的攻击被吞。

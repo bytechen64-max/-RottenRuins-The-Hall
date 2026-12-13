@@ -2,7 +2,7 @@
   "type": "rotten_ruins:source_charge_sand",
   "conditions": [
     {
-      "condition": "forge:loot_table_id",
+      "condition": "neoforge:loot_table_id",
       "loot_table_id": "minecraft:blocks/gravel"
     },
     {
@@ -17,14 +17,16 @@
       "term": {
         "condition": "minecraft:match_tool",
         "predicate": {
-          "enchantments": [
-            {
-              "enchantment": "minecraft:silk_touch",
-              "levels": {
-                "min": 1
+          "predicates": {
+            "minecraft:enchantments": [
+              {
+                "levels": {
+                  "min": 1
+                },
+                "enchantments": "minecraft:silk_touch"
               }
-            }
-          ]
+            ]
+          }
         }
       }
     },

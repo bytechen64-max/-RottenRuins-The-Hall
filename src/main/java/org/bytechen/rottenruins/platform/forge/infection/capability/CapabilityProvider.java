@@ -1,72 +1,61 @@
 package org.bytechen.rottenruins.platform.forge.infection.capability;
 
-import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ICapabilitySerializable;
-import net.minecraftforge.common.util.LazyOptional;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * 能力提供者，桥接 Forge 的能力系统。
- * <p>
- * 当数据标记为脏时，自动构造 {@link org.bytechen.rottenruins.platform.forge.infection.network.PacketSyncCapability}
- * 并通过 {@link org.bytechen.rottenruins.platform.forge.infection.network.NetworkHelper#sendToClient(Entity, Object)} 发送到追踪的客户端。
+ * <b>DEPRECATED 兼容壳</b> —— 1.20.1 的 {@code CapabilityProvider implements ICapabilitySerializable<CompoundTag>}。
  *
- * @param <T> 能力类型
- * @param <C> 能力实现类型
+ * <p>1.21.1 里 {@code ICapabilitySerializable}/{@code Capability}/{@code LazyOptional} 全部不存在，
+ * 而且 <b>不再需要「挂载事件 + Provider」</b>：{@code Entity}/{@code Level}/{@code BlockEntity}
+ * 都已 {@code extends AttachmentHolder}，注册 {@code AttachmentType} 后
+ * {@code holder.getData(TYPE)} 首次调用自动创建默认值。</p>
+ *
+ * <p>因此本类退化为<b>纯持有者</b>：保留原构造签名 {@code (capToken, instance)} 与
+ * {@link #initSync(Entity)}，让 {@code RegisterAttributes}/{@code InfCoreEventHelpers}/
+ * {@code ForgeEventHelpers} 暂时编译；{@code getCapability(...)}、{@code serializeNBT()}/{@code deserializeNBT(CompoundTag)}
+ * 的原签名已删除，改为 {@link #serializeNBT(HolderLookup.Provider)} /
+ * {@link #deserializeNBT(HolderLookup.Provider, CompoundTag)}（对齐 1.21.1 的 {@code INBTSerializable}）。</p>
+ *
+ * <p>自建同步链路（{@code markSyncDataDirty → sync() → PacketSyncCapability}）整块删除：
+ * 1.21.1 由 {@code AttachmentType.Builder.sync(StreamCodec)} + {@code holder.syncData(TYPE)} 承担。</p>
+ *
+ * @param <T> 能力/数据类型（签名兼容保留）
+ * @param <C> 数据实现类型
  */
-public class CapabilityProvider<T, C extends AbstractCapability<T>> implements ICapabilitySerializable<CompoundTag> {
+@Deprecated(forRemoval = true)
+public class CapabilityProvider<T, C extends AbstractCapability<T>> {
 
-    private final Capability<T> capToken;
-    private final LazyOptional<T> lazyOptional;
     private final C instance;
     private Entity entity;
 
-    @SuppressWarnings("unchecked")
-    public CapabilityProvider(Capability<T> capToken, C instance) {
-        this.capToken = capToken;
+    /** 老签名保留；第一个参数（Capability token）在 1.21.1 无意义，接受任意对象。 */
+    public CapabilityProvider(Object capToken, C instance) {
         this.instance = instance;
-        this.lazyOptional = (LazyOptional<T>) LazyOptional.of(() -> instance);
-        instance.setHolder(this.lazyOptional);
-        instance.setSyncCallback(this::sync);
     }
 
-    /**
-     * 初始化同步目标实体。必须在附加能力后调用。
-     */
+    public C instance() {
+        return instance;
+    }
+
+    /** 老 {@code initSync(Entity)}：1.21.1 里同步目标就是 holder 本身，这里只记一下便于调用方迁移。 */
     public void initSync(Entity entity) {
         this.entity = entity;
     }
 
-    @Override
-    public @NotNull <R> LazyOptional<R> getCapability(@NotNull Capability<R> cap, @Nullable Direction side) {
-        return cap == capToken ? lazyOptional.cast() : LazyOptional.empty();
+    /** 可能为 null（老代码在 AttachCapabilitiesEvent 里 initSync）。 */
+    public Entity syncTarget() {
+        return entity;
     }
 
-    @Override
-    public CompoundTag serializeNBT() {
+    /** 1.21.1 签名（HolderLookup.Provider）。 */
+    public CompoundTag serializeNBT(HolderLookup.Provider provider) {
         return instance.serializeNBT();
     }
 
-    @Override
-    public void deserializeNBT(CompoundTag tag) {
+    /** 1.21.1 签名（HolderLookup.Provider）。 */
+    public void deserializeNBT(HolderLookup.Provider provider, CompoundTag tag) {
         instance.deserializeNBT(tag);
-    }
-
-    private void sync() {
-        if (!instance.isSyncDirty() || entity == null) return;
-        if (entity.level().isClientSide()) return;
-
-        ResourceLocation capId = CapabilityRegistry.getId(capToken);
-        if (capId == null) return;
-
-        var packet = new org.bytechen.rottenruins.platform.forge.infection.network.PacketSyncCapability(
-                entity.getId(), capId, instance.syncData);
-        org.bytechen.rottenruins.platform.forge.infection.network.NetworkHelper.sendToClient(entity, packet);
-        instance.clearSyncDirty();
     }
 }

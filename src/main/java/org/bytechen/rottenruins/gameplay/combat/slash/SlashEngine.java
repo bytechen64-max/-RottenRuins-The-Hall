@@ -1,10 +1,14 @@
 package org.bytechen.rottenruins.gameplay.combat.slash;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -149,8 +153,16 @@ public final class SlashEngine {
                 if (knockback > 0) target.knockback(knockback, player.getX() - target.getX(), player.getZ() - target.getZ());
                 if (knockbackBonus > 0) SlashImpactEffects.playKnockbackSound(player);
                 if (spec.launch() > 0) launch(target, spec.launch());
-                EnchantmentHelper.doPostHurtEffects(target, player);
-                EnchantmentHelper.doPostDamageEffects(player, target);
+                // 1.21.1：doPostHurtEffects / doPostDamageEffects 已删除，二者<b>合并</b>成
+                // EnchantmentHelper.doPostAttackEffects(ServerLevel, Entity, DamageSource)：
+                // 它对「被打者」跑 VICTIM 目标的附魔（= 旧 doPostHurtEffects 的护甲/受击附魔），
+                // 再对 damageSource.getEntity() 的武器跑 ATTACKER 目标（= 旧 doPostDamageEffects 的火焰附加/击退），
+                // 一次调用覆盖两条旧路径，触发时机也仍是「伤害已造成之后」。
+                // DamageSource 取 playerAttack，与默认 applySlashDamage 用的是同一个，附魔上下文不变。
+                if (player.level() instanceof ServerLevel slashLevel) {
+                    DamageSource slashSource = player.damageSources().playerAttack(player);
+                    EnchantmentHelper.doPostAttackEffects(slashLevel, target, slashSource);
+                }
                 // Vanilla applies the full duration last, after the enchantment callbacks.
                 fireAspect.afterDealt(target);
                 SlashImpactEffects.shieldBreak(c.stack(), player, target);
@@ -165,7 +177,10 @@ public final class SlashEngine {
             // 耐久每刀只扣一次，按“第一次确实命中”计，不按段数或目标数累加。
             if (!pending.charged && spec.durabilityCost() > 0) {
                 pending.charged = true;
-                c.stack().hurtAndBreak(spec.durabilityCost(), player, p -> p.broadcastBreakEvent(c.hand()));
+                // 1.21.1：hurtAndBreak(int, LivingEntity, EquipmentSlot) —— 第三个参数从 InteractionHand 变
+                // EquipmentSlot，按持握的手映射（主手/副手）。
+                c.stack().hurtAndBreak(spec.durabilityCost(), player,
+                        c.hand() == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
             }
         }
         // 整刀最后一次结算仍没有命中才回 miss，单段武器的时间点与之前完全一致。

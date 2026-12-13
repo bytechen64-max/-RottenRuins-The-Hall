@@ -38,14 +38,12 @@ public final class DomeriteStatsHelper {
 
     /** Read stored Y from NBT, falling back to {@code BASE_Y} (62). */
     public static double getY(ItemStack stack) {
-        if (stack.hasTag() && stack.getTag().contains(Y_TAG)) {
-            return stack.getTag().getDouble(Y_TAG);
-        }
-        return BASE_Y;
+        // 1.21.1：CUSTOM_DATA 经 ItemData 收口，读出来立刻变 double
+        return ItemData.getDouble(stack, Y_TAG, BASE_Y);
     }
 
     public static void setY(ItemStack stack, double y) {
-        stack.getOrCreateTag().putDouble(Y_TAG, y);
+        ItemData.setDouble(stack, Y_TAG, y);
     }
 
     /** The unified multiplier, clamped to [{@value MIN_MULT}, {@value MAX_MULT}]. */

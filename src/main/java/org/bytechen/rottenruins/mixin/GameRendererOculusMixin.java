@@ -54,8 +54,10 @@ public abstract class GameRendererOculusMixin {
                     target = "Lnet/minecraft/client/renderer/LightTexture;turnOnLightLayer()V",
                     shift = At.Shift.BEFORE),
             require = 0)
-    private void itemglint$prepareOculusHandCapture(PoseStack poseStack, net.minecraft.client.Camera camera, float partialTick,
-                                                    CallbackInfo ci) {
+    private void itemglint$prepareOculusHandCapture(net.minecraft.client.Camera camera, float partialTick,
+                                                    org.joml.Matrix4f projectionMatrix, CallbackInfo ci) {
+        // 1.21.1：renderItemInHand 内部自己 new PoseStack，mix-in 取不到那只栈，用恒等栈兜底。
+        PoseStack poseStack = new PoseStack();
         itemglint$oculusPrepared = false;
         itemglint$oculusPose = null;
         itemglint$oculusNormal = null;
@@ -78,8 +80,9 @@ public abstract class GameRendererOculusMixin {
                     target = "Lnet/minecraft/client/renderer/LightTexture;turnOffLightLayer()V",
                     shift = At.Shift.AFTER),
             require = 0)
-    private void itemglint$runOculusHandCapture(PoseStack poseStack, net.minecraft.client.Camera camera, float partialTick,
-                                                CallbackInfo ci) {
+    private void itemglint$runOculusHandCapture(net.minecraft.client.Camera camera, float partialTick,
+                                                org.joml.Matrix4f projectionMatrix, CallbackInfo ci) {
+        PoseStack poseStack = new PoseStack();
         if (!itemglint$oculusPrepared) {
             return;
         }
@@ -157,10 +160,10 @@ public abstract class GameRendererOculusMixin {
 
     @Inject(method = "renderLevel",
             at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V",
+                    target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V",
                     shift = At.Shift.AFTER),
             require = 0)
-    private void itemglint$finishEmbeddiumOculusShaderpackOutline(float partialTick, long nanoTime, PoseStack poseStack,
+    private void itemglint$finishEmbeddiumOculusShaderpackOutline(net.minecraft.client.DeltaTracker deltaTracker,
                                                                   CallbackInfo ci) {
         if (!HeldItemOutlineCompat.shouldUseEmbeddiumOculusPipeline(minecraft)) {
             return;

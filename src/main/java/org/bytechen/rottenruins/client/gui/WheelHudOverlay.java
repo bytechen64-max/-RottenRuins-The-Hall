@@ -6,13 +6,13 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.Util;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.client.gui.wheel.WheelClientState;
 import org.bytechen.rottenruins.client.gui.wheel.WheelData;
@@ -25,6 +25,7 @@ import org.bytechen.rottenruins.gameplay.magic.casting.MagicHandle;
 import org.bytechen.rottenruins.gameplay.magic.spell.IMagicBaseItem;
 import org.bytechen.rottenruins.client.rend.gui.WheelGuiShaders;
 import org.bytechen.rottenruins.platform.forge.magic.network.c2s.MagicPoolActionPacket;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 持杖时显示玩家法力、法杖储能和当前技能；聊天界面呼出鼠标后可直接调整布局。
@@ -35,14 +36,14 @@ import org.bytechen.rottenruins.platform.forge.magic.network.c2s.MagicPoolAction
  * {@link WheelRenderer#renderMaintainBar} 把底部维持条画出来。</p>
  *
  * <h3>挂载点</h3>
- * <p>{@code RenderGuiOverlayEvent.Post} + {@link VanillaGuiOverlay#HOTBAR}：
+ * <p>{@code RenderGuiLayerEvent.Post} + {@link VanillaGuiLayers#HOTBAR}：
  * 每帧只在快捷栏画完之后执行一次，和 {@code GuiShaderRenderer} 同一种写法。</p>
  *
  * <p>F1 隐藏 GUI（{@code mc.options.hideGui}）时整条跳过；
  * 没有玩家 / 不在世界里的情况也跳过。</p>
  */
 @OnlyIn(Dist.CLIENT)
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class WheelHudOverlay {
 
     private enum Drag { NONE, MOVE, RESIZE }
@@ -69,9 +70,9 @@ public final class WheelHudOverlay {
     }
 
     @SubscribeEvent
-    public static void onRenderGuiOverlayPost(RenderGuiOverlayEvent.Post event) {
+    public static void onRenderGuiLayerPost(RenderGuiLayerEvent.Post event) {
         // HOTBAR 每帧只过一次：用它当"这帧 HUD 已经画完"的锚点。
-        if (!VanillaGuiOverlay.HOTBAR.id().equals(event.getOverlay().id())) {
+        if (!VanillaGuiLayers.HOTBAR.equals(event.getName())) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -234,7 +235,7 @@ public final class WheelHudOverlay {
             return;
         }
         if (!contains(layout, event.getMouseX(), event.getMouseY(), sw, sh)) return;
-        float step = (float) Math.signum(event.getScrollDelta()) * 0.05F;
+        float step = (float) Math.signum(event.getScrollDeltaY()) * 0.05F;
         layout.resize(layout.requestedWidthScale() + step, layout.requestedHeightScale() + step);
         layout.save();
         motion.resize = 1;
@@ -542,7 +543,7 @@ public final class WheelHudOverlay {
         int remaining = pool.getCooldownRemaining(MagicStats.magicId(selected));
         if (remaining <= 0) return 0;
         int duration = MagicStats.cooldownTicks(mc.player, selected);
-        return Math.min(1, Math.max(0, (remaining - mc.getFrameTime()) / Math.max(1.0F, duration)));
+        return Math.min(1, Math.max(0, (remaining - mc.getTimer().getGameTimeDeltaPartialTick(false)) / Math.max(1.0F, duration)));
     }
 
     private static void drawLine(GuiGraphics gui, float x1, float y1, float x2, float y2,

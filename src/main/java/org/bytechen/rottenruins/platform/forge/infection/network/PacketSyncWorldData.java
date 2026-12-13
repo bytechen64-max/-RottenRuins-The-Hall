@@ -1,33 +1,49 @@
 package org.bytechen.rottenruins.platform.forge.infection.network;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.network.NetworkEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.bytechen.rottenruins.HallMod;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.function.BiConsumer;
-import java.util.function.Supplier;
 
 /**
- * S2C 世界数据同步包。
- * <p>
- * 服务端将世界数据同步到所有客户端。
- * 与 {@link PacketSyncCapability} 对等，但面向世界（维度）级别数据。
- * <p>
- * 客户端处理器通过 {@link #CLIENT_HANDLER} 静态字段注入，
- * 在客户端设置阶段由 {@code ClientModEvents} 绑定。
+ * S2C 世界数据同步包 —— 1.21.1 payload 化（类名保留）。
+ *
+ * <p>wire 格式与 1.20.1 <b>逐字节一致</b>：</p>
+ * <pre>
+ * writeResourceLocation(dimension)  → ResourceLocation.STREAM_CODEC
+ * writeResourceLocation(worldDataId) → ResourceLocation.STREAM_CODEC
+ * writeNbt(data)                     → ByteBufCodecs.COMPOUND_TAG
+ * </pre>
+ *
+ * <p>面向维度级数据（{@code AbstractWorldData#markSyncDirty → sendToAllClients}），
+ * 与 {@link PacketSyncCapability} 对等但作用域不同。</p>
  */
-public class PacketSyncWorldData {
+public class PacketSyncWorldData implements CustomPacketPayload {
+
+    public static final CustomPacketPayload.Type<PacketSyncWorldData> TYPE =
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "world_data_sync"));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, PacketSyncWorldData> STREAM_CODEC =
+            StreamCodec.composite(
+                    ResourceLocation.STREAM_CODEC, PacketSyncWorldData::getDimension,
+                    ResourceLocation.STREAM_CODEC, PacketSyncWorldData::getWorldDataId,
+                    ByteBufCodecs.COMPOUND_TAG, PacketSyncWorldData::getData,
+                    PacketSyncWorldData::new);
 
     private final ResourceLocation dimension;
     private final ResourceLocation worldDataId;
     private final CompoundTag data;
 
-    /**
-     * 客户端处理器。在客户端设置阶段注入。
-     * 专用服务端上为 null，handle 方法会安全跳过。
-     */
-    public static BiConsumer<PacketSyncWorldData, NetworkEvent.Context> CLIENT_HANDLER = null;
+    /** 客户端处理器（客户端 setup 注入）；专用服务端为 null。 */
+    @Nullable
+    public static BiConsumer<PacketSyncWorldData, IPayloadContext> CLIENT_HANDLER = null;
 
     public PacketSyncWorldData(ResourceLocation dimension, ResourceLocation worldDataId, CompoundTag data) {
         this.dimension = dimension;
@@ -35,30 +51,26 @@ public class PacketSyncWorldData {
         this.data = data;
     }
 
-    public ResourceLocation getDimension() { return dimension; }
-    public ResourceLocation getWorldDataId() { return worldDataId; }
-    public CompoundTag getData() { return data; }
-
-    public static void encode(PacketSyncWorldData packet, FriendlyByteBuf buf) {
-        buf.writeResourceLocation(packet.dimension);
-        buf.writeResourceLocation(packet.worldDataId);
-        buf.writeNbt(packet.data);
+    public ResourceLocation getDimension() {
+        return dimension;
     }
 
-    public static PacketSyncWorldData decode(FriendlyByteBuf buf) {
-        ResourceLocation dimension = buf.readResourceLocation();
-        ResourceLocation worldDataId = buf.readResourceLocation();
-        CompoundTag data = buf.readNbt();
-        return new PacketSyncWorldData(dimension, worldDataId, data);
+    public ResourceLocation getWorldDataId() {
+        return worldDataId;
     }
 
-    public static void handle(PacketSyncWorldData packet, Supplier<NetworkEvent.Context> contextSupplier) {
-        NetworkEvent.Context context = contextSupplier.get();
-        context.enqueueWork(() -> {
-            if (CLIENT_HANDLER != null) {
-                CLIENT_HANDLER.accept(packet, context);
-            }
-        });
-        context.setPacketHandled(true);
+    public CompoundTag getData() {
+        return data;
+    }
+
+    public static void handle(PacketSyncWorldData payload, IPayloadContext ctx) {
+        if (CLIENT_HANDLER != null) {
+            CLIENT_HANDLER.accept(payload, ctx);
+        }
+    }
+
+    @Override
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 }

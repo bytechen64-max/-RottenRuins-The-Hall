@@ -52,7 +52,7 @@ public class AcidBallProjectile extends AbstractCorruptionProjectile implements 
         var owner = this.getOwner();
         if (owner instanceof LivingEntity livingOwner &&!(CorruptionSkillUtil.isCorruptionAlly(target))) {
             target.hurt(target.damageSources().mobAttack(livingOwner), 5.0F);
-            CorruptionSkillUtil.stackEffect(target, CorruptionEffects.FEAR.get(), 40, 0);
+            CorruptionSkillUtil.stackEffect(target, CorruptionEffects.FEAR, 40, 0);
         }
     }
 }

@@ -21,6 +21,7 @@ import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL30;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 /**
  * 黑洞渲染器：半径 {@code SPHERE_RADIUS·Rs} 的 UV 球网格 + 光线追踪引力透镜着色器，
@@ -32,6 +33,7 @@ public class BlackHoleRenderer extends EntityRenderer<BlackHoleEntity> {
     private static final ResourceLocation DUMMY = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
     /** 球体半径（以 Rs 计），只决定透镜可见范围：盘面恒为 2·Rs，放大球体只放大外围折射扭曲区。 */
+    private static final float SPHERE_RADIUS = 10.0f;
 
     // Per-frame scene-copy texture（与 ShockwaveRenderer 相同的 blit 方案）
     private static int copyTex = -1, copyFbo = -1;
@@ -77,7 +79,7 @@ public class BlackHoleRenderer extends EntityRenderer<BlackHoleEntity> {
         // 缩放同时乘进 modelView 并作为球体半径传给着色器，透镜包络才会跟着一起缩放。
         float scale = lifeScale(e);
         if (scale <= 0.0005f) return;
-        float sphereR = 10.0f * Rs * scale;
+        float sphereR = SPHERE_RADIUS * Rs * scale;
 
         // ps 已含相机旋转并平移到世界原点，这里平移到实体位置 → pose 即视图空间模型矩阵。
         ps.pushPose();
@@ -202,8 +204,7 @@ public class BlackHoleRenderer extends EntityRenderer<BlackHoleEntity> {
         RenderSystem.bindTexture(copyTex);
 
         Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.getBuilder();
-        buf.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
         for (int la = 0; la < SPHERE_LAT; la++)
             for (int lo = 0; lo < SPHERE_LON; lo++) {
                 float[] a = SPHERE_V[la][lo], b = SPHERE_V[la][lo + 1];
@@ -211,7 +212,7 @@ public class BlackHoleRenderer extends EntityRenderer<BlackHoleEntity> {
                 vert(buf, modelView, a); vert(buf, modelView, c); vert(buf, modelView, b);
                 vert(buf, modelView, b); vert(buf, modelView, c); vert(buf, modelView, d);
             }
-        tess.end();
+        BufferUploader.drawWithShader(buf.build());
 
         RenderSystem.activeTexture(GL13.GL_TEXTURE0);
         RenderSystem.bindTexture(prev);
@@ -221,7 +222,7 @@ public class BlackHoleRenderer extends EntityRenderer<BlackHoleEntity> {
     }
 
     private static void vert(BufferBuilder buf, Matrix4f modelView, float[] p) {
-        buf.vertex(modelView, p[0], p[1], p[2]).color(1f, 1f, 1f, 1f).normal(0f, 1f, 0f).endVertex();
+        buf.addVertex(modelView, p[0], p[1], p[2]).setColor(1f, 1f, 1f, 1f).setNormal(0f, 1f, 0f);
     }
 
     @Override public ResourceLocation getTextureLocation(BlackHoleEntity e) { return DUMMY; }

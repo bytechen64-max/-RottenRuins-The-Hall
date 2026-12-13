@@ -233,9 +233,9 @@ public final class DifficultySigilMesh {
 
     private static void vertex(BufferBuilder builder, float x, float y,
                                float radialCoord, float phase) {
-        builder.vertex(x, y, 0.0F)
-                .uv(radialCoord, phase)
-                .endVertex();
+        builder.addVertex(x, y, 0.0F)
+                .setUv(radialCoord, phase)
+                ;
     }
 
     /** 把角度折到 [-π, π]。 */

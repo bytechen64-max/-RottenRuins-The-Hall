@@ -3,7 +3,7 @@ package org.bytechen.rottenruins.datagen.gen;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.worldgen.BootstapContext;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.data.worldgen.placement.VegetationPlacements;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.Music;
@@ -44,7 +44,7 @@ public class HallBiomeData {
     /**
      * 在 datagen 的 bootstrap 阶段注册群系。
      */
-    public static void bootstrap(BootstapContext<Biome> context) {
+    public static void bootstrap(BootstrapContext<Biome> context) {
         HolderGetter<PlacedFeature> placedFeatures = context.lookup(Registries.PLACED_FEATURE);
         HolderGetter<ConfiguredWorldCarver<?>> configuredCarvers = context.lookup(Registries.CONFIGURED_CARVER);
 
@@ -146,7 +146,7 @@ public class HallBiomeData {
                 .ambientMoodSound(new AmbientMoodSettings(
                         SoundEvents.AMBIENT_SOUL_SAND_VALLEY_MOOD, 6000, 8, 2.0D))
                 .backgroundMusic(new Music(
-                        SoundEventRegistry.BIOME_MUSIC.getHolder().orElseThrow(),
+                        SoundEventRegistry.BIOME_MUSIC,
                         600,
                         2400,
                         true
@@ -223,7 +223,7 @@ public class HallBiomeData {
                         SoundEvents.AMBIENT_SOUL_SAND_VALLEY_MOOD, 6000, 8, 2.0D))
                 // 背景音乐：使用自定义群系音乐
                 .backgroundMusic(new Music(
-                        SoundEventRegistry.BIOME_MUSIC.getHolder().orElseThrow(),
+                        SoundEventRegistry.BIOME_MUSIC,
                         600,
                         2400,
                         true

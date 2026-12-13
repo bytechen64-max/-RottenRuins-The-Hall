@@ -24,7 +24,7 @@ public interface ISlashWeapon {
     }
     default float slashDamage(SlashContext context, LivingEntity target) {
         return ((float) context.player().getAttributeValue(Attributes.ATTACK_DAMAGE)
-                + EnchantmentHelper.getDamageBonus(context.stack(), target.getMobType())) * context.spec().damageMultiplier();
+                + enchantDamage(context, target)) * context.spec().damageMultiplier();
     }
     default boolean allowsSlashCriticals(SlashContext context) { return true; }
     default float slashCriticalMultiplier(SlashContext context, LivingEntity target) { return 1.5F; }
@@ -37,7 +37,7 @@ public interface ISlashWeapon {
     default float slashCriticalDamage(SlashContext context, LivingEntity target, float normalDamage, float multiplier) {
         if (normalDamage <= 0) return normalDamage;
         float bonus = Math.min(normalDamage, Math.max(0,
-                EnchantmentHelper.getDamageBonus(context.stack(), target.getMobType()) * context.spec().damageMultiplier()));
+                enchantDamage(context, target) * context.spec().damageMultiplier()));
         return (normalDamage - bonus) * multiplier + bonus;
     }
     default net.minecraft.sounds.SoundEvent slashCriticalSound(SlashContext context) {
@@ -52,4 +52,16 @@ public interface ISlashWeapon {
     default void onSlashMiss(SlashContext context) {}
     default void onSlashEnd(SlashContext context, int successfulHits) {}
     default void onSlashCancelled(SlashContext context) {}
+    /**
+     * 1.21.1：EnchantmentHelper#getDamageBonus(ItemStack, MobType) 与 MobType/getMobType() 均已删除。
+     * 等价做法：modifyDamage(ServerLevel, tool, entity, damageSource, base) 以 base = 0 调用，
+     * 返回值即"附魔贡献的额外伤害"（Sharpness 等 ADD_VALUE 型附魔与旧 getDamageBonus 逐值一致）。
+     * <p>客户端无 ServerLevel → 返回 0，与旧实现在客户端的表现一致（HUD 预览不叠附魔）。
+     */
+    private static float enchantDamage(SlashContext context, LivingEntity target) {
+        return context.player().level() instanceof net.minecraft.server.level.ServerLevel serverLevel
+                ? EnchantmentHelper.modifyDamage(serverLevel, context.stack(), target,
+                        context.player().damageSources().playerAttack(context.player()), 0.0F)
+                : 0.0F;
+    }
 }

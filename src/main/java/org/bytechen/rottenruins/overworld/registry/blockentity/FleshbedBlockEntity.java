@@ -14,7 +14,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.world.ForgeChunkManager;
+import org.bytechen.rottenruins.event.impl.FleshbedRitualTickets;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.gameplay.story.StoryFonts;
 import org.bytechen.rottenruins.gameplay.story.StoryText;
@@ -115,7 +115,7 @@ public final class FleshbedBlockEntity extends BlockEntity {
         initiator = player.getUUID();
         session = UUID.randomUUID();
         ritualTicks = selected.story().durationTicks();
-        storySnapshot = StoryPacketCodec.encode(selected.story(), startTime, session);
+        storySnapshot = StoryPacketCodec.encode(selected.story(), startTime, session, server.registryAccess());
         StoryDirector.commit(player, selected);
         setChanged();
         forceChunks(server, true);
@@ -143,18 +143,18 @@ public final class FleshbedBlockEntity extends BlockEntity {
         return true;
     }
 
-    public static List<Component> storyPages() {
+    public static List<Component> storyPages(net.minecraft.core.HolderLookup.Provider registries) {
         var definition = StoryCatalog.snapshot().stories().get(net.minecraft.resources.ResourceLocation.parse("rotten_ruins:fleshbed"));
         if (definition == null) return List.of();
         return definition.pages().stream().map(page -> {
-            var text = Component.Serializer.fromJson(page.textJson());
+            var text = Component.Serializer.fromJson(page.textJson(), registries);
             return (Component) (page.font() == null ? text : text.withStyle(style -> style.withFont(page.font())));
         }).toList();
     }
 
     private void showStory(ServerPlayer player) {
         if (storySnapshot != null) ForgeStoryServices.sendEncoded(player, storySnapshot);
-        else StoryText.timedSequence(player, storyPages(), PAGE_TICKS, startTime, session);
+        else StoryText.timedSequence(player, storyPages(player.registryAccess()), PAGE_TICKS, startTime, session);
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, FleshbedBlockEntity bed) {
@@ -204,7 +204,7 @@ public final class FleshbedBlockEntity extends BlockEntity {
             if (pillar == null) continue;
             BlockPos spawn = findSpawn(server, pillar, i);
             if (spawn == null) continue;
-            pillar.finalizeSpawn(server, server.getCurrentDifficultyAt(spawn), MobSpawnType.TRIGGERED, null, null);
+            net.neoforged.neoforge.event.EventHooks.finalizeMobSpawn(pillar, server, server.getCurrentDifficultyAt(spawn), MobSpawnType.TRIGGERED, null);
             pillar.setPersistenceRequired();
             if (server.addFreshEntity(pillar)) {
                 spawnedMask |= 1 << i;
@@ -239,7 +239,7 @@ public final class FleshbedBlockEntity extends BlockEntity {
     private void forceChunks(ServerLevel server, boolean add) {
         for (int x = (worldPosition.getX() - 6) >> 4; x <= (worldPosition.getX() + 6) >> 4; x++) {
             for (int z = (worldPosition.getZ() - 6) >> 4; z <= (worldPosition.getZ() + 6) >> 4; z++) {
-                ForgeChunkManager.forceChunk(server, HallMod.MODID, worldPosition, x, z, add, true);
+                FleshbedRitualTickets.FLESHBED_TICKETS.forceChunk(server, worldPosition, x, z, add, true);
             }
         }
     }
@@ -255,8 +255,8 @@ public final class FleshbedBlockEntity extends BlockEntity {
         player.displayClientMessage(Component.translatable("rotten_ruins.fleshbed." + suffix, args), true);
     }
 
-    @Override protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
+    @Override protected void saveAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
         tag.putInt("Fed", fed);
         tag.putLong("StartTime", startTime);
         tag.putBoolean("Completed", completed);
@@ -270,8 +270,8 @@ public final class FleshbedBlockEntity extends BlockEntity {
         if (session != null) tag.putUUID("StorySession", session);
     }
 
-    @Override public void load(CompoundTag tag) {
-        super.load(tag);
+    @Override public void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         fed = Math.max(0, Math.min(FOOD_REQUIRED, tag.getInt("Fed")));
         startTime = tag.contains("StartTime") ? tag.getLong("StartTime") : -1;
         completed = tag.getBoolean("Completed");

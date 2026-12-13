@@ -4,7 +4,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.worldgen.BootstapContext;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -74,7 +74,7 @@ public final class HallFeatureData {
 
     private HallFeatureData() {}
 
-    public static void bootstrapConfiguredFeatures(BootstapContext<ConfiguredFeature<?, ?>> context) {
+    public static void bootstrapConfiguredFeatures(BootstrapContext<ConfiguredFeature<?, ?>> context) {
         HolderGetter<Feature<?>> features = context.lookup(Registries.FEATURE);
 
         context.register(HALL_TREE, configured(context, features,
@@ -97,7 +97,7 @@ public final class HallFeatureData {
      */
     @SuppressWarnings("unchecked")
     private static <C extends FeatureConfiguration> ConfiguredFeature<?, ?> configured(
-            BootstapContext<ConfiguredFeature<?, ?>> context,
+            BootstrapContext<ConfiguredFeature<?, ?>> context,
             HolderGetter<Feature<?>> features,
             Feature<C> feature,
             C config) {
@@ -113,7 +113,7 @@ public final class HallFeatureData {
         return new ConfiguredFeature<>(holder.value(), config);
     }
 
-    public static void bootstrapPlacedFeatures(BootstapContext<PlacedFeature> context) {
+    public static void bootstrapPlacedFeatures(BootstrapContext<PlacedFeature> context) {
         HolderGetter<ConfiguredFeature<?, ?>> configured = context.lookup(Registries.CONFIGURED_FEATURE);
 
         // 必须保留 InSquarePlacement：否则多次尝试会挤在区块中心，树冠互相穿插糊成一片；
@@ -128,25 +128,29 @@ public final class HallFeatureData {
         context.register(HALL_GRASS_PATCHES, placed(configured, HALL_GRASS_PATCH, List.of(
                 CountPlacement.of(8),
                 InSquarePlacement.spread(),
-                HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES))));
+                HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES),
+                BiomeFilter.biome())));
 
         // 花是点缀，数量刻意压低；每次仍撒 48 格，所以单丛依然是成簇的
         context.register(HALL_FLOWER_PATCHES, placed(configured, HALL_FLOWER_PATCH, List.of(
                 CountPlacement.of(1),
                 InSquarePlacement.spread(),
-                HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES))));
+                HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES),
+                BiomeFilter.biome())));
 
         // 藤蔓地物只播一格作为种子，之后由 HallVineBlock 的 randomTick 逐节生长
         // （上限 MAX_DOWN_HEIGHT = 10 / MAX_UP_HEIGHT = 4），所以数量压到最低。
         context.register(HALL_VINES_DOWN, placed(configured, HALL_VINE_DOWN, List.of(
                 CountPlacement.of(1),
                 InSquarePlacement.spread(),
-                HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES))));
+                HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES),
+                BiomeFilter.biome())));
 
         context.register(HALL_VINES_UP, placed(configured, HALL_VINE_UP, List.of(
                 CountPlacement.of(2),
                 InSquarePlacement.spread(),
-                HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES))));
+                HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES),
+                BiomeFilter.biome())));
     }
 
     private static PlacedFeature placed(

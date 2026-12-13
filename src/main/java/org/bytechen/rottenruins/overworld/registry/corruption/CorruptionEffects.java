@@ -3,9 +3,9 @@ package org.bytechen.rottenruins.overworld.registry.corruption;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import org.bytechen.rottenruins.HallMod;
 
 /**
@@ -17,51 +17,53 @@ import org.bytechen.rottenruins.HallMod;
 public class CorruptionEffects {
 
     public static final DeferredRegister<MobEffect> EFFECTS =
-            DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, HallMod.MODID);
+            DeferredRegister.create(BuiltInRegistries.MOB_EFFECT, HallMod.MODID);
 
     /** 腐化（周期真伤占位）。 */
-    public static final RegistryObject<MobEffect> CORRUPTION = EFFECTS.register("corruption",
+    public static final DeferredHolder<MobEffect, MobEffect> CORRUPTION = EFFECTS.register("corruption",
             () -> new MobEffect(MobEffectCategory.HARMFUL, 0x6B3FA0) {
                 @Override
-                public boolean isDurationEffectTick(int duration, int amplifier) {
+                public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
                     int interval = 60 >> amplifier;
                     return interval <= 0 || duration % interval == 0;
                 }
 
                 @Override
-                public void applyEffectTick(LivingEntity entity, int amplifier) {
+                public boolean applyEffectTick(LivingEntity entity, int amplifier) {
                     entity.hurt(entity.damageSources().magic(), 1.0F + amplifier * 0.5F);
+                    return true;
                 }
             });
 
     /** 裂解（占位：无 tick 效果）。 */
-    public static final RegistryObject<MobEffect> LYSIS = EFFECTS.register("lysis",
+    public static final DeferredHolder<MobEffect, MobEffect> LYSIS = EFFECTS.register("lysis",
             () -> new MobEffect(MobEffectCategory.HARMFUL, 0x9B2E2E) { });
 
     /** 绝望 / 瘴气（占位）。 */
-    public static final RegistryObject<MobEffect> MIASMA = EFFECTS.register("miasma",
+    public static final DeferredHolder<MobEffect, MobEffect> MIASMA = EFFECTS.register("miasma",
             () -> new MobEffect(MobEffectCategory.HARMFUL, 0x3A2B4A) { });
 
     /** 硬化（占位）。 */
-    public static final RegistryObject<MobEffect> SCLEROSIS = EFFECTS.register("sclerosis",
+    public static final DeferredHolder<MobEffect, MobEffect> SCLEROSIS = EFFECTS.register("sclerosis",
             () -> new MobEffect(MobEffectCategory.BENEFICIAL, 0x8A7A5A) { });
 
     /** 流血（周期扣血）。 */
-    public static final RegistryObject<MobEffect> BLEEDING = EFFECTS.register("bleeding",
+    public static final DeferredHolder<MobEffect, MobEffect> BLEEDING = EFFECTS.register("bleeding",
             () -> new MobEffect(MobEffectCategory.HARMFUL, 0xAA0000) {
                 @Override
-                public boolean isDurationEffectTick(int duration, int amplifier) {
+                public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
                     int interval = 40 >> amplifier;
                     return interval <= 0 || duration % interval == 0;
                 }
 
                 @Override
-                public void applyEffectTick(LivingEntity entity, int amplifier) {
+                public boolean applyEffectTick(LivingEntity entity, int amplifier) {
                     entity.hurt(entity.damageSources().magic(), 1.0F);
+                    return true;
                 }
             });
 
     /** 恐惧（占位）。 */
-    public static final RegistryObject<MobEffect> FEAR = EFFECTS.register("fear",
+    public static final DeferredHolder<MobEffect, MobEffect> FEAR = EFFECTS.register("fear",
             () -> new MobEffect(MobEffectCategory.HARMFUL, 0x1B1B2F) { });
 }

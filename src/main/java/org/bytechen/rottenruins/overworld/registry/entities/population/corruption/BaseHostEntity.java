@@ -119,7 +119,7 @@ public abstract class BaseHostEntity extends BaseCorruptionEntity {
                 .shoot(this.level(), this, target, 0.85F, CorruptionDart.RED, 0.22F, true)
                 .setDamage(spitDamage)
                 .setMaxLifetime(80)
-                .setHitEffect(CorruptionEffects.CORRUPTION.get(), 120, 0);
+                .setHitEffect(CorruptionEffects.CORRUPTION, 120, 0);
         this.level().addFreshEntity(dart);
 
         spitTimer = spitCooldown;

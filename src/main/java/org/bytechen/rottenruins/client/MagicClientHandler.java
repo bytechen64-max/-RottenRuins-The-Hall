@@ -6,11 +6,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.settings.KeyConflictContext;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.TickEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.bytechen.rottenruins.client.gui.MagicScreen;
 import org.bytechen.rottenruins.client.gui.SpellLoadoutScreen;
 import org.bytechen.rottenruins.client.gui.SpellWheelScreen;
@@ -67,16 +67,16 @@ public final class MagicClientHandler {
 
     /** 注册到 Forge 总线。在 {@code ClientPacketHandlers.init()} 里调用。 */
     public static void register() {
-        MinecraftForge.EVENT_BUS.addListener(MagicClientHandler::onClientTick);
-        MinecraftForge.EVENT_BUS.addListener(MagicClientHandler::onInteraction);
-        MinecraftForge.EVENT_BUS.addListener(MagicClientHandler::onScroll);
+        NeoForge.EVENT_BUS.addListener(MagicClientHandler::onClientTick);
+        NeoForge.EVENT_BUS.addListener(MagicClientHandler::onInteraction);
+        NeoForge.EVENT_BUS.addListener(MagicClientHandler::onScroll);
     }
 
     /**
      * R 同时也是原版「交换副手」键：轮盘可用时按住 R 要吞掉交换副手，否则每次开轮盘都会顺手换掉副手物品。
      * 右键不在这里拦截 —— 释放完全交给法杖的原版使用生命周期，蓄力就是按住右键。
      */
-    private static void onInteraction(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+    private static void onInteraction(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
         if (event.getKeyMapping() != mc.options.keySwapOffhand || !OPEN_WHEEL.isDown()) {
             return;
@@ -87,15 +87,15 @@ public final class MagicClientHandler {
     }
 
     /** 按住左 Alt 滚轮：在轮盘方位之间快捷换法术（只换选中，不释放）。 */
-    private static void onScroll(net.minecraftforge.client.event.InputEvent.MouseScrollingEvent event) {
+    private static void onScroll(net.neoforged.neoforge.client.event.InputEvent.MouseScrollingEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.player == null || !Screen.hasAltDown()) {
             return;
         }
-        if (!WheelData.holdingStaff() || event.getScrollDelta() == 0.0D) {
+        if (!WheelData.holdingStaff() || event.getScrollDeltaY() == 0.0D) {
             return;
         }
-        if (cycleSelection(event.getScrollDelta() > 0.0D ? -1 : 1)) {
+        if (cycleSelection(event.getScrollDeltaY() > 0.0D ? -1 : 1)) {
             event.setCanceled(true);
         }
     }
@@ -126,10 +126,7 @@ public final class MagicClientHandler {
         }
     }
 
-    private static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
-            return;
-        }
+    private static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
 
         while (OPEN_MAGIC.consumeClick()) {

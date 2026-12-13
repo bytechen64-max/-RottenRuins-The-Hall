@@ -12,7 +12,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobType;
+import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
@@ -28,7 +28,6 @@ import org.bytechen.rottenruins.core.magic.model.SpellDefinition;
 import org.bytechen.rottenruins.utils.EntityChooseUtil;
 import org.bytechen.rottenruins.utils.SpellDamageUtil;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -58,8 +57,8 @@ public class PurifyingLight extends CMagicBaseItem {
                 level.sendParticles(ParticleTypes.END_ROD,
                         victim.getX(), victim.getY() + victim.getBbHeight() * 0.5d, victim.getZ(),
                         16, 0.4d, 0.7d, 0.4d, 0.02d);
-            } else if (victim instanceof Monster || victim.getMobType() == MobType.UNDEAD) {
-                boolean undead = victim.getMobType() == MobType.UNDEAD;
+            } else if (victim instanceof Monster || victim.getType().is(EntityTypeTags.UNDEAD)) {
+                boolean undead = victim.getType().is(EntityTypeTags.UNDEAD);
                 float base = undead ? baseDamage() * 1.75f : baseDamage();
                 float damage = MagicStats.spellDamage(caster, stack, victim, null, base);
                 SpellDamageUtil.hurt(victim, stack, caster, damage);
@@ -100,7 +99,7 @@ public class PurifyingLight extends CMagicBaseItem {
     private static void restore(LivingEntity target, float healing) {
         target.heal(healing);
         for (MobEffectInstance effect : List.copyOf(target.getActiveEffects())) {
-            if (effect.getEffect().getCategory() == MobEffectCategory.HARMFUL) {
+            if (effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) {
                 target.removeEffect(effect.getEffect());
             }
         }

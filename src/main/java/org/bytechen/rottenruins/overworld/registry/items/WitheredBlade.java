@@ -37,7 +37,7 @@ public final class WitheredBlade extends SwordItem implements ISlashWeapon {
 
     public WitheredBlade() {
         // 与钻石剑完全一致：基础攻击 3 + 材质 3 → 面板 7，攻速 -2.4。
-        super(Tiers.DIAMOND, 3, -2.4F, new Item.Properties());
+        super(Tiers.DIAMOND, new Item.Properties().attributes(SwordItem.createAttributes(Tiers.DIAMOND, 3, -2.4F)));
     }
 
     @Override
@@ -79,8 +79,8 @@ public final class WitheredBlade extends SwordItem implements ISlashWeapon {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        super.appendHoverText(stack, level, tooltip, flag);
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, tooltip, flag);
         tooltip.add(Component.translatable("tooltip.rotten_ruins.withered_blade").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.rotten_ruins.withered_blade.skulls").withStyle(ChatFormatting.DARK_AQUA));
     }

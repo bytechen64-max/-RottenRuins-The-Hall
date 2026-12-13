@@ -1,19 +1,14 @@
 pluginManagement {
     repositories {
+        mavenLocal()
         gradlePluginPortal()
-        maven {
-            name = 'MinecraftForge'
-            url = 'https://maven.minecraftforge.net/'
-        }
-        maven {
-            name = 'ParchmentMC'
-            url = 'https://maven.parchmentmc.org/'
-        }
+        mavenCentral()
+        maven { url = 'https://maven.neoforged.net/releases' }
     }
 }
 
 plugins {
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.7.0'
+    // toolchain 自动下载：本机已有 JDK 21，正常情况下不会触发下载；
+    // 离线/不可达时由 gradle.properties 的 org.gradle.java.installations.paths 兜底。
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.8.0'
 }
-
-rootProject.name = 'RottenRuinsSplendiding'

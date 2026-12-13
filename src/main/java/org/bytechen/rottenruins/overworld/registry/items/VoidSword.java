@@ -1,18 +1,18 @@
 package org.bytechen.rottenruins.overworld.registry.items;
 
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Multimap;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.common.ForgeMod;
 import org.bytechen.rottenruins.api.IBlockingWeapon;
 import org.bytechen.rottenruins.api.ICustomOutline;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
@@ -31,29 +31,28 @@ import java.util.Map;
 public class VoidSword extends SwordItem implements ICustomOutline, IBlockingWeapon {
 
     public VoidSword() {
-        super(Tiers.NETHERITE, 8, -2.4f, new Item.Properties().fireResistant());
+        super(Tiers.NETHERITE, new Item.Properties().fireResistant().attributes(SwordItem.createAttributes(Tiers.NETHERITE, 8, -2.4f)).component(net.minecraft.core.component.DataComponents.UNBREAKABLE, new net.minecraft.world.item.component.Unbreakable(false)));
     }
 
     /** 攻击距离加成（格）：{@code forge:entity_reach} 默认 3.0、上限 1024，100 是合法普通值。 */
     public static final double ATTACK_REACH_BONUS = 100.0D;
 
-    /** 修饰符 UUID 必须是固定字面量：不同存档/端上同名同 id 才不会被原版当成两个修饰符叠加。 */
-    private static final java.util.UUID REACH_MODIFIER_UUID =
-            java.util.UUID.fromString("8f1c4b2a-7d63-4e59-9a0f-3c6b51d2e7a4");
+    /**
+     * 修饰符 id 必须是固定字面量：不同存档/端上同名同 id 才不会被原版当成两个修饰符叠加。
+     * （1.21.1 的 {@code AttributeModifier} 第一参由 UUID 改为 ResourceLocation，语义仍是"稳定唯一标识"。）
+     */
+    private static final ResourceLocation REACH_MODIFIER_ID =
+            ResourceLocation.fromNamespaceAndPath("rotten_ruins", "void_sword/reach");
     /** 只改主手（{@code MAINHAND}）：放副手不该给玩家 100 格攻击距离，其它槽位原样返回 {@code super}。 */
     @Override
-    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
-        Multimap<Attribute, AttributeModifier> original = super.getDefaultAttributeModifiers(slot);
-        if (slot != EquipmentSlot.MAINHAND) return original;
-
-        HashMultimap<Attribute, AttributeModifier> dynamic = HashMultimap.create();
-        for (Map.Entry<Attribute, AttributeModifier> entry : original.entries()) {
-            dynamic.put(entry.getKey(), entry.getValue());
+    public ItemAttributeModifiers getDefaultAttributeModifiers(ItemStack stack) {
+        ItemAttributeModifiers original = super.getDefaultAttributeModifiers(stack);
+        ItemAttributeModifiers.Builder builder = ItemAttributeModifiers.builder();
+        for (ItemAttributeModifiers.Entry entry : original.modifiers()) {
+            builder.add(entry.attribute(), entry.modifier(), entry.slot());
         }
-        dynamic.put(ForgeMod.ENTITY_REACH.get(), new AttributeModifier(
-                REACH_MODIFIER_UUID, "Void sword reach", ATTACK_REACH_BONUS,
-                AttributeModifier.Operation.ADDITION));
-        return dynamic;
+        builder.add(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE , new AttributeModifier(REACH_MODIFIER_ID, ATTACK_REACH_BONUS, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+        return builder.build();
     }
 
     // 描边：{@code outlineShaderKey() = "gradient"} 切到 ColorMode 1，主副色之间按 sin 反复插值并随时间滚动。
@@ -93,7 +92,6 @@ public class VoidSword extends SwordItem implements ICustomOutline, IBlockingWea
 
     @Override public Component getName(ItemStack stack) { return Component.translatable(this.getDescriptionId(stack)); }
     @Override public boolean isDamageable(ItemStack stack) { return false; }
-    @Override public boolean canBeDepleted() { return false; }
     @Override public boolean hasCraftingRemainingItem(ItemStack stack) { return true; }
     @Override public ItemStack getCraftingRemainingItem(ItemStack itemStack) {
         ItemStack r = itemStack.copy(); r.setCount(1); return r;

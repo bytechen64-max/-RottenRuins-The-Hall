@@ -1,5 +1,6 @@
 package org.bytechen.rottenruins.overworld.registry.entities.population.magic;
 
+import net.minecraft.network.syncher.SynchedEntityData;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -21,7 +22,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.gameplay.magic.stats.MagicStats;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.RegisterItem;
@@ -276,14 +276,12 @@ public class SpearOfJudgmentEntity extends Projectile implements ItemSupplier {
 
     /** 本实体没有任何需要同步的字段：位置靠位置包，渲染靠固定贴图。 */
     @Override
-    public void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
     @Override
     public void addAdditionalSaveData(@NotNull CompoundTag tag) {
         super.addAdditionalSaveData(tag);
@@ -293,7 +291,7 @@ public class SpearOfJudgmentEntity extends Projectile implements ItemSupplier {
         tag.putDouble(TAG_REMAINING, remaining);
         tag.putFloat(TAG_DAMAGE_SCALE, damageScale);
         if (!spellStack.isEmpty()) {
-            tag.put(TAG_SPELL, spellStack.save(new CompoundTag()));
+            tag.put(TAG_SPELL, spellStack.saveOptional(registryAccess()));
         }
     }
 
@@ -310,7 +308,7 @@ public class SpearOfJudgmentEntity extends Projectile implements ItemSupplier {
             damageScale = tag.getFloat(TAG_DAMAGE_SCALE);
         }
         if (tag.contains(TAG_SPELL)) {
-            spellStack = ItemStack.of(tag.getCompound(TAG_SPELL));
+            spellStack = ItemStack.parseOptional(registryAccess(), tag.getCompound(TAG_SPELL));
         }
     }
 

@@ -15,6 +15,7 @@ import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skil
 import org.joml.Matrix4f;
 
 import java.util.List;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 /**
  * 陨石自定义渲染器 —— 程序化水滴多面体 + 平滑拖尾光带。
@@ -29,12 +30,17 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
     private static final int RINGS = 20;
     private static final int SEGMENTS = 14;
     private static final int RING_SEGMENTS = 48;
+    private static final float DROP_HEIGHT = 1.6f;
+    private static final float DROP_MAX_RADIUS = 0.38f;
 
     /** 二十面体包围半径（明显大于水滴本体，确保边框清晰可见） */
     private static final float ICOSA_RADIUS = 1.0f;
     /** 边框线的视觉粗细（世界单位） */
     private static final float EDGE_THICKNESS = 0.025f;
     /** 二十面体自转速度（弧度/tick） */
+    private static final float ICOSA_SPIN_X = 0.03f;
+    private static final float ICOSA_SPIN_Y = 0.05f;
+    private static final float ICOSA_SPIN_Z = 0.02f;
 
     /** 总 fade 持续时间 = 30展开 + 60保持 + 20收缩 + 60停留 */
     private static final int FADE_TOTAL = 170;
@@ -68,7 +74,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
     private static float dropRadius(float t) {
         double sinVal = Math.sin(Math.PI * t);
         double asymmetry = 0.7 + 0.3 * t;
-        return 0.38f * (float) (Math.pow(sinVal, 0.65) * asymmetry);
+        return DROP_MAX_RADIUS * (float) (Math.pow(sinVal, 0.65) * asymmetry);
     }
 
     // 预计算水滴网格顶点
@@ -76,7 +82,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
     private static void buildDropMesh() {
         for (int ring = 0; ring < RINGS; ring++) {
             float t = ring / (float) (RINGS - 1);
-            float y = (t - 0.5f) * 1.6f;
+            float y = (t - 0.5f) * DROP_HEIGHT;
             float r = dropRadius(t);
 
             for (int seg = 0; seg < SEGMENTS; seg++) {
@@ -180,7 +186,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
 
     private void renderDropBody(MeteoriteEntity entity, float partialTick, PoseStack poseStack) {
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -188,7 +194,6 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
         RenderSystem.depthMask(true);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         poseStack.pushPose();
 
@@ -219,7 +224,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
 
         poseStack.popPose();
 
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
 
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
@@ -230,7 +235,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
 
     private void renderIcosahedronBorder(MeteoriteEntity entity, float partialTick, PoseStack poseStack) {
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
@@ -254,7 +259,6 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
         // 缩放后的顶点厚度
         float thick = EDGE_THICKNESS * scale;
 
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         poseStack.pushPose();
 
@@ -266,9 +270,9 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
 
         // 二十面体自身旋转（基于实体年龄）
         float age = entity.tickCount + partialTick;
-        poseStack.mulPose(com.mojang.math.Axis.XP.rotation(age * 0.03f));
-        poseStack.mulPose(com.mojang.math.Axis.YP.rotation(age * 0.05f));
-        poseStack.mulPose(com.mojang.math.Axis.ZP.rotation(age * 0.02f));
+        poseStack.mulPose(com.mojang.math.Axis.XP.rotation(age * ICOSA_SPIN_X));
+        poseStack.mulPose(com.mojang.math.Axis.YP.rotation(age * ICOSA_SPIN_Y));
+        poseStack.mulPose(com.mojang.math.Axis.ZP.rotation(age * ICOSA_SPIN_Z));
 
         Matrix4f matrix = poseStack.last().pose();
 
@@ -316,7 +320,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
 
         poseStack.popPose();
 
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
 
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
@@ -399,7 +403,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
         if (trail.size() < 2) return;
 
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -408,7 +412,6 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
         RenderSystem.depthMask(true);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
         Vec3 forward = new Vec3(camera.getLookVector());
@@ -458,7 +461,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
             bufferVertex(buffer, matrix, v3, 1, 1, 1, alpha1);
         }
 
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
 
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
@@ -472,7 +475,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
         if (rings.isEmpty()) return;
 
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
@@ -481,7 +484,6 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
         RenderSystem.depthMask(true);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         Matrix4f matrix = poseStack.last().pose();
         Vec3 entityPos = entity.getPosition(partialTick);
@@ -529,7 +531,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
             }
         }
 
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
 
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
@@ -544,7 +546,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
         if (rings.isEmpty()) return;
 
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
@@ -552,7 +554,6 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
         RenderSystem.depthMask(false);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         Matrix4f matrix = poseStack.last().pose();
         Vec3 entityPos = entity.getPosition(partialTick);
@@ -594,7 +595,7 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
             }
         }
 
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
 
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
@@ -605,14 +606,14 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
     private static void addTriangle(BufferBuilder buffer, Matrix4f matrix,
                                     float[] a, float[] b, float[] c) {
         float r = 1f, g = 1f, blu = 1f, alpha = 1f;
-        buffer.vertex(matrix, a[0], a[1], a[2]).color(r, g, blu, alpha).endVertex();
-        buffer.vertex(matrix, b[0], b[1], b[2]).color(r, g, blu, alpha).endVertex();
-        buffer.vertex(matrix, c[0], c[1], c[2]).color(r, g, blu, alpha).endVertex();
+        buffer.addVertex(matrix, a[0], a[1], a[2]).setColor(r, g, blu, alpha);
+        buffer.addVertex(matrix, b[0], b[1], b[2]).setColor(r, g, blu, alpha);
+        buffer.addVertex(matrix, c[0], c[1], c[2]).setColor(r, g, blu, alpha);
     }
 
     private static void bufferVertex(BufferBuilder buffer, Matrix4f matrix,
                                      Vec3 v, float r, float g, float b, float a) {
-        buffer.vertex(matrix, (float) v.x, (float) v.y, (float) v.z).color(r, g, b, a).endVertex();
+        buffer.addVertex(matrix, (float) v.x, (float) v.y, (float) v.z).setColor(r, g, b, a);
     }
 
     private static void closeCap(BufferBuilder buffer, Matrix4f matrix, int ring, boolean bottom) {
@@ -639,9 +640,9 @@ public class MeteoriteRenderer extends EntityRenderer<MeteoriteEntity> {
                                        float x2, float y2, float z2,
                                        float x3, float y3, float z3) {
         float r = 1f, g = 1f, blu = 1f, alpha = 1f;
-        buffer.vertex(matrix, x1, y1, z1).color(r, g, blu, alpha).endVertex();
-        buffer.vertex(matrix, x2, y2, z2).color(r, g, blu, alpha).endVertex();
-        buffer.vertex(matrix, x3, y3, z3).color(r, g, blu, alpha).endVertex();
+        buffer.addVertex(matrix, x1, y1, z1).setColor(r, g, blu, alpha);
+        buffer.addVertex(matrix, x2, y2, z2).setColor(r, g, blu, alpha);
+        buffer.addVertex(matrix, x3, y3, z3).setColor(r, g, blu, alpha);
     }
 
     // 纹理位置（占位）

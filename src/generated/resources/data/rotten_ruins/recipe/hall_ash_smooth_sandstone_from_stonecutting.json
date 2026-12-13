@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "rotten_ruins:hall_sandstone"
+  },
+  "result": {
+    "id": "rotten_ruins:hall_ash_smooth_sandstone",
+    "count": 1
+  }
+}

@@ -26,8 +26,12 @@ import java.util.function.Consumer;
 public class ShockerEntity extends BaseRefactoredEntity {
 
     // C6 过载脉冲
+    private static final int PULSE_COOLDOWN = 200;
+    private static final int PULSE_WINDUP = 36;
     private static final double PULSE_RADIUS = 6.5;
+    private static final float PULSE_MIN_DAMAGE = 6.0F;
     private static final float PULSE_DAMAGE = 10.0F;
+    private static final double PULSE_MIN_RANGE = 2.5;
 
     private int pulseCooldown = 100;
     private int pulseWindup = -1;
@@ -112,7 +116,7 @@ public class ShockerEntity extends BaseRefactoredEntity {
         if (pulseWindup >= 0) {
             pulseWindup--;
 
-            float progress = 1.0F - (float) pulseWindup / 36;
+            float progress = 1.0F - (float) pulseWindup / PULSE_WINDUP;
             CorruptionSkillUtil.chargeIn(this, 3.0, 7, progress);
             if (this.tickCount % 4 == 0) CorruptionSkillUtil.chargeSmoke(this, 2);
 
@@ -136,9 +140,9 @@ public class ShockerEntity extends BaseRefactoredEntity {
         if (target == null || !target.isAlive()) return;
 
         double dist = Math.sqrt(this.distanceToSqr(target));
-        if (dist < 2.5) return;
+        if (dist < PULSE_MIN_RANGE) return;
 
-        pulseWindup = 36;
+        pulseWindup = PULSE_WINDUP;
     }
 
     /** 释放：全方位闪电环，造成真伤并附带短暂麻痹。 */
@@ -151,7 +155,7 @@ public class ShockerEntity extends BaseRefactoredEntity {
         List<LivingEntity> hits = CorruptionSkillUtil.findTargets(this, PULSE_RADIUS);
         for (LivingEntity target : hits) {
             if (org.bytechen.rottenruins.utils.combat.CorruptionDamageUtil.TrueHurt(
-                    this, target, 6.0F, PULSE_DAMAGE, 2, true)) {
+                    this, target, PULSE_MIN_DAMAGE, PULSE_DAMAGE, 2, true)) {
                 // 麻痹：短时强减速，让脉冲具备"命中即吃后续"的威胁
                 CorruptionSkillUtil.slow(target, 60, 3);
                 CorruptionSkillUtil.applyEffect(target, MobEffects.WEAKNESS, 60, 0);
@@ -162,6 +166,6 @@ public class ShockerEntity extends BaseRefactoredEntity {
 
         // 脉冲后进入硬直，给玩家反打窗口
         this.setDeltaMovement(Vec3.ZERO);
-        pulseCooldown = 200;
+        pulseCooldown = PULSE_COOLDOWN;
     }
 }

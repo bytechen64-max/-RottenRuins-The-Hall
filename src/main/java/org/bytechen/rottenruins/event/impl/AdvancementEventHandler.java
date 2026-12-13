@@ -1,15 +1,16 @@
 package org.bytechen.rottenruins.event.impl;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.advancement.RotAdvancementTriggers;
 import org.bytechen.rottenruins.advancement.SourceMilestoneTrigger;
 import org.bytechen.rottenruins.overworld.registry.RegisterItem;
 import org.bytechen.rottenruins.overworld.worldgen.HighPotentialChunks;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 成就 / 进度相关事件。
@@ -18,7 +19,7 @@ import org.bytechen.rottenruins.overworld.worldgen.HighPotentialChunks;
  * {@code org.bytechen.rottenruins.advancement}，进度数据由 datagen
  * （{@code AdvancementProviderData}）生成。以后新增判据时，按同一模式在这里补监听方法即可。</p>
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class AdvancementEventHandler {
 
     /**
@@ -39,8 +40,8 @@ public final class AdvancementEventHandler {
     }
 
     @SubscribeEvent
-    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if(event.phase==TickEvent.Phase.END && event.player instanceof ServerPlayer player && player.tickCount%20==0) {
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if(event.getEntity() instanceof ServerPlayer player && player.tickCount%20==0) {
             checkHighPotential(player);
         }
     }

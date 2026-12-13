@@ -4,7 +4,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.bytechen.rottenruins.network.NetworkHelper;
-import org.bytechen.rottenruins.network.all.UniversalPacket;
+import org.bytechen.rottenruins.network.all.UniversalPayload;
 import org.bytechen.rottenruins.network.all.tools.UniversalPacketData;
 import org.bytechen.rottenruins.overworld.registry.RegisterParticles;
 import org.bytechen.rottenruins.utils.entity.EntityParticleUtils;
@@ -30,7 +30,7 @@ public final class MeatBurstPacket {
     public static void sendBurst(Entity entity) {
         if (entity == null) return;
         if (!(entity.level() instanceof ServerLevel)) return;
-        NetworkHelper.sendToClient(entity, new UniversalPacket(ACTION, UniversalPacketData.ofInt(entity.getId())));
+        NetworkHelper.sendToClient(entity, new UniversalPayload(ACTION, UniversalPacketData.ofInt(entity.getId())));
     }
 
     /** 载荷类型不对时返回 0（不是合法实体 id，{@code Level#getEntity(0)} 为 null），调用方一个非正数判断即可挡掉。 */
@@ -39,7 +39,7 @@ public final class MeatBurstPacket {
         return data.getValue() instanceof Integer entityId ? entityId : 0;
     }
 
-    /** 两端共用的粒子配置。每次现建而不缓存：静态持有 {@code RegistryObject#get()} 的结果容易踩到 null。 */
+    /** 两端共用的粒子配置。每次现建而不缓存：静态持有 {@code DeferredHolder#get()} 的结果容易踩到 null。 */
     public static EntityParticleUtils.ParticleConfig burstConfig() {
         return EntityParticleUtils.builder()
                 .particle(RegisterParticles.MEAT.get())

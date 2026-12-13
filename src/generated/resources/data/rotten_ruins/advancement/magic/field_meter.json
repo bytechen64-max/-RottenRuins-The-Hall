@@ -1,0 +1,33 @@
+{
+  "parent": "rotten_ruins:magic",
+  "criteria": {
+    "obtain": {
+      "conditions": {
+        "items": [
+          {
+            "items": "rotten_ruins:simple_field_meter"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.rotten_ruins.magic/field_meter.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "rotten_ruins:simple_field_meter"
+    },
+    "title": {
+      "translate": "advancements.rotten_ruins.magic/field_meter.title"
+    }
+  },
+  "requirements": [
+    [
+      "obtain"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

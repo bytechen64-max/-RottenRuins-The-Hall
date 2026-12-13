@@ -6,9 +6,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionBlocks;
 import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionItems;
@@ -49,14 +49,14 @@ public class RegisterTab {
         }
     }
 
-    public static final RegistryObject<CreativeModeTab> MAIN_TAB = CREATIVE_MODE_TABS.register(
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN_TAB = CREATIVE_MODE_TABS.register(
             HallMod.MODID + "_tab",
             () -> SectionedCreativeModeTab.builder()
                     .title(Component.translatable("itemGroup." + HallMod.MODID + ".main"))
                     .icon(() -> new ItemStack(RegisterItem.EXAMPLE_ITEM.get()))
-                    .withBackgroundLocation(new ResourceLocation(HallMod.MODID,
+                    .backgroundTexture(ResourceLocation.fromNamespaceAndPath(HallMod.MODID,
                             "textures/gui/creative_inventory/tab_items.png"))
-                    .withTabsImage(new ResourceLocation(HallMod.MODID,
+                    .withTabsImage(ResourceLocation.fromNamespaceAndPath(HallMod.MODID,
                             "textures/gui/creative_inventory/tabs.png"))
                     .withLabelColor(0xBDCCDF)
                     .withSlotColor(0x40667A94)
@@ -76,6 +76,7 @@ public class RegisterTab {
                         RegisterItem.BONECRUSHER_SPAWN_EGG.get(),
                         RegisterItem.HEAVY_BOMB_SPAWN_EGG.get(),
                         RegisterItem.GRAVE_WARBLER_SPAWN_EGG.get(),
+                        RegisterItem.HEAVY_CRYSTAL_GUARDIAN_SPAWN_EGG.get(),
                         RegisterItem.RAMPART_SPAWN_EGG.get(),
                         RegisterItem.COLLAPSAR_SPAWN_EGG.get(),
                         RegisterItem.WINDING_COLUMN_SPAWN_EGG.get());
@@ -110,7 +111,7 @@ public class RegisterTab {
                         CorruptionItems.ORIGINAL_BUG_SPAWN_EGG.get());
                     })
 
-                    // ─────────────────────────── 材料（70） ───────────────────────────
+                    // ─────────────────────────── 材料（23） ───────────────────────────
                     .section(section("materials"), (params, output) -> {
 
                         items(output,
@@ -376,7 +377,7 @@ public class RegisterTab {
                         RegisterItem.INTRODUCTION.get());
                         // 再兜底收本命名空间里尚未归类的物品（example_item 是占位图标，不展示）
                         Set<Item> claimed = new LinkedHashSet<>();
-                        ForgeRegistries.ITEMS.getValues().stream()
+                        BuiltInRegistries.ITEM.stream()
                                 .filter(item -> item.builtInRegistryHolder().key().location()
                                         .getNamespace().equals(HallMod.MODID))
                                 .filter(item -> item != RegisterItem.EXAMPLE_ITEM.get())

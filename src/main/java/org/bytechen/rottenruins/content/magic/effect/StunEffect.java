@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
+import org.bytechen.rottenruins.event.impl.PersistentItemData;
 import org.bytechen.rottenruins.overworld.registry.effect.customEffect.CustomEffectBase;
 import org.bytechen.rottenruins.overworld.registry.effect.customEffect.CustomEffectCategory;
 import org.bytechen.rottenruins.overworld.registry.effect.customEffect.CustomEffectInstance;
@@ -59,10 +60,12 @@ public final class StunEffect extends CustomEffectBase {
                 entity instanceof Mob mob && mob.isNoAi()));
         entity.setDeltaMovement(Vec3.ZERO);
         if (entity instanceof Mob mob) {
-            CompoundTag data = entity.getPersistentData();
-            if (!data.getBoolean(TAG_STUNNED)) {
-                data.putBoolean(TAG_STUNNED, true);
-                data.putBoolean(TAG_WAS_NO_AI, mob.isNoAi());
+            // 1.21.1：Entity#getPersistentData() 已移除，统一走 PersistentItemData（Attachments.PERSISTENT_NBT）
+            if (!PersistentItemData.has(entity, TAG_STUNNED)) {
+                PersistentItemData.update(entity, tag -> {
+                    tag.putBoolean(TAG_STUNNED, true);
+                    tag.putBoolean(TAG_WAS_NO_AI, mob.isNoAi());
+                });
             }
             mob.setNoAi(true);
         }
@@ -114,7 +117,7 @@ public final class StunEffect extends CustomEffectBase {
 
     public static boolean isStunned(LivingEntity entity) {
         return LOCKS.containsKey(entity.getUUID())
-                || entity.getPersistentData().getBoolean(TAG_STUNNED);
+                || PersistentItemData.get(entity).getBoolean(TAG_STUNNED);
     }
 
     /**
@@ -122,8 +125,7 @@ public final class StunEffect extends CustomEffectBase {
      * 存档 / 卸载，回来时效果已到期）—— 立刻把 AI 还回去。
      */
     public static void healIfStale(Mob mob) {
-        CompoundTag data = mob.getPersistentData();
-        if (!data.getBoolean(TAG_STUNNED)) {
+        if (!PersistentItemData.get(mob).getBoolean(TAG_STUNNED)) {
             return;
         }
         if (CustomEffects.hasEffect(mob,
@@ -135,11 +137,13 @@ public final class StunEffect extends CustomEffectBase {
 
     /** 把 noai 还原成"被眩晕之前"的值，并清掉持久化标记。 */
     private static void unlock(LivingEntity entity, Mob mob) {
-        CompoundTag data = entity.getPersistentData();
+        CompoundTag data = PersistentItemData.get(entity);
         if (data.getBoolean(TAG_STUNNED)) {
             mob.setNoAi(data.getBoolean(TAG_WAS_NO_AI));
-            data.remove(TAG_STUNNED);
-            data.remove(TAG_WAS_NO_AI);
+            PersistentItemData.update(entity, tag -> {
+                tag.remove(TAG_STUNNED);
+                tag.remove(TAG_WAS_NO_AI);
+            });
             return;
         }
         StunLock lock = LOCKS.remove(entity.getUUID());
@@ -150,7 +154,7 @@ public final class StunEffect extends CustomEffectBase {
 
     /** 重登 / 换维度后没有锁，用实体当前位置重建一个（朝向用当前值，未知道具保持原样）。 */
     private static StunLock restoreLock(LivingEntity entity) {
-        CompoundTag data = entity.getPersistentData();
+        CompoundTag data = PersistentItemData.get(entity);
         if (!data.getBoolean(TAG_STUNNED)) {
             return null;
         }

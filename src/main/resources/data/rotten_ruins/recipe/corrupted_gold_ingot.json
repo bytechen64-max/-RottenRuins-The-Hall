@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "rotten_ruins:corrupted_raw_gold"
+  },
+  "result": {
+    "id": "rotten_ruins:corrupted_gold_ingot"
+  },
+  "experience": 0.35,
+  "cookingtime": 200
+}

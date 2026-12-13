@@ -20,6 +20,14 @@ import org.jetbrains.annotations.Nullable;
 
 /** FACING 从支撑面指向桩头，模型的 Y=0 面始终贴住支撑方块。 */
 public final class GroundingStakeBlock extends DirectionalBlock {
+
+    /** 1.21.1：{@code BlockBehaviour#codec()} 变成抽象方法，方块子类必须给出自己的 MapCodec。 */
+    public static final com.mojang.serialization.MapCodec<GroundingStakeBlock> CODEC = simpleCodec(GroundingStakeBlock::new);
+
+    @Override
+    public com.mojang.serialization.MapCodec<? extends GroundingStakeBlock> codec() {
+        return CODEC;
+    }
     public GroundingStakeBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.UP));

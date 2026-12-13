@@ -5,28 +5,30 @@ import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.client.rend.SplendidingShaders;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import net.neoforged.fml.common.EventBusSubscriber;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 @OnlyIn(Dist.CLIENT)
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class GuiShaderRenderer {
 
     private GuiShaderRenderer() {}
 
     @SubscribeEvent
-    public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.START) {
+    public static void onClientTick(ClientTickEvent.Pre event) {
+        {
             GuiShaderManager.getInstance().tick();
         }
     }
@@ -39,9 +41,9 @@ public final class GuiShaderRenderer {
     }
 
     @SubscribeEvent
-    public static void onRenderGuiOverlayPost(RenderGuiOverlayEvent.Post event) {
+    public static void onRenderGuiLayerPost(RenderGuiLayerEvent.Post event) {
         // Only render once per frame — use HOTBAR layer (drawn last before chat)
-        if (!VanillaGuiOverlay.HOTBAR.id().equals(event.getOverlay().id())) return;
+        if (!VanillaGuiLayers.HOTBAR.equals(event.getName())) return;
         if (!GuiShaderManager.getInstance().hasActiveEffects()) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -85,13 +87,12 @@ public final class GuiShaderRenderer {
 
         Matrix4f pose = new Matrix4f();
         Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.getBuilder();
-        buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        buf.vertex(pose,  0,  0, 0).uv(0, 0).endVertex();
-        buf.vertex(pose,  0,  h, 0).uv(0, 1).endVertex();
-        buf.vertex(pose,  w,  h, 0).uv(1, 1).endVertex();
-        buf.vertex(pose,  w,  0, 0).uv(1, 0).endVertex();
-        BufferUploader.drawWithShader(buf.end());
+        BufferBuilder buf = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        buf.addVertex(pose,  0,  0, 0).setUv(0, 0);
+        buf.addVertex(pose,  0,  h, 0).setUv(0, 1);
+        buf.addVertex(pose,  w,  h, 0).setUv(1, 1);
+        buf.addVertex(pose,  w,  0, 0).setUv(1, 0);
+        BufferUploader.drawWithShader(buf.build());
     }
 
     @Nullable

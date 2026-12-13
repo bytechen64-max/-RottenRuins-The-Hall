@@ -1,0 +1,30 @@
+{
+  "parent": "rotten_ruins:magic/field_meter",
+  "criteria": {
+    "perform": {
+      "conditions": {
+        "milestone": "high_potential"
+      },
+      "trigger": "rotten_ruins:source_milestone"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.rotten_ruins.magic/high_potential.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "rotten_ruins:simple_field_meter"
+    },
+    "title": {
+      "translate": "advancements.rotten_ruins.magic/high_potential.title"
+    }
+  },
+  "requirements": [
+    [
+      "perform"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

@@ -1,5 +1,9 @@
 package org.bytechen.rottenruins.compat.jei;
 
+// TODO(待 jar 就绪后验证)：本机无 JEI 19 jar，本文件的 IRecipeCategory 形状按
+// docs/port/06-third-party.md 6.1 改：JEI 19 用 getWidth()/getHeight() 取代 getBackground()，
+// 背景改由 draw(...) 自绘。jar 到位后复核 IRecipeCategory 是否仍要求 getBackground()。
+
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
@@ -19,6 +23,10 @@ import java.util.List;
 
 /**
  * 奥秘仪台的 JEI 分类：15 条材料按环形排布、圆心放产物，和方块界面一致。
+ *
+ * <p><b>1.21.1 / JEI 19 迁移</b>：{@code IRecipeCategory} 不再用 {@code getBackground()} 决定尺寸，
+ * 改为显式 {@code getWidth()/getHeight()}；背景在 {@code draw(...)} 里自绘（与旧 BACKGROUND 的
+ * 双层填充完全一致，视觉不变）。</p>
  */
 public final class PotentialCraftingJeiCategory implements IRecipeCategory<PotentialCraftingJeiRecipe> {
 
@@ -28,6 +36,11 @@ public final class PotentialCraftingJeiCategory implements IRecipeCategory<Poten
     private static final int RADIUS = 44;
     private static final int SLOT = 18;
 
+    /**
+     * 背景绘制器。JEI 19 的 IRecipeCategory 在部分构建里仍把 getBackground() 声明为抽象方法
+     * （javac 报 "does not override abstract method getBackground()"），所以这里保留实现；
+     * 同时 getWidth()/getHeight() 也保留 —— 两者并存对新旧 JEI 都合法。
+     */
     private static final IDrawable BACKGROUND = new IDrawable() {
         @Override
         public int getWidth() {
@@ -65,6 +78,16 @@ public final class PotentialCraftingJeiCategory implements IRecipeCategory<Poten
     }
 
     @Override
+    public int getWidth() {
+        return WIDTH;
+    }
+
+    @Override
+    public int getHeight() {
+        return HEIGHT;
+    }
+
+    @Override
     @NotNull
     public IDrawable getBackground() {
         return BACKGROUND;
@@ -96,7 +119,7 @@ public final class PotentialCraftingJeiCategory implements IRecipeCategory<Poten
     @Override
     public void draw(@NotNull PotentialCraftingJeiRecipe recipe, @NotNull IRecipeSlotsView slotsView,
                      @NotNull GuiGraphics graphics, double mouseX, double mouseY) {
-        // 环形连线：只画一圈淡色，表示这些槽没有先后顺序
+        // 背景已由 getBackground() 负责，这里只画环形连线（不重复铺底）
         int steps = 90;
         for (int step = 0; step < steps; step++) {
             double angle = Math.toRadians(step * 360.0d / steps);

@@ -8,7 +8,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.bytechen.rottenruins.network.NetworkHelper;
 import org.bytechen.rottenruins.network.all.PacketActionRegistry;
-import org.bytechen.rottenruins.network.all.UniversalPacket;
+import org.bytechen.rottenruins.network.all.UniversalPayload;
 import org.bytechen.rottenruins.network.all.tools.UniversalPacketData;
 import org.bytechen.rottenruins.overworld.registry.items.VoidSwordGuard;
 import org.bytechen.rottenruins.utils.ModUtils;
@@ -18,7 +18,7 @@ import org.bytechen.rottenruins.utils.ModUtils;
  * 自带链路的原因：原版的交互距离判定可被别的模组改写，会让这条"强制选中"静默失效，
  * 所以客户端自己射线选中，服务端只校验玩家 / 距离 / 姿态，不依赖原版判定。
  * 与 {@code AttackEntityEvent} 会同时触发，但 {@link VoidSwordGuard#executeInstantKill} 按"玩家 + tick"去重。
- * 走 {@code UniversalPacket} + {@code PacketActionRegistry}，因此不用动 {@code NetworkHelper.register()} 的包序号。
+ * 走 通用包 + {@code PacketActionRegistry}，因此不用动 {@code NetworkHelper.register()} 的包序号。
  */
 public final class VoidSwordStrikePacket {
 
@@ -26,11 +26,13 @@ public final class VoidSwordStrikePacket {
     public static final String ACTION = "rotten_ruins:void_sword_strike";
 
     /** 服务端允许的最大攻击距离（格）。 */
+    private static final double MAX_RANGE = 100.0D;
 
     /**
      * 容错余量（格）。发包到服务端处理之间双方位置会往前走（冲刺 / 坐骑），
      * 卡在正好 100.0 会把合法攻击判成超距；8 格既吸收延迟差又不会放过隔着半张图的包。
      */
+    private static final double RANGE_SLACK = 8.0D;
 
     private VoidSwordStrikePacket() {}
 
@@ -41,7 +43,7 @@ public final class VoidSwordStrikePacket {
         if (target == null) return;
         CompoundTag tag = new CompoundTag();
         tag.putInt("id", target.getId());
-        NetworkHelper.sendToServer(new UniversalPacket(ACTION, UniversalPacketData.ofNbt(tag)));
+        NetworkHelper.sendToServer(new UniversalPayload(ACTION, UniversalPacketData.ofNbt(tag)));
     }
 
     // 接收端（服务端）
@@ -50,7 +52,8 @@ public final class VoidSwordStrikePacket {
     public static void register() {
         PacketActionRegistry.register(ACTION, (data, ctx) -> {
             if (!(data.getValue() instanceof CompoundTag tag)) return;
-            handle(ctx.getSender(), tag);
+            if (!(ctx.player() instanceof ServerPlayer sender)) return;
+            handle(sender, tag);
         });
     }
 
@@ -68,7 +71,7 @@ public final class VoidSwordStrikePacket {
         // 按"眼睛 → 目标碰撞箱最近点"算，与原版一致：大体型生物中心在外面，
         // 按中心点算会让"贴着它砍"反而判成超距。
         double distance = distanceToBox(player.getEyePosition(), target);
-        if (distance > 100.0D + 8.0D) {
+        if (distance > MAX_RANGE + RANGE_SLACK) {
             ModUtils.LOGGER.warn("[VoidSword] 拒绝一次超距斩杀请求：{} → {} ({} 格)",
                     player.getName().getString(), target.getName().getString(),
                     String.format("%.1f", distance));

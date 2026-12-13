@@ -1,17 +1,18 @@
 package org.bytechen.rottenruins.content.item;
 
-import java.nio.charset.StandardCharsets;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
-import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -21,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import org.bytechen.rottenruins.event.impl.PersistentItemData;
 import org.bytechen.rottenruins.overworld.registry.RegisterAttributes;
 
 /**
@@ -72,10 +74,10 @@ public class KnowledgeTome extends Item {
 
     /** 三种学识各有一句「来自…的知识」简介，颜色由 lang 里的 {@code §[rrs:grad:…]} 渐变决定。 */
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.rotten_ruins.knowledge.desc." + key())
                 .withStyle(ChatFormatting.GRAY));
-        super.appendHoverText(stack, level, tooltip, flag);
+        super.appendHoverText(stack, context, tooltip, flag);
     }
 
     /** lang 键后缀：mortal / infernal / end。 */
@@ -85,7 +87,7 @@ public class KnowledgeTome extends Item {
 
     /** 这个玩家对该种学识已经吃了几次。 */
     public static int usedCount(ServerPlayer player, Branch branch) {
-        return player.getPersistentData().getInt(dataKey(branch));
+        return PersistentItemData.get(player).getInt(dataKey(branch));
     }
 
     /**
@@ -128,15 +130,15 @@ public class KnowledgeTome extends Item {
             if (used <= 0) {
                 continue;
             }
-            if (missing(player, RegisterAttributes.SPELL_POWER.get(), branch, used)
-                    || missing(player, RegisterAttributes.MAGIC_SLOTS.get(), branch, used)) {
+            if (missing(player, RegisterAttributes.SPELL_POWER, branch, used)
+                    || missing(player, RegisterAttributes.MAGIC_SLOTS, branch, used)) {
                 return true;
             }
         }
         return false;
     }
 
-    private static boolean missing(ServerPlayer player, @Nullable Attribute attribute, Branch branch, int used) {
+    private static boolean missing(ServerPlayer player, @Nullable Holder<Attribute> attribute, Branch branch, int used) {
         if (attribute == null) {
             return false;
         }
@@ -146,8 +148,11 @@ public class KnowledgeTome extends Item {
         }
         for (int index = 0; index < used; index++) {
             String base = "rotten_ruins.knowledge." + branch.name().toLowerCase(Locale.ROOT) + "." + (index + 1);
-            String suffix = attribute == RegisterAttributes.SPELL_POWER.get() ? ".power" : ".slot";
-            UUID id = UUID.nameUUIDFromBytes((base + suffix).getBytes(StandardCharsets.UTF_8));
+            // Holder 比较一律用 .equals（NeoForge 的 key-based override 双向成立）；
+            // == 只在两侧恰好是同一实例时成立，注册表 lookup 出来的 Holder.Reference 会静默 false。
+            String suffix = RegisterAttributes.SPELL_POWER.equals(attribute) ? ".power" : ".slot";
+            // 1.21：AttributeModifier 的 key 由 UUID 变为 ResourceLocation
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("rotten_ruins", base + suffix);
             if (instance.getModifier(id) == null) {
                 return true;
             }
@@ -156,7 +161,7 @@ public class KnowledgeTome extends Item {
     }
 
     private static void setUsedCount(ServerPlayer player, Branch branch, int used) {
-        player.getPersistentData().putInt(dataKey(branch), used);
+        PersistentItemData.update(player, tag -> tag.putInt(dataKey(branch), used));
     }
 
     private static String dataKey(Branch branch) {
@@ -166,11 +171,11 @@ public class KnowledgeTome extends Item {
     /** 第 {@code index} 次使用的修饰器：法强 +1、法术槽 +1。 */
     private static void grant(ServerPlayer player, Branch branch, int index) {
         String base = "rotten_ruins.knowledge." + branch.name().toLowerCase(Locale.ROOT) + "." + (index + 1);
-        addPermanent(player, RegisterAttributes.SPELL_POWER.get(), base + ".power", 1.0D);
-        addPermanent(player, RegisterAttributes.MAGIC_SLOTS.get(), base + ".slot", 1.0D);
+        addPermanent(player, RegisterAttributes.SPELL_POWER, base + ".power", 1.0D);
+        addPermanent(player, RegisterAttributes.MAGIC_SLOTS, base + ".slot", 1.0D);
     }
 
-    private static void addPermanent(ServerPlayer player, @Nullable Attribute attribute, String name, double amount) {
+    private static void addPermanent(ServerPlayer player, @Nullable Holder<Attribute> attribute, String name, double amount) {
         if (attribute == null) {
             return;
         }
@@ -178,10 +183,12 @@ public class KnowledgeTome extends Item {
         if (instance == null) {
             return;
         }
-        UUID id = UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
+        // 1.21：修饰器 key 是 ResourceLocation（旧 UUID 方案已移除）
+        // TODO(1.21.1): 运行期确认 ResourceLocation key 与旧 UUID 的等价性（同一 name 字符串 → 同一 key，语义不变）
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("rotten_ruins", name);
         if (instance.getModifier(id) != null) {
             return;
         }
-        instance.addPermanentModifier(new AttributeModifier(id, name, amount, AttributeModifier.Operation.ADDITION));
+        instance.addPermanentModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_VALUE));
     }
 }

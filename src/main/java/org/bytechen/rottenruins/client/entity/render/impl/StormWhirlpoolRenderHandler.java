@@ -3,13 +3,19 @@ package org.bytechen.rottenruins.client.entity.render.impl;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
+import org.bytechen.rottenruins.client.rend.glint.ShaderPackDetector;
+import org.bytechen.rottenruins.client.rend.glint.LateOutlineRenderState;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.StormWhirlpoolEntity;
+import net.neoforged.fml.common.EventBusSubscriber;
+import org.joml.Matrix4f;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 风暴潮涡流的绘制入口。
@@ -25,29 +31,53 @@ import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skil
  * <b>相机相对坐标</b>。平移在这里施加一次，{@link StormWhirlpoolRenderer#renderOne}
  * 里发的是实体的世界坐标 —— 两边必须成对，任何一边再加一次平移都会把涡流推到两倍距离之外。</p>
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public class StormWhirlpoolRenderHandler {
+
+    private record Frame(List<StormWhirlpoolEntity> entities, float partialTick, PoseStack pose,
+                         Matrix4f projection) {}
+
+    private static Frame deferred;
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS || ShaderPackDetector.isShadowPass()) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        PoseStack poseStack = event.getPoseStack();
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
-        float partialTick = event.getPartialTick();
-
-        poseStack.pushPose();
-        poseStack.translate(-camera.x, -camera.y, -camera.z);
-
+        List<StormWhirlpoolEntity> pools = new ArrayList<>();
         for (Entity entity : mc.level.entitiesForRendering()) {
-            if (entity instanceof StormWhirlpoolEntity pool && pool.isAlive()) {
-                StormWhirlpoolRenderer.renderOne(pool, partialTick, poseStack);
-            }
+            if (entity instanceof StormWhirlpoolEntity pool && pool.isAlive()) pools.add(pool);
         }
+        if (pools.isEmpty()) return;
 
-        poseStack.popPose();
+        Frame frame = new Frame(pools, event.getPartialTick().getGameTimeDeltaPartialTick(false),
+                WorldEffectMatrices.worldToView(event), WorldEffectMatrices.captureProjection());
+        if (ShaderPackDetector.isIrisShaderPackActive()) {
+            deferred = frame;
+        } else {
+            draw(frame);
+        }
+    }
+
+    public static void renderDeferred() {
+        Frame frame = deferred;
+        deferred = null;
+        if (frame == null || Minecraft.getInstance().level == null) return;
+
+        LateOutlineRenderState.prepareMainTargetPass();
+        try (var projection = new WorldEffectMatrices.ProjectionScope()) {
+            projection.use(frame.projection());
+            draw(frame);
+        } finally {
+            LateOutlineRenderState.finishMainTargetPass();
+        }
+    }
+
+    private static void draw(Frame frame) {
+        for (StormWhirlpoolEntity pool : frame.entities()) {
+            StormWhirlpoolRenderer.renderOne(pool, frame.partialTick(), frame.pose());
+        }
     }
 }

@@ -8,6 +8,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 /**
  * 光盘（CD）特效渲染辅助类。
@@ -51,7 +52,7 @@ public class CDRenderHelper extends AbstractItemRenderHelper {
         RenderSystem.depthMask(false);
 
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder builder = tesselator.getBuilder();
+        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
         Matrix4f matrix = poseStack.last().pose();
@@ -70,7 +71,6 @@ public class CDRenderHelper extends AbstractItemRenderHelper {
         float edgeA = config.edgeAlpha;
 
         // 使用 QUADS 绘制径向渐变圆盘（分段越多越平滑）
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         float angleStep = (float) (2 * Math.PI / config.segments);
 
         for (int i = 0; i < config.segments; i++) {
@@ -95,13 +95,13 @@ public class CDRenderHelper extends AbstractItemRenderHelper {
             float outerY2 = sin2 * outerRadius;
 
             // 四边形四个顶点：内1 → 外1 → 外2 → 内2
-            builder.vertex(matrix, innerX1, innerY1, 0).color(centerR, centerG, centerB, centerA).endVertex();
-            builder.vertex(matrix, outerX1, outerY1, 0).color(edgeR, edgeG, edgeB, edgeA).endVertex();
-            builder.vertex(matrix, outerX2, outerY2, 0).color(edgeR, edgeG, edgeB, edgeA).endVertex();
-            builder.vertex(matrix, innerX2, innerY2, 0).color(centerR, centerG, centerB, centerA).endVertex();
+            builder.addVertex(matrix, innerX1, innerY1, 0).setColor(centerR, centerG, centerB, centerA);
+            builder.addVertex(matrix, outerX1, outerY1, 0).setColor(edgeR, edgeG, edgeB, edgeA);
+            builder.addVertex(matrix, outerX2, outerY2, 0).setColor(edgeR, edgeG, edgeB, edgeA);
+            builder.addVertex(matrix, innerX2, innerY2, 0).setColor(centerR, centerG, centerB, centerA);
         }
 
-        tesselator.end();
+        BufferUploader.drawWithShader(builder.build());
 
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();

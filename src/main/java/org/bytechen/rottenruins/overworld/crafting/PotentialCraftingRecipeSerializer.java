@@ -4,38 +4,103 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.DynamicOps;
+import com.mojang.serialization.MapLike;
+import com.mojang.serialization.RecordBuilder;
+import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.crafting.RecipeSerializer;
-import net.minecraftforge.registries.ForgeRegistries;
+import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.config.data.SplendidingConfig;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
-/**
- * 配方序列化器（JSON / 网络）。
- *
- * <p>产物两种写法都收：字符串 {@code "output": "modid:item"}（数量 1，
- * 与 {@code exampleRepice.txt} 一致）或对象 {@code {"item":…,"count":…,"nbt":…}}。</p>
- *
- * <p>{@code outputtime} 单位 tick；省略或 ≤0 时用配置项
- * {@code potentialCraftingBaseTimeTicks}（默认 200 = 10 秒）。</p>
- */
+/** 势能合成配方的 JSON 与网络格式。 */
 public final class PotentialCraftingRecipeSerializer
         implements RecipeSerializer<PotentialCraftingRecipe> {
 
+    /**
+     * 解码时塞给 {@link PotentialCraftingRecipe} 的占位 id。
+     *
+     * <p>1.21 起 {@code Recipe#getId()} 已从接口移除：配方的真实 id 由 {@code RecipeManager} 在加载时绑定，
+     * 对象自身不再需要它。本项目的 {@code PotentialCraftingRecipe} 仍保留一个 id 字段，仅用于
+     * {@code toString()} 与错误信息，因此这里给固定占位值，不参与任何匹配判定
+     * （{@code matches(...)} 只比对材料与产物）。</p>
+     */
+    private static final ResourceLocation ENCODED_ID =
+            ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "potential_crafting");
+
     @Override
+    public @NotNull MapCodec<PotentialCraftingRecipe> codec() {
+        return CODEC;
+    }
+
+    @Override
+    public @NotNull StreamCodec<RegistryFriendlyByteBuf, PotentialCraftingRecipe> streamCodec() {
+        return STREAM_CODEC;
+    }
+
+    private static final MapCodec<PotentialCraftingRecipe> CODEC = new MapCodec<>() {
+        @Override
+        public <T> DataResult<PotentialCraftingRecipe> decode(DynamicOps<T> ops, MapLike<T> input) {
+            JsonElement json = ops.convertTo(JsonOps.INSTANCE, ops.createMap(input.entries()));
+            try {
+                return DataResult.success(fromJson(json.getAsJsonObject()));
+            } catch (JsonParseException | IllegalArgumentException | IllegalStateException error) {
+                return DataResult.error(error::getMessage);
+            }
+        }
+
+        @Override
+        public <T> RecordBuilder<T> encode(PotentialCraftingRecipe recipe, DynamicOps<T> ops, RecordBuilder<T> prefix) {
+            JsonArray ingredients = new JsonArray();
+            recipe.ingredients().forEach(ingredient -> ingredients.add(ingredient.toJson()));
+            ItemStack stack = recipe.getResultItem(RegistryAccess.EMPTY);
+            JsonObject output = new JsonObject();
+            output.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+            output.addProperty("count", stack.getCount());
+            CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+            if (data != null) {
+                output.addProperty("nbt", data.copyTag().toString());
+            }
+            return prefix.add("ingredients", JsonOps.INSTANCE.convertTo(ops, ingredients))
+                    .add("output", JsonOps.INSTANCE.convertTo(ops, output))
+                    .add("outputtime", ops.createInt(recipe.timeTicks()));
+        }
+
+        @Override
+        public <T> Stream<T> keys(DynamicOps<T> ops) {
+            return Stream.of("ingredients", "output", "outputtime").map(ops::createString);
+        }
+    };
+
+    /** 按材料、产物、时间的顺序同步配方。 */
+    private static final StreamCodec<RegistryFriendlyByteBuf, PotentialCraftingRecipe> STREAM_CODEC =
+            StreamCodec.of(PotentialCraftingRecipeSerializer::toNetwork,
+                    PotentialCraftingRecipeSerializer::fromNetwork);
+
+    /** 原 {@code fromJson(ResourceLocation, JsonObject)}；1.21 的 id 由 RecipeManager 绑定，故去掉该形参。 */
     @NotNull
-    public PotentialCraftingRecipe fromJson(@NotNull ResourceLocation id, @NotNull JsonObject json) {
+    private static PotentialCraftingRecipe fromJson(@NotNull JsonObject json) {
+        ResourceLocation id = ENCODED_ID;
         JsonArray array = GsonHelper.getAsJsonArray(json, "ingredients");
         if (array.isEmpty()) {
             throw new JsonParseException("配方必须至少有一条材料：" + id);
@@ -60,26 +125,28 @@ public final class PotentialCraftingRecipeSerializer
         return new PotentialCraftingRecipe(id, ingredients, output, time);
     }
 
-    @Override
-    public @Nullable PotentialCraftingRecipe fromNetwork(@NotNull ResourceLocation id,
-                                                         @NotNull FriendlyByteBuf buffer) {
+    @Nullable
+    private static PotentialCraftingRecipe fromNetwork(@NotNull RegistryFriendlyByteBuf buffer) {
         int count = buffer.readVarInt();
+        if (count < 1 || count > PotentialCraftingRecipe.MAX_INGREDIENTS) {
+            throw new io.netty.handler.codec.DecoderException("Invalid potential recipe ingredient count: " + count);
+        }
         List<CraftIngredient> ingredients = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             ingredients.add(readIngredient(buffer));
         }
-        ItemStack output = buffer.readItem();
-        return new PotentialCraftingRecipe(id, ingredients, output, buffer.readVarInt());
+        ItemStack output = ItemStack.STREAM_CODEC.decode(buffer);
+        return new PotentialCraftingRecipe(ENCODED_ID, ingredients, output, buffer.readVarInt());
     }
 
-    @Override
-    public void toNetwork(@NotNull FriendlyByteBuf buffer, @NotNull PotentialCraftingRecipe recipe) {
+    private static void toNetwork(@NotNull RegistryFriendlyByteBuf buffer,
+                                  @NotNull PotentialCraftingRecipe recipe) {
         List<CraftIngredient> ingredients = recipe.ingredients();
         buffer.writeVarInt(ingredients.size());
         for (CraftIngredient ingredient : ingredients) {
             writeIngredient(buffer, ingredient);
         }
-        buffer.writeItem(recipe.getResultItem(net.minecraft.core.RegistryAccess.EMPTY));
+        ItemStack.STREAM_CODEC.encode(buffer, recipe.getResultItem(buffer.registryAccess()));
         buffer.writeVarInt(recipe.timeTicks());
     }
 
@@ -102,7 +169,9 @@ public final class PotentialCraftingRecipeSerializer
         ItemStack stack = new ItemStack(item, Math.max(1, GsonHelper.getAsInt(out, "count", 1)));
         if (out.has("nbt")) {
             try {
-                stack.setTag(net.minecraft.nbt.TagParser.parseTag(out.get("nbt").getAsString()));
+                // 1.21.1：ItemStack#setTag 已删 → 写 CUSTOM_DATA 组件（与原 NBT 根标签一一对应）。
+                CustomData.set(DataComponents.CUSTOM_DATA, stack,
+                        net.minecraft.nbt.TagParser.parseTag(out.get("nbt").getAsString()));
             } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
                 throw new JsonParseException("产物 NBT 解析失败（配方 " + recipeId + "）", e);
             }
@@ -113,7 +182,8 @@ public final class PotentialCraftingRecipeSerializer
     @NotNull
     private static Item requireItem(@NotNull String rawId, @NotNull ResourceLocation recipeId) {
         ResourceLocation id = ResourceLocation.tryParse(rawId);
-        Item item = id == null ? null : ForgeRegistries.ITEMS.getValue(id);
+        // 1.21.1：Registry#getValue 已删，等价的 get(...) 找不到时返回 null。
+        Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
         if (item == null) {
             throw new JsonParseException("未知物品 " + rawId + "（配方 " + recipeId + "）");
         }
@@ -122,11 +192,11 @@ public final class PotentialCraftingRecipeSerializer
 
     // ── 材料 ──
 
-    private static void writeIngredient(@NotNull FriendlyByteBuf buffer,
+    private static void writeIngredient(@NotNull RegistryFriendlyByteBuf buffer,
                                         @NotNull CraftIngredient ingredient) {
         if (ingredient.item() != null) {
             buffer.writeBoolean(true);
-            buffer.writeResourceLocation(ForgeRegistries.ITEMS.getKey(ingredient.item()));
+            buffer.writeResourceLocation(BuiltInRegistries.ITEM.getKey(ingredient.item()));
         } else {
             buffer.writeBoolean(false);
             buffer.writeResourceLocation(ingredient.tag().location());
@@ -140,14 +210,14 @@ public final class PotentialCraftingRecipeSerializer
     }
 
     @NotNull
-    private static CraftIngredient readIngredient(@NotNull FriendlyByteBuf buffer) {
+    private static CraftIngredient readIngredient(@NotNull RegistryFriendlyByteBuf buffer) {
         boolean byItem = buffer.readBoolean();
         ResourceLocation key = buffer.readResourceLocation();
         CompoundTag nbt = buffer.readBoolean() ? buffer.readNbt() : null;
         if (!byItem) {
             return new CraftIngredient(null, TagKey.create(Registries.ITEM, key), nbt);
         }
-        Item item = ForgeRegistries.ITEMS.getValue(key);
+        Item item = BuiltInRegistries.ITEM.getOptional(key).orElse(null);
         if (item == null) {
             throw new IllegalStateException("同步到的配方引用了不存在的物品：" + key);
         }

@@ -1,5 +1,6 @@
 package org.bytechen.rottenruins.overworld.registry.blockentity;
 
+import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -24,8 +25,8 @@ import org.bytechen.rottenruins.overworld.registry.blocks.impl.SourceMachineBloc
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
@@ -163,7 +164,10 @@ public final class PotentialCraftingTableBlockEntity extends BlockEntity
         if (recipe == null) {
             return false;
         }
-        int[] consumption = recipe.matchConsumption(this);
+        int[] consumption = recipe.matchConsumption(new RecipeInput() {
+            @Override public ItemStack getItem(int slot) { return PotentialCraftingTableBlockEntity.this.getItem(slot); }
+            @Override public int size() { return getContainerSize(); }
+        });
         if (consumption == null) {
             return false;
         }
@@ -186,7 +190,7 @@ public final class PotentialCraftingTableBlockEntity extends BlockEntity
         if (current.isEmpty()) {
             return true;
         }
-        return ItemStack.isSameItemSameTags(current, output)
+        return ItemStack.isSameItemSameComponents(current, output)
                 && current.getCount() + output.getCount() <= current.getMaxStackSize();
     }
 
@@ -200,7 +204,7 @@ public final class PotentialCraftingTableBlockEntity extends BlockEntity
         ItemStack current = items.get(OUTPUT_SLOT);
         if (current.isEmpty()) {
             items.set(OUTPUT_SLOT, output);
-        } else if (ItemStack.isSameItemSameTags(current, output)
+        } else if (ItemStack.isSameItemSameComponents(current, output)
                 && current.getCount() + output.getCount() <= current.getMaxStackSize()) {
             current.grow(output.getCount());
         } else if (level != null) {
@@ -288,8 +292,8 @@ public final class PotentialCraftingTableBlockEntity extends BlockEntity
 
     @Override
     @NotNull
-    public CompoundTag getUpdateTag() {
-        return saveWithoutMetadata();
+    public CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
     }
 
     @Override
@@ -354,23 +358,23 @@ public final class PotentialCraftingTableBlockEntity extends BlockEntity
     // ── 存档 ──
 
     @Override
-    protected void saveAdditional(@NotNull CompoundTag tag) {
-        super.saveAdditional(tag);
-        ContainerHelper.saveAllItems(tag, items);
+    protected void saveAdditional(@NotNull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        ContainerHelper.saveAllItems(tag, items, registries);
         tag.putInt("Progress", progress);
         tag.putInt("Required", requiredProgress);
         tag.putInt("TotalTicks", totalTicks);
         if (isCrafting()) {
             tag.putIntArray("Consume", consume.clone());
-            tag.put("Pending", pendingOutput.save(new CompoundTag()));
+            tag.put("Pending", pendingOutput.save(registries, new CompoundTag()));
         }
     }
 
     @Override
-    public void load(@NotNull CompoundTag tag) {
-        super.load(tag);
+    public void loadAdditional(@NotNull CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         items.clear();
-        ContainerHelper.loadAllItems(tag, items);
+        ContainerHelper.loadAllItems(tag, items, registries);
         progress = tag.getInt("Progress");
         requiredProgress = tag.getInt("Required");
         totalTicks = tag.getInt("TotalTicks");
@@ -380,7 +384,7 @@ public final class PotentialCraftingTableBlockEntity extends BlockEntity
             System.arraycopy(stored, 0, consume, 0, Math.min(stored.length, RING_SLOTS));
         }
         pendingOutput = tag.contains("Pending")
-                ? ItemStack.of(tag.getCompound("Pending")) : ItemStack.EMPTY;
+                ? ItemStack.parseOptional(registries, tag.getCompound("Pending")) : ItemStack.EMPTY;
         if (totalTicks <= 0 || pendingOutput.isEmpty()) {
             resetCraft();   // 存档状态不完整 → 回到空闲，别卡住
         }

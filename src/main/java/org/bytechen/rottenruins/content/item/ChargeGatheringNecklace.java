@@ -4,7 +4,9 @@ import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.Item;
@@ -20,7 +22,6 @@ import top.theillusivec4.curios.api.SlotContext;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
 
 import java.util.List;
-import java.util.UUID;
 
 /**
  * <b>集荷项链</b> —— 戴在 Curios 项链槽里，让法力恢复速度提升 10%。
@@ -62,27 +63,31 @@ public class ChargeGatheringNecklace extends Item implements ICurioItem {
     /** 法力恢复速度加成（比例）。0.1 = +10%，对应 {@code rotten_ruins:mana_restore} 上的一条 multiply_total。 */
     public static final double MANA_RECOVERY_BONUS = 0.1D;
 
-    /** 修饰器名字：Curios 会用槽位 + 这件物品算出 UUID，名字只用于调试与去重。 */
-    private static final String MODIFIER_NAME = "rotten_ruins.charge_gathering_necklace";
-
     public ChargeGatheringNecklace() {
         super(new Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
     }
 
+    /**
+     * 1.21.1 Curios（9.6.1）签名 —— 对着 {@code libs/curios-neoforge-9.6.1+1.21.1.jar} 用 javap 核过：
+     * {@code Multimap<Holder<Attribute>, AttributeModifier> getAttributeModifiers(SlotContext, ResourceLocation, ItemStack)}。
+     * 旧 {@code (SlotContext, UUID, ItemStack)} 版本虽仍存在，但 1.21 的修饰器 id 已是 ResourceLocation，
+     * 这里直接覆写新版本，由 Curios 传入每个槽位的唯一 id。
+     */
     @Override
-    public @NotNull Multimap<Attribute, AttributeModifier> getAttributeModifiers(
-            @NotNull SlotContext slotContext, @NotNull UUID uuid, @NotNull ItemStack stack) {
-        ImmutableMultimap.Builder<Attribute, AttributeModifier> builder = ImmutableMultimap.builder();
-        builder.put(RegisterAttributes.MANA_RESTORE.get(),
-                new AttributeModifier(uuid, MODIFIER_NAME, MANA_RECOVERY_BONUS,
-                        AttributeModifier.Operation.MULTIPLY_TOTAL));
+    public @NotNull Multimap<Holder<Attribute>, AttributeModifier> getAttributeModifiers(
+            @NotNull SlotContext slotContext, @NotNull ResourceLocation id, @NotNull ItemStack stack) {
+        ImmutableMultimap.Builder<Holder<Attribute>, AttributeModifier> builder = ImmutableMultimap.builder();
+        // 1.21：MULTIPLY_TOTAL 已改名为 ADD_MULTIPLIED_TOTAL（语义不变：把已有总值再乘 +0.1）
+        builder.put(RegisterAttributes.MANA_RESTORE,
+                new AttributeModifier(id, MANA_RECOVERY_BONUS,
+                        AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         return builder.build();
     }
 
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @Nullable Level level,
+    public void appendHoverText(@NotNull ItemStack stack, @NotNull Item.TooltipContext context,
                                 @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
-        super.appendHoverText(stack, level, tooltip, flag);
+        super.appendHoverText(stack, context, tooltip, flag);
         tooltip.add(Component.translatable("tooltip." + HallMod.MODID
                                 + ".charge_gathering_necklace.mana_recovery",
                         Component.literal("+" + (int) Math.round(MANA_RECOVERY_BONUS * 100.0D) + "%")

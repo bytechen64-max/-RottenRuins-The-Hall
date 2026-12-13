@@ -8,7 +8,7 @@ import org.bytechen.rottenruins.HallMod;
 
 public final class ModDamageTypes {
     public static final ResourceKey<DamageType> APOPTOSIS = ResourceKey.create(
-            Registries.DAMAGE_TYPE, new ResourceLocation(HallMod.MODID, "apoptosis"));
+            Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "apoptosis"));
 
     private ModDamageTypes() {}
 }

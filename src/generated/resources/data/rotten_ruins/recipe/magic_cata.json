@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:gold_ingot"
+    },
+    {
+      "item": "rotten_ruins:light_mana_bottle"
+    },
+    {
+      "item": "rotten_ruins:fire_mana_bottle"
+    },
+    {
+      "item": "rotten_ruins:water_mana_bottle"
+    },
+    {
+      "item": "rotten_ruins:nature_mana_bottle"
+    },
+    {
+      "item": "rotten_ruins:death_mana_bottle"
+    },
+    {
+      "item": "rotten_ruins:void_mana_bottle"
+    },
+    {
+      "item": "rotten_ruins:mysterious_mana_bottle"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "rotten_ruins:magic_cata"
+  }
+}

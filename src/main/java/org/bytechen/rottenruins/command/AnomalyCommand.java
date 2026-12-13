@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.command;
 
+import org.jetbrains.annotations.Nullable;
+
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -11,10 +13,10 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.bytechen.rottenruins.api.anomaly.AnomalyType;
 import org.bytechen.rottenruins.api.text.TextEffectText;
-import org.bytechen.rottenruins.overworld.registry.CapabilityRegistry;
+import org.bytechen.rottenruins.platform.forge.infection.attachment.Attachments;
 import org.bytechen.rottenruins.overworld.registry.capability.anomaly.AnomalyCapability;
 
 import java.util.Arrays;
@@ -138,13 +140,17 @@ public final class AnomalyCommand {
         dispatcher.register(root);
     }
 
-    @javax.annotation.Nullable
+    @Nullable
     private static ServerPlayer getSelf(CommandContext<CommandSourceStack> ctx) {
         return ctx.getSource().getPlayer();
     }
 
+    /**
+     * 取异常进度。1.21.1：{@code getCapability(...).orElse(null)} → {@code getData(Attachments.ANOMALY)}
+     * —— 附件缺省即建默认值，<b>永不返回 null</b>，所以调用侧的 null 判断现在恒为 false（保留不删，零风险）。
+     */
     private static AnomalyCapability getCap(ServerPlayer player) {
-        return player.getCapability(CapabilityRegistry.ANOMALY_CAP).orElse(null);
+        return player.getData(Attachments.ANOMALY);
     }
 
     private static String typeName(AnomalyType type) {
@@ -152,7 +158,7 @@ public final class AnomalyCommand {
             case HEAT -> "§c热异常";
             case COLD -> "§b冷异常";
             case ACID -> "§a纳酸异常";
-            case COLLAPSE -> "????";
+            case COLLAPSE -> "§5塌缩异常";
         };
     }
 
@@ -321,8 +327,9 @@ public final class AnomalyCommand {
     private static int giveAdaptSelf(CommandContext<CommandSourceStack> ctx, AnomalyType type) {
         ServerPlayer self = getSelf(ctx);
         if (self == null) return 0;
-        self.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects.adaptation(type), 300, 0, false, true, true));
+        var effect = org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects.adaptation(type);
+        if (effect == null) return 0;
+        self.addEffect(new net.minecraft.world.effect.MobEffectInstance(effect, 300, 0, false, true, true));
         ctx.getSource().sendSuccess(
                 () -> Component.literal("§a已给予" + typeName(type) + "适应 Buff§a（15s）"), true);
         return 1;
@@ -347,7 +354,8 @@ public final class AnomalyCommand {
         // 显示是否有适应
         sb.append("§8──────────────\n");
         for (AnomalyType t : AnomalyType.values()) {
-            boolean adapt = target.hasEffect(org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects.adaptation(t));
+            var effect = org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects.adaptation(t);
+            boolean adapt = effect != null && target.hasEffect(effect);
             if (adapt) {
                 sb.append(typeName(t)).append("§8: ");
                 sb.append("§d适应 ");

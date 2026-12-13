@@ -75,6 +75,7 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
     private static final double AURA_RADIUS = 12.0D;
 
     /** 每次释放坍缩系技能触发过载的概率。 */
+    private static final float OVERLOAD_CHANCE = 0.24F;
 
     /** 过载持续（tick）：30 秒。 */
     private static final int OVERLOAD_TICKS = 30 * 20;
@@ -83,8 +84,10 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
     private static final double BIND_RADIUS = 32.0D;
 
     /** 绑定检查间隔（tick）。 */
+    private static final int BIND_CHECK_INTERVAL = 40;
 
     /** 跟随绑定目标时，超过这个距离才开始主动靠近。 */
+    private static final double FOLLOW_START_DISTANCE = 6.0D;
 
     // 冲击（后缩 → 冲锋撞击）
 
@@ -93,20 +96,29 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
      * <p>这是<b>玩家唯一的躲避窗口</b>：这段时间里冲锋方向已经锁死并画在地上，
      * 但炉石还没有位移，横向让开 2 格就不会被撞到。</p>
      */
+    private static final int IMPACT_WINDUP_TICKS = 12;
 
     /** 后缩速度（格/tick）：12 tick × 0.25 ≈ 后撤 3 格。 */
+    private static final double IMPACT_PULL_SPEED = 0.25D;
 
     /** 冲锋速度（格/tick）：0.8 ≈ 16 格/秒，比玩家疾跑快得多，但方向不再改写。 */
+    private static final double IMPACT_CHARGE_SPEED = 0.8D;
 
     /** 冲锋最长时长（tick）：0.8 × 20 = 16 格，够不到就自然收招。 */
+    private static final int IMPACT_CHARGE_TICKS = 20;
 
     /** 撞击/撞墙后的硬直（tick，0.8 秒）：这段不动也不放技能，是玩家的反打窗口。 */
+    private static final int IMPACT_RECOVER_TICKS = 16;
 
     /** 冲锋的起手距离下限/上限（格）：太近来不及拉开、太远撞不到。 */
+    private static final double IMPACT_MIN_DISTANCE = 4.0D;
+    private static final double IMPACT_MAX_DISTANCE = 26.0D;
 
     /** 撞击伤害 = 攻击力 × 它（走普通攻击伤害源，护甲与盾牌仍然生效）。 */
+    private static final float IMPACT_DAMAGE_MULTIPLIER = 1.5F;
 
     /** 撞击把目标推出去的速度（格/tick）。 */
+    private static final double IMPACT_KNOCKBACK = 1.1D;
 
     // 同步数据（给将来的渲染/UI 用；逻辑判定一律走服务端字段）
 
@@ -371,12 +383,12 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
     // 同步数据
 
     @Override
-    public void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_OVERLOAD_UNTIL, 0);
-        this.entityData.define(DATA_COLLAPSE_VARIANT, -1);
-        this.entityData.define(DATA_COLLAPSE_UNTIL, 0);
-        this.entityData.define(DATA_PHANTOM, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_OVERLOAD_UNTIL, 0);
+        builder.define(DATA_COLLAPSE_VARIANT, -1);
+        builder.define(DATA_COLLAPSE_UNTIL, 0);
+        builder.define(DATA_PHANTOM, false);
     }
 
     public boolean isPhantom() {
@@ -468,8 +480,8 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
     public void travel(Vec3 travelVector) {
         if (!this.level().isClientSide()) {
             switch (impactPhase) {
-                case WINDUP -> this.setDeltaMovement(impactDir.scale(-0.25D));
-                case CHARGE -> this.setDeltaMovement(impactDir.scale(0.8D));
+                case WINDUP -> this.setDeltaMovement(impactDir.scale(-IMPACT_PULL_SPEED));
+                case CHARGE -> this.setDeltaMovement(impactDir.scale(IMPACT_CHARGE_SPEED));
                 case RECOVER -> this.setDeltaMovement(this.getDeltaMovement().scale(0.55D));
                 default -> { }
             }
@@ -583,7 +595,7 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         if (this.bindCheckTicks > 0) {
             this.bindCheckTicks--;
         } else {
-            this.bindCheckTicks = 40;
+            this.bindCheckTicks = BIND_CHECK_INTERVAL;
             refreshBinding();
         }
 
@@ -600,7 +612,7 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
             }
         }
         // 跟随：没有攻击目标时朝绑定目标走（自己会飞，所以贴着对方的水平位置飞过去）
-        if (this.getTarget() == null && this.distanceToSqr(partner) > 6.0D * 6.0D) {
+        if (this.getTarget() == null && this.distanceToSqr(partner) > FOLLOW_START_DISTANCE * FOLLOW_START_DISTANCE) {
             this.getNavigation().moveTo(partner, 1.0D);
         }
     }
@@ -762,8 +774,6 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         }
     }
 
-    /** 空间移动：无视距离贴到目标身边。 */
-
     // 冲击（后缩 → 冲锋撞击）
 
     /** 距离窗口内、看得见目标才起手：隔着墙冲锋只会撞墙给玩家白送一个反打窗口。 */
@@ -772,8 +782,8 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
             return false;
         }
         double distance = this.distanceToSqr(target);
-        return distance >= 4.0D * 4.0D
-                && distance <= 26.0D * 26.0D
+        return distance >= IMPACT_MIN_DISTANCE * IMPACT_MIN_DISTANCE
+                && distance <= IMPACT_MAX_DISTANCE * IMPACT_MAX_DISTANCE
                 && this.hasLineOfSight(target);
     }
 
@@ -796,7 +806,7 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
             this.impactDir = new Vec3(delta.x, vertical, delta.z).normalize();
         }
         this.impactPhase = ImpactPhase.WINDUP;
-        this.impactTicks = 12;
+        this.impactTicks = IMPACT_WINDUP_TICKS;
         this.getNavigation().stop();
         this.setDeltaMovement(Vec3.ZERO);
         // 冷却在起手就记，读档中途退出不会让玩家白吃一发。
@@ -825,7 +835,7 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
                 }
                 if (impactTicks <= 0) {
                     impactPhase = ImpactPhase.CHARGE;
-                    impactTicks = 20;
+                    impactTicks = IMPACT_CHARGE_TICKS;
                     playSoundAt(SoundEvents.RAVAGER_ATTACK, 1.0F, 0.7F);
                 }
             }
@@ -912,11 +922,11 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
     }
 
     private void hitWithImpact(@NotNull LivingEntity victim) {
-        float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.5F;
+        float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * IMPACT_DAMAGE_MULTIPLIER;
         // 走普通攻击伤害源：护甲、盾牌、无敌帧规则照原版走；异常声明仍按炉石的"热"口径。
         victim.hurt(new AnomalyDamageSource(this.damageSources().mobAttack(this), getUUID(),
                 org.bytechen.rottenruins.content.anomaly.HallAnomalyAttacks.HEAT_HEAVY), damage);
-        victim.knockback(1.1D, -impactDir.x, -impactDir.z);
+        victim.knockback(IMPACT_KNOCKBACK, -impactDir.x, -impactDir.z);
         spawnImpactBurst(true);
         enterImpactRecover();
     }
@@ -929,12 +939,12 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
                 this.getX(), this.getY() + getBbHeight() * 0.5D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
         serverLevel.sendParticles(ParticleTypes.CRIT,
                 this.getX(), this.getY() + getBbHeight() * 0.5D, this.getZ(), 16, 0.8D, 0.8D, 0.8D, 0.2D);
-        playSoundAt(hitEntity ? SoundEvents.GENERIC_EXPLODE : SoundEvents.STONE_BREAK, hitEntity ? 1.0F : 0.8F, 0.9F);
+        playSoundAt(hitEntity ? SoundEvents.GENERIC_EXPLODE.value() : SoundEvents.STONE_BREAK, hitEntity ? 1.0F : 0.8F, 0.9F);
     }
 
     private void enterImpactRecover() {
         this.impactPhase = ImpactPhase.RECOVER;
-        this.impactTicks = 16;
+        this.impactTicks = IMPACT_RECOVER_TICKS;
         // 保留一点余速让"撞停"有惯性感，随后在 travel 里按 0.55 逐 tick 衰减。
         this.setDeltaMovement(this.getDeltaMovement().scale(0.25D));
     }
@@ -976,7 +986,7 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         this.setHealth(this.getMaxHealth());
     }
 
-    private void setBaseValueIfPresent(@NotNull net.minecraft.world.entity.ai.attributes.Attribute attribute,
+    private void setBaseValueIfPresent(@NotNull net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute,
                                        double value) {
         AttributeInstance instance = this.getAttribute(attribute);
         if (instance != null) {
@@ -1012,7 +1022,7 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
         playSoundAt(SoundEvents.WARDEN_SONIC_BOOM, 1.0F, 0.9F);
 
         // 过载判定：每次释放坍缩系都有概率触发
-        if (skill.isCollapse() && !isPhantom() && this.random.nextFloat() < 0.24F) {
+        if (skill.isCollapse() && !isPhantom() && this.random.nextFloat() < OVERLOAD_CHANCE) {
             triggerOverload(now);
         }
     }
@@ -1294,7 +1304,7 @@ public class HearthstoneEntity extends BaseEcologicalEntity {
     /** 动画控制器交给基类；等美术给出动画文件后在这里补施法动作的 {@code AnimationController}。 */
     @Override
     public void registerControllers(
-            software.bernie.geckolib.core.animation.AnimatableManager.ControllerRegistrar registrar) {
+            software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar registrar) {
         super.registerControllers(registrar);
     }
 }

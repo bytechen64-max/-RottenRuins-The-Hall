@@ -1,76 +1,70 @@
-# 构建 → 校验 → 装进 PCL 测试实例
-#
-# 为什么需要这个脚本：`gradlew jar` / `gradlew jarJar` 单独跑**都不够**。
-#   - `jar`          → 只产出 rotten_ruins-<ver>.jar（不含 cloth-config / geckolib）
-#   - `jarJar`       → 产出 -all.jar，但**不会重新混淆**
-#   - `build`        → jar → reobfJar → jarJar → reobfJarJar，这才是能进游戏的产物
-#
-# 没经过 reobfJarJar 的 jar 里是 mojmap 名字（getMainRenderTarget 之类），
-# 生产环境要的是 SRG 名字（m_12345_）。装错的话游戏会在启动页卡死，
-# 而且 latest.log 是 0 字节 —— 连日志都来不及写。
-# 所以脚本最后一定会校验 SRG 数量，不合格就直接拒绝安装。
-
+# 构建 Rotten Ruins 的 Minecraft 1.21.1 / NeoForge 版本，默认联网解析依赖。
+# -NoInstall 仅构建。-Offline 使用已有 Gradle 缓存，-LocalMods 使用 libs/ 下的固定版本模组。
+# -ModsDir 可指定单独的 NeoForge 实例目录。
 param(
-    # 目标实例目录：优先用参数，其次环境变量 RRS_TEST_INSTANCE。
-    # 不再写死本机路径 —— 换机器/换实例就失效，且会让人误以为脚本坏了。
-    [string]$Instance = $env:RRS_TEST_INSTANCE,
-    # 留空则按 gradle.properties 的 mod_id/mod_version 自动拼：<mod_id>-<version>-all.jar
-    [string]$ModJarName
+    [string]$ModsDir = "",
+    [switch]$NoInstall,
+    [switch]$LocalMods,
+    [switch]$Clean,
+    [switch]$Offline
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-Set-Location $root
+Push-Location $root
+try {
+    $gradlew = Join-Path $root 'gradlew.bat'
+    if (-not (Test-Path $gradlew)) { throw "找不到 gradlew.bat：$gradlew" }
 
-# ---- 版本号只从 gradle.properties 读，避免脚本与工程版本脱节 ----
-$propsPath = Join-Path $root "gradle.properties"
-if (-not (Test-Path $propsPath)) { throw "找不到 $propsPath" }
-$props = @{}
-Get-Content $propsPath -Encoding UTF8 | ForEach-Object {
-    if ($_ -match '^\s*([A-Za-z0-9_.]+)\s*=\s*(.*)$') { $props[$Matches[1]] = $Matches[2].Trim() }
+    $args = @('build', '--console=plain')
+    if ($Offline)   { $args += '--offline' }
+    if ($LocalMods) { $args += '-PrrLocalMods' }
+
+    if ($Clean) {
+        Write-Host '[1/4] clean ...' -ForegroundColor Cyan
+        & $gradlew 'clean' '--console=plain' @(if ($Offline) { '--offline' })
+        if ($LASTEXITCODE -ne 0) { throw "clean 失败（exit $LASTEXITCODE）" }
+    }
+
+    Write-Host "[2/4] $($gradlew) $($args -join ' ')" -ForegroundColor Cyan
+    & $gradlew @args
+    if ($LASTEXITCODE -ne 0) {
+        throw "gradle build 失败（exit $LASTEXITCODE）"
+    }
+
+    # ── 产物筛选：只要发布 jar ──────────────────────────────────────
+    $libs = Join-Path $root 'build\libs'
+    if (-not (Test-Path $libs)) { throw "没有 build/libs，构建可能被跳过：$libs" }
+
+    $candidates = Get-ChildItem $libs -Filter '*.jar' | Where-Object {
+        $_.Name -notmatch '-(sources|dev|slim|api)\.jar$' -and
+        $_.Name -notmatch '-(sources|dev|slim)-'
+    } | Where-Object { $_.Name -like 'rotten_ruins-1.21.1-neoforge-*' }
+
+    if (-not $candidates) { throw "build/libs 下没找到 rotten_ruins-1.21.1-neoforge-*.jar（只有：$((Get-ChildItem $libs -Filter *.jar | ForEach-Object Name) -join ', ')）" }
+
+    $jar = $candidates | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    Write-Host "[3/4] 产物：$($jar.FullName)  ($([math]::Round($jar.Length/1MB,2)) MB)" -ForegroundColor Green
+
+    if ($NoInstall) {
+        Write-Host '[4/4] 跳过安装（-NoInstall）' -ForegroundColor Gray
+        return
+    }
+
+    if (-not $ModsDir) {
+        $ModsDir = Join-Path $env:APPDATA '.minecraft\mods'
+    }
+    if (-not (Test-Path $ModsDir)) { New-Item -ItemType Directory -Force -Path $ModsDir | Out-Null }
+
+    # 先删旧的同名前缀产物，避免多个版本同时被加载
+    Get-ChildItem $ModsDir -Filter 'rotten_ruins-1.21.1-neoforge-*.jar' | ForEach-Object {
+        Write-Host "  移除旧版本: $($_.Name)" -ForegroundColor DarkGray
+        Remove-Item $_.FullName -Force
+    }
+    Copy-Item $jar.FullName -Destination $ModsDir -Force
+    Write-Host "[4/4] 已安装到 $ModsDir" -ForegroundColor Green
+    Write-Host '请用 NeoForge 21.1.x (Minecraft 1.21.1) 启动；请在该实例中安装 Curios。GeckoLib 与 Cloth Config 已随包提供。' -ForegroundColor Green
 }
-$modId  = $props['mod_id']
-$modVer = $props['mod_version']
-if (-not $modId -or -not $modVer) { throw "gradle.properties 缺少 mod_id / mod_version" }
-
-if (-not $ModJarName) { $ModJarName = "$modId-$modVer-all.jar" }
-
-if (-not $Instance) {
-    throw "请用 -Instance <实例目录> 指定目标（或设置环境变量 RRS_TEST_INSTANCE）。当前版本: $modId $modVer"
+finally {
+    Pop-Location
 }
-if (-not (Test-Path $Instance)) { throw "实例目录不存在: $Instance" }
-
-Write-Host ("== 目标: {0}  产物: {1} ==" -f $Instance, $ModJarName) -ForegroundColor DarkGray
-
-Write-Host "== 1/4 构建（gradlew build：含 reobfJarJar） ==" -ForegroundColor Cyan
-& .\gradlew.bat build --offline --console=plain
-if ($LASTEXITCODE -ne 0) { throw "构建失败" }
-
-$built = Join-Path $root "build\libs\$ModJarName"
-if (-not (Test-Path $built)) { throw "找不到产物: $built" }
-
-Write-Host "== 2/4 校验是否已混淆（SRG 名字） ==" -ForegroundColor Cyan
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$z = [System.IO.Compression.ZipFile]::OpenRead($built)
-$entry = $z.Entries | Where-Object { $_.FullName -eq "org/bytechen/rottenruins/client/rend/glint/ItemOutlinePipeline.class" }
-if (-not $entry) { $entry = $z.Entries | Where-Object { $_.FullName -like "org/bytechen/rottenruins/*.class" } | Select-Object -First 1 }
-$s = $entry.Open(); $ms = New-Object System.IO.MemoryStream; $s.CopyTo($ms); $s.Close(); $z.Dispose()
-$text = -join ($ms.ToArray() | ForEach-Object { if ($_ -ge 32 -and $_ -lt 127) { [char]$_ } else { "`0" } })
-$srg = ([regex]::Matches($text, "m_\d+_")).Count
-$moj = ([regex]::Matches($text, "getMainRenderTarget")).Count
-Write-Host ("   SRG={0}  mojmap={1}" -f $srg, $moj)
-if ($moj -gt 0 -or $srg -eq 0) {
-    throw "产物没有重新混淆（说明没走 reobfJarJar）。装进游戏会卡启动页。"
-}
-
-Write-Host "== 3/4 备份旧包 ==" -ForegroundColor Cyan
-$dst = Join-Path $Instance "mods\$ModJarName"
-if ((Test-Path $dst) -and -not (Test-Path "$dst.bak")) {
-    Copy-Item $dst "$dst.bak"
-    Write-Host "   已备份到 $dst.bak"
-}
-
-Write-Host "== 4/4 安装 ==" -ForegroundColor Cyan
-Copy-Item $built $dst -Force
-Get-Item $dst | Select-Object LastWriteTime, Length, Name | Format-Table -AutoSize
-Write-Host "完成。启动游戏后看 run 目录 ./logs/latest.log 里的 [ItemOutline] 段落。" -ForegroundColor Green

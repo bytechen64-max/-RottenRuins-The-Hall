@@ -17,8 +17,8 @@ public class VoidEssence extends Item {
     public VoidEssence() {
         super(new Item.Properties().food(new FoodProperties.Builder()
                 .nutrition(0)
-                .saturationMod(0.0F)
-                .alwaysEat()
+                .saturationModifier(0.0F)
+                .alwaysEdible()
                 .build()));
     }
 

@@ -1,28 +1,40 @@
 package org.bytechen.rottenruins.platform.forge.infection.difficulty;
 
-import org.bytechen.rottenruins.utils.logging.InfectionLog;
-
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraftforge.common.MinecraftForge;
+import net.neoforged.neoforge.common.NeoForge;
 import org.bytechen.rottenruins.api.infection.difficulty.DifficultyType;
 import org.bytechen.rottenruins.api.infection.event.DifficultyChangeEvent;
 import org.bytechen.rottenruins.platform.forge.infection.network.NetworkHelper;
 import org.bytechen.rottenruins.platform.forge.infection.network.PacketSyncDifficulty;
+import org.bytechen.rottenruins.utils.logging.InfectionLog;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * SavedData holding the single global difficulty for the server.
+ * SavedData holding the single global difficulty for the server（1.21.1 版）.
  * <p>
  * Persisted to disk on the overworld dimension. Synced to all clients on change.
  * Only one instance exists per server (stored on the overworld).
- * <p>
- * <b>Internal class.</b> Downstream mods should use
- * {@link DifficultyHelper#getDifficulty(ServerLevel)} and
- * {@link DifficultyHelper#setDifficulty(ServerLevel, ResourceLocation)} instead
- * of interacting with this class directly.
+ *
+ * <h3>本文件的迁移点</h3>
+ * <ol>
+ *   <li>{@code MinecraftForge.EVENT_BUS} → {@code NeoForge.EVENT_BUS}（两处：Pre 可取消判定、Post 通知）。</li>
+ *   <li>{@code SavedData#save(CompoundTag)} → {@code save(CompoundTag, HolderLookup.Provider)}
+ *       （21.1 签名变化；存档 key {@code "difficulty"} 不变）。</li>
+ *   <li>{@code load(CompoundTag)} → {@code load(CompoundTag, HolderLookup.Provider)}：
+ *       它作为 {@code SavedData.Factory} 的读取器，签名必须是
+ *       {@code BiFunction<CompoundTag, HolderLookup.Provider, T>}。调用点在
+ *       {@code ForgeInfectionServices#data}（{@code computeIfAbsent(new SavedData.Factory<>(...), DATA_NAME)}），
+ *       <b>存档文件名 {@code "infcore_global_difficulty"} 不变</b>。</li>
+ *   <li>同步包：{@code PacketSyncDifficulty} 仍是本包里的 payload（{@code playToClient} 已注册），
+ *       {@code NetworkHelper.sendToAllClients(payload)} 签名不变。</li>
+ * </ol>
+ *
+ * <p><b>Internal class.</b> Downstream mods should use {@code DifficultyHelper#getDifficulty(ServerLevel)} /
+ * {@code setDifficulty(ServerLevel, ResourceLocation)} instead of touching this class directly.</p>
  */
 public class GlobalDifficultyData extends SavedData {
 
@@ -35,9 +47,7 @@ public class GlobalDifficultyData extends SavedData {
 
     // ==================== Getters / Setters ====================
 
-    /**
-     * Get the current global difficulty ResourceLocation.
-     */
+    /** Get the current global difficulty ResourceLocation. */
     public ResourceLocation getCurrentDifficulty() {
         return currentDifficulty;
     }
@@ -60,7 +70,7 @@ public class GlobalDifficultyData extends SavedData {
         // Pre event (cancelable)
         DifficultyChangeEvent.Pre preEvent =
                 new DifficultyChangeEvent.Pre(overworld, currentDifficulty, newDifficulty);
-        if (MinecraftForge.EVENT_BUS.post(preEvent)) {
+        if (NeoForge.EVENT_BUS.post(preEvent).isCanceled()) {
             InfectionLog.LOGGER.debug("Difficulty change from {} to {} was canceled by event listener.",
                     currentDifficulty, newDifficulty);
             return false;
@@ -76,24 +86,21 @@ public class GlobalDifficultyData extends SavedData {
         InfectionLog.LOGGER.info("Global difficulty changed: {} -> {}", old, newDifficulty);
 
         // Post event (notification)
-        MinecraftForge.EVENT_BUS.post(
-                new DifficultyChangeEvent.Post(overworld, old, newDifficulty));
+        NeoForge.EVENT_BUS.post(new DifficultyChangeEvent.Post(overworld, old, newDifficulty));
         return true;
     }
 
     // ==================== SavedData persistence ====================
 
     @Override
-    public CompoundTag save(CompoundTag tag) {
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
         tag.putString(KEY_DIFFICULTY, currentDifficulty.toString());
         return tag;
     }
 
-    /**
-     * Load from disk factory. Called by {@code DimensionDataStorage.computeIfAbsent}.
-     */
+    /** Load from disk factory. Called by {@code DimensionDataStorage#computeIfAbsent(SavedData.Factory, String)}. */
     @ApiStatus.Internal
-    public static GlobalDifficultyData load(CompoundTag tag) {
+    public static GlobalDifficultyData load(CompoundTag tag, HolderLookup.Provider provider) {
         GlobalDifficultyData data = new GlobalDifficultyData();
         String raw = tag.getString(KEY_DIFFICULTY);
         if (!raw.isEmpty()) {

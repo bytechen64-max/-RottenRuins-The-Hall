@@ -5,9 +5,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.blocks.impl.corruption.CorruptionSpreadBlock;
 import org.bytechen.rottenruins.overworld.registry.blocks.impl.corruption.CorruptionGrassBlock;
@@ -38,68 +38,68 @@ import java.util.function.Supplier;
 public class CorruptionBlocks {
 
     public static final DeferredRegister<Block> BLOCKS =
-            DeferredRegister.create(ForgeRegistries.BLOCKS, HallMod.MODID);
+            DeferredRegister.create(BuiltInRegistries.BLOCK, HallMod.MODID);
 
-    private static RegistryObject<Block> block(String name, Supplier<Block> supplier) {
-        RegistryObject<Block> registered = BLOCKS.register(name, supplier);
+    private static DeferredHolder<Block, Block> block(String name, Supplier<Block> supplier) {
+        DeferredHolder<Block, Block> registered = BLOCKS.register(name, supplier);
         CorruptionItems.ITEMS.register(name,
                 () -> new net.minecraft.world.item.BlockItem(registered.get(), new Item.Properties()));
         return registered;
     }
 
     private static BlockBehaviour.Properties stone() {
-        return BlockBehaviour.Properties.copy(Blocks.STONE);
+        return BlockBehaviour.Properties.ofFullCopy(Blocks.STONE);
     }
 
     private static BlockBehaviour.Properties soil() {
-        return BlockBehaviour.Properties.copy(Blocks.DIRT);
+        return BlockBehaviour.Properties.ofFullCopy(Blocks.DIRT);
     }
 
     private static BlockBehaviour.Properties organic() {
-        return BlockBehaviour.Properties.copy(Blocks.NETHER_WART_BLOCK);
+        return BlockBehaviour.Properties.ofFullCopy(Blocks.NETHER_WART_BLOCK);
     }
 
     /** 植物类（腐染矮草 / 腐染经络）：小麦属性 + 无碰撞 + 瞬间破坏 + 植物音效。 */
     private static BlockBehaviour.Properties plant() {
-        return BlockBehaviour.Properties.copy(Blocks.WHEAT)
+        return BlockBehaviour.Properties.ofFullCopy(Blocks.WHEAT)
                 .noCollission()
                 .instabreak()
                 .sound(SoundType.CROP)
                 .noOcclusion();
     }
 
-    public static final RegistryObject<Block> SPREAD_DIRT =
+    public static final DeferredHolder<Block, Block> SPREAD_DIRT =
             block("spread_dirt", () -> new CorruptionSpreadBlock(soil().randomTicks()));
-    public static final RegistryObject<Block> SPREAD_STONE =
+    public static final DeferredHolder<Block, Block> SPREAD_STONE =
             block("spread_stone", () -> new CorruptionSpreadBlock(stone().randomTicks()));
-    public static final RegistryObject<Block> INFECTION_COBBLESTONE_BLOCK =
+    public static final DeferredHolder<Block, Block> INFECTION_COBBLESTONE_BLOCK =
             block("infection_cobblestone_block", () -> new CorruptionSpreadBlock(stone().randomTicks()));
-    public static final RegistryObject<Block> SPREAD_INFECTION_LEAVES =
+    public static final DeferredHolder<Block, Block> SPREAD_INFECTION_LEAVES =
             block("spread_infection_leaves",
-                    () -> new CorruptionSpreadBlock(BlockBehaviour.Properties.copy(Blocks.OAK_LEAVES).randomTicks()));
-    public static final RegistryObject<Block> SPREAD_INFECTION_WOOD =
+                    () -> new CorruptionSpreadBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES).randomTicks()));
+    public static final DeferredHolder<Block, Block> SPREAD_INFECTION_WOOD =
             // 注意：不能 copy(OAK_LOG)——它的 mapColor 回调会读 RotatedPillarBlock.AXIS，
             // 普通 Block 没有该属性会在注册期直接抛异常。用 OAK_PLANKS 的静态属性。
             block("spread_infection_wood",
-                    () -> new CorruptionSpreadBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS).randomTicks()));
-    public static final RegistryObject<Block> CORRUPTION_GRASS =
+                    () -> new CorruptionSpreadBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).randomTicks()));
+    public static final DeferredHolder<Block, Block> CORRUPTION_GRASS =
             block("corruption_grass", () -> new CorruptionGrassBlock(plant().randomTicks()));
-    public static final RegistryObject<Block> CORRUPTION_TRACHEA = block("corruption_trachea", () -> new Block(organic()));
-    public static final RegistryObject<Block> CONNECT_BLOCK = block("connect_block", () -> new Block(organic()));
-    public static final RegistryObject<Block> DECIDUAL_TISSUE_BLOCK = block("decidual_tissue_block", () -> new Block(organic()));
-    public static final RegistryObject<Block> FLESHBED = block("fleshbed", FleshbedBlock::new);
-    public static final RegistryObject<Block> VARIABLE_HEIGHT_CROP =
+    public static final DeferredHolder<Block, Block> CORRUPTION_TRACHEA = block("corruption_trachea", () -> new Block(organic()));
+    public static final DeferredHolder<Block, Block> CONNECT_BLOCK = block("connect_block", () -> new Block(organic()));
+    public static final DeferredHolder<Block, Block> DECIDUAL_TISSUE_BLOCK = block("decidual_tissue_block", () -> new Block(organic()));
+    public static final DeferredHolder<Block, Block> FLESHBED = block("fleshbed", FleshbedBlock::new);
+    public static final DeferredHolder<Block, Block> VARIABLE_HEIGHT_CROP =
             block("variable_height_crop",
                     () -> new CorruptionVariableHeightCropBlock(plant().randomTicks()));
-    public static final RegistryObject<Block> SPIRACLE_BLOCK = block("spiracle_block", () -> new Block(organic()));
+    public static final DeferredHolder<Block, Block> SPIRACLE_BLOCK = block("spiracle_block", () -> new Block(organic()));
 
-    public static final RegistryObject<Block> DEGENERATE_REMAINS_SMALL = block("degenerate_remains_small", RemainsBlock::new);
-    public static final RegistryObject<Block> DEGENERATE_REMAINS_MEDIUM = block("degenerate_remains_medium", RemainsBlock::new);
-    public static final RegistryObject<Block> DEGENERATE_REMAINS_LARGE = block("degenerate_remains_large", RemainsBlock::new);
-    public static final RegistryObject<Block> HOST_REMAINS_SMALL = block("host_remains_small", RemainsBlock::new);
-    public static final RegistryObject<Block> HOST_REMAINS_MEDIUM = block("host_remains_medium", RemainsBlock::new);
-    public static final RegistryObject<Block> HOST_REMAINS_LARGE = block("host_remains_large", RemainsBlock::new);
-    public static final RegistryObject<Block> REFACTORED_REMAINS_SMALL = block("refactored_remains_small", RemainsBlock::new);
-    public static final RegistryObject<Block> REFACTORED_REMAINS_MEDIUM = block("refactored_remains_medium", RemainsBlock::new);
-    public static final RegistryObject<Block> REFACTORED_REMAINS_LARGE = block("refactored_remains_large", RemainsBlock::new);
+    public static final DeferredHolder<Block, Block> DEGENERATE_REMAINS_SMALL = block("degenerate_remains_small", RemainsBlock::new);
+    public static final DeferredHolder<Block, Block> DEGENERATE_REMAINS_MEDIUM = block("degenerate_remains_medium", RemainsBlock::new);
+    public static final DeferredHolder<Block, Block> DEGENERATE_REMAINS_LARGE = block("degenerate_remains_large", RemainsBlock::new);
+    public static final DeferredHolder<Block, Block> HOST_REMAINS_SMALL = block("host_remains_small", RemainsBlock::new);
+    public static final DeferredHolder<Block, Block> HOST_REMAINS_MEDIUM = block("host_remains_medium", RemainsBlock::new);
+    public static final DeferredHolder<Block, Block> HOST_REMAINS_LARGE = block("host_remains_large", RemainsBlock::new);
+    public static final DeferredHolder<Block, Block> REFACTORED_REMAINS_SMALL = block("refactored_remains_small", RemainsBlock::new);
+    public static final DeferredHolder<Block, Block> REFACTORED_REMAINS_MEDIUM = block("refactored_remains_medium", RemainsBlock::new);
+    public static final DeferredHolder<Block, Block> REFACTORED_REMAINS_LARGE = block("refactored_remains_large", RemainsBlock::new);
 }

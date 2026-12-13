@@ -121,10 +121,10 @@ public final class CrimsonVowRenderSupport {
         float angle = aNorm * TWO_PI;
         float x = cx + Mth.cos(angle) * rNorm * meshRadius;
         float z = cz + Mth.sin(angle) * rNorm * meshRadius;
-        buffer.vertex(mat, x, cy, z)
-                .color(rNorm, aNorm, 0f, 1f)
-                .normal(rNorm, aNorm, 0f)
-                .endVertex();
+        buffer.addVertex(mat, x, cy, z)
+                .setColor(rNorm, aNorm, 0f, 1f)
+                .setNormal(rNorm, aNorm, 0f)
+                ;
     }
 
     /**
@@ -240,19 +240,19 @@ public final class CrimsonVowRenderSupport {
     /** 圆管顶点：Normal.x 放轴向参数 t（0 头 → 1 尾）。 */
     private static void tubeVertex(BufferBuilder buffer, Matrix4f mat,
                                    float x, float y, float z, float t, float aNorm) {
-        buffer.vertex(mat, x, y, z)
-                .color(0f, aNorm, 0f, 1f)
-                .normal(t, aNorm, 0f)
-                .endVertex();
+        buffer.addVertex(mat, x, y, z)
+                .setColor(0f, aNorm, 0f, 1f)
+                .setNormal(t, aNorm, 0f)
+                ;
     }
 
     private static void cylVertex(BufferBuilder buffer, Matrix4f mat,
                                   float x, float y, float z, float worldY, float aNorm) {
-        buffer.vertex(mat, x, y, z)
+        buffer.addVertex(mat, x, y, z)
                 // Color.r 留 0（ubyte 装不下世界高度，见上）；片元只读 Color.g 当角度。Normal.x = 世界 Y。
-                .color(0f, aNorm, 0f, 1f)
-                .normal(worldY, aNorm, 0f)
-                .endVertex();
+                .setColor(0f, aNorm, 0f, 1f)
+                .setNormal(worldY, aNorm, 0f)
+                ;
     }
 
     /**
@@ -287,7 +287,7 @@ public final class CrimsonVowRenderSupport {
     }
 
     private static void boxVertex(BufferBuilder b, Matrix4f mat, float x, float y, float z) {
-        b.vertex(mat, x, y, z).color(1f, 1f, 1f, 1f).normal(0f, 1f, 0f).endVertex();
+        b.addVertex(mat, x, y, z).setColor(1f, 1f, 1f, 1f).setNormal(0f, 1f, 0f);
     }
 
     /**

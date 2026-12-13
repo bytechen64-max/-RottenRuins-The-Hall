@@ -1,5 +1,6 @@
 package org.bytechen.rottenruins.platform.minecraft.infection.worlddata;
 
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -67,8 +68,8 @@ public abstract class AbstractWorldData extends SavedData implements IModWorldDa
      * 子类应覆写 {@link #serializeNBT()} 而非此方法。
      */
     @Override
-    public CompoundTag save(CompoundTag tag) {
-        CompoundTag result = serializeNBT();
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
+        CompoundTag result = serializeNBT(provider);
         // 将序列化结果合并到传入的 tag 中
         for (String key : result.getAllKeys()) {
             tag.put(key, result.get(key));

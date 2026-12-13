@@ -6,14 +6,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.gameplay.infection.evolution.EvolutionManager;
 import org.bytechen.rottenruins.overworld.manager.HallSpreadHelper;
 import org.bytechen.rottenruins.overworld.registry.capability.threat.ThreatHelper;
 import org.bytechen.rottenruins.overworld.registry.entities.base.RottenFaction;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 死亡转换：非王庭生物死在王庭类群系里时，就地触发转换。
@@ -35,7 +36,7 @@ import org.bytechen.rottenruins.overworld.registry.entities.base.RottenFaction;
  * <p>排除项：王庭生物自己死亡不触发（否则自繁殖）；玩家不转化尸体（保留地形转换）；
  * 盔甲架这类 {@code LivingEntity} 道具完全排除。</p>
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class HallDeathConversionHandler {
 
     /** 地形转换：水平半径。 */

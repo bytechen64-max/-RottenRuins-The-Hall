@@ -105,7 +105,7 @@ public class CrystalDomeRenderer extends EntityRenderer<CrystalDomeEntity> {
         float x = (float) (radius * Math.cos(phi) * Math.cos(theta));
         float y = (float) (radius * Math.sin(phi));
         float z = (float) (radius * Math.cos(phi) * Math.sin(theta));
-        buffer.vertex(matrix, x, y, z).color(r, g, b, alpha).endVertex();
+        buffer.addVertex(matrix, x, y, z).setColor(r, g, b, alpha);
     }
 
     @Override

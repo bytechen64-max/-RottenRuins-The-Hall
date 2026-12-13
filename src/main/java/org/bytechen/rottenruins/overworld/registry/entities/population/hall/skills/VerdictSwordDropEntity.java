@@ -14,7 +14,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.items.verdict.VerdictDamage;
 import org.bytechen.rottenruins.overworld.registry.items.verdict.VerdictFeedback;
@@ -74,13 +73,13 @@ public class VerdictSwordDropEntity extends Entity {
     //  同步数据
 
     @Override
-    public void defineSynchedData() {
-        entityData.define(DATA_FALL_FROM, DEFAULT_FALL_FROM);
-        entityData.define(DATA_FALL_TICKS, DEFAULT_FALL_TICKS);
-        entityData.define(DATA_MAX_AGE, DEFAULT_MAX_AGE);
-        entityData.define(DATA_SCALE, 1.0f);
-        entityData.define(DATA_HEIGHT, DEFAULT_HEIGHT);
-        entityData.define(DATA_STYLE, USE_STRIKE);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_FALL_FROM, DEFAULT_FALL_FROM);
+        builder.define(DATA_FALL_TICKS, DEFAULT_FALL_TICKS);
+        builder.define(DATA_MAX_AGE, DEFAULT_MAX_AGE);
+        builder.define(DATA_SCALE, 1.0f);
+        builder.define(DATA_HEIGHT, DEFAULT_HEIGHT);
+        builder.define(DATA_STYLE, USE_STRIKE);
     }
 
     /** 从落点往上多少格开始下落。 */
@@ -242,11 +241,9 @@ public class VerdictSwordDropEntity extends Entity {
         tag.putInt("Use", getUse());
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
     //  静态工厂
 
     /** 在落点生成一道落剑；多把剑错开 {@code fallTicks} 就是「剑雨」的节奏来源。 */

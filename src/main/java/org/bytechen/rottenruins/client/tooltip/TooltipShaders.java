@@ -8,8 +8,8 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.api.TooltipShaderSpec;
 import org.bytechen.rottenruins.client.rend.SplendidingShaders;
@@ -24,10 +24,13 @@ public final class TooltipShaders {
     private TooltipShaders() {}
 
     /** 热羽特征尺寸（GUI 像素）：调大 = 大团热浪，调小 = 细密丝；是像素而非 uv，面板变大粗细不变。 */
+    private static final float THERMAL_SCALE = 96.0F;
 
     /** 对流速度（噪声空间/秒）：约 15 GUI 像素/秒的上升。 */
+    private static final float THERMAL_SPEED = 0.16F;
 
     /** 细胞网络的叠加层数：4 层已经够密，再加会明显吃 GPU（每像素 13 条线 × 层数）。 */
+    private static final float NETWORK_LAYERS = 4.0F;
 
     /** 这个 key 现在能不能画；false 时调用方要退回纯色底板（着色器加载失败不该变成一块透明玻璃）。 */
     public static boolean isReady(String key) {
@@ -53,8 +56,8 @@ public final class TooltipShaders {
         if (shader == null) return;
 
         set1(shader, "uTime", time);
-        set1(shader, "uSpeed", 0.16F);
-        set1(shader, "uScale", 96.0F);
+        set1(shader, "uSpeed", THERMAL_SPEED);
+        set1(shader, "uScale", THERMAL_SCALE);
         set1(shader, "uIntensity", spec.intensity());
         set2(shader, "uPanelSize", w, h);
         set4(shader, "uBaseColor", spec.baseColor());
@@ -73,7 +76,7 @@ public final class TooltipShaders {
 
         set1(shader, "uTime", time);
         set1(shader, "uIntensity", spec.intensity());
-        set1(shader, "uLayers", 4.0F);
+        set1(shader, "uLayers", NETWORK_LAYERS);
         set2(shader, "uPanelSize", w, h);
         set4(shader, "uBaseColor", spec.baseColor());
         set4(shader, "uFlowColor", spec.flowColor());
@@ -111,13 +114,12 @@ public final class TooltipShaders {
      * uv.y = 0 在上沿，热流"热源在下沿"靠这个约定。</p>
      */
     private static void drawQuad(Matrix4f pose, int x, int y, int w, int h) {
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        buffer.vertex(pose, x,     y,     0.0F).uv(0.0F, 0.0F).endVertex();
-        buffer.vertex(pose, x,     y + h, 0.0F).uv(0.0F, 1.0F).endVertex();
-        buffer.vertex(pose, x + w, y + h, 0.0F).uv(1.0F, 1.0F).endVertex();
-        buffer.vertex(pose, x + w, y,     0.0F).uv(1.0F, 0.0F).endVertex();
-        BufferUploader.drawWithShader(buffer.end());
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        buffer.addVertex(pose, x,     y,     0.0F).setUv(0.0F, 0.0F);
+        buffer.addVertex(pose, x,     y + h, 0.0F).setUv(0.0F, 1.0F);
+        buffer.addVertex(pose, x + w, y + h, 0.0F).setUv(1.0F, 1.0F);
+        buffer.addVertex(pose, x + w, y,     0.0F).setUv(1.0F, 0.0F);
+        BufferUploader.drawWithShader(buffer.build());
     }
 
     // uniform 名与 json 一一对应，缺一个就静默不生效。两层保护：① getUniform 判空（json 少声明时 safeGetUniform 只给哑对象，写了没反应）；

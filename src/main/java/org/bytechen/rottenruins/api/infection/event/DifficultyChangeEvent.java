@@ -1,14 +1,15 @@
 package org.bytechen.rottenruins.api.infection.event;
 
+import net.neoforged.bus.api.ICancellableEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraftforge.eventbus.api.Event;
+import net.neoforged.bus.api.Event;
 
 /**
  * Fired when the global difficulty is about to change or has changed.
  * <p>
  * All sub-events share the same event bus
- * ({@link net.minecraftforge.common.MinecraftForge#EVENT_BUS}).
+ * ({@link net.neoforged.neoforge.common.NeoForge#EVENT_BUS}).
  * Use {@link #isPre()} / {@link #isPost()} to distinguish.
  *
  * <h3>Pre (cancelable)</h3>
@@ -30,6 +31,7 @@ import net.minecraftforge.eventbus.api.Event;
  *
  * @see DifficultyType
  */
+// 1.21.1 迁移说明：现存调用点把 post(...) 的返回值当取消判据（KillCountCapability、GlobalDifficultyData、SpellDamageUtil），在不可取消时该分支恒不成立 —— 与 1.20.1 行为一致，属既有死分支，非本次迁移引入。
 public abstract class DifficultyChangeEvent extends Event {
 
     private final ServerLevel overworld;
@@ -64,13 +66,12 @@ public abstract class DifficultyChangeEvent extends Event {
      * Fired before the global difficulty changes.
      * Cancel this event to prevent the change.
      */
-    public static class Pre extends DifficultyChangeEvent {
+    public static class Pre extends DifficultyChangeEvent implements ICancellableEvent {
         public Pre(ServerLevel overworld, ResourceLocation oldDifficulty, ResourceLocation newDifficulty) {
             super(overworld, oldDifficulty, newDifficulty);
         }
 
-        @Override
-        public boolean isCancelable() { return true; }
+        // 1.20.1: isCancelable()=true（本意可取消）；21.1 由 implements ICancellableEvent 承接
     }
 
     // ==================== Post ====================
@@ -84,7 +85,6 @@ public abstract class DifficultyChangeEvent extends Event {
             super(overworld, oldDifficulty, newDifficulty);
         }
 
-        @Override
-        public boolean isCancelable() { return false; }
+        // 1.20.1: isCancelable()=false（本意不可取消）；21.1 无取消 API，语义一致
     }
 }

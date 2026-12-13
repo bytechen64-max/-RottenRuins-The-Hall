@@ -68,7 +68,7 @@ public class SpearOfJudgmentRenderer extends EntityRenderer<SpearOfJudgmentEntit
 
     private static void vertex(VertexConsumer out, Matrix4f pose, float x, float y, float z,
                                int r, int g, int b, int a) {
-        out.vertex(pose, x, y, z).color(r, g, b, a).endVertex();
+        out.addVertex(pose, x, y, z).setColor(r, g, b, a);
     }
 
     @Override

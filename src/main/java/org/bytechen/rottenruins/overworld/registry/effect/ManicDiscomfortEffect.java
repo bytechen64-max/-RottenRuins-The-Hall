@@ -1,6 +1,7 @@
 package org.bytechen.rottenruins.overworld.registry.effect;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
@@ -19,24 +20,18 @@ public final class ManicDiscomfortEffect extends MobEffect {
 
     public ManicDiscomfortEffect() {
         super(MobEffectCategory.HARMFUL, 0xA51C30);
-        addAttributeModifier(Attributes.ATTACK_DAMAGE, "ad9e3d4f-4f2f-4c38-bf15-dbb612b53249",
-                0.25D, AttributeModifier.Operation.MULTIPLY_TOTAL);
+        addAttributeModifier(Attributes.ATTACK_DAMAGE, ResourceLocation.parse("ad9e3d4f-4f2f-4c38-bf15-dbb612b53249"), 0.25D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     }
 
-    @Override
-    public double getAttributeModifierValue(int amplifier, AttributeModifier modifier) {
-        // 当前效果为固定幅度，高等级也不改变伤害和百分比。
-        return modifier.getAmount();
-    }
 
     @Override
-    public boolean isDurationEffectTick(int duration, int amplifier) { return true; }
+    public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) { return true; }
 
     @Override
-    public void applyEffectTick(LivingEntity entity, int amplifier) {
-        if (!(entity.level() instanceof ServerLevel level)) return;
+    public boolean applyEffectTick(LivingEntity entity, int amplifier) {
+        if (!(entity.level() instanceof ServerLevel level)) return true;
         int elapsed = elapsedTicks.getOrDefault(entity, 0) + 1;
-        var instance = entity.getEffect(this);
+        var instance = entity.getEffect(org.bytechen.rottenruins.overworld.registry.RegisterEffect.MANIC_DISCOMFORT);
         if (elapsed % 8 == 0 && instance != null && instance.isVisible()) {
             level.sendParticles(RegisterParticles.MANIC_DISCOMFORT.get(), entity.getX(),
                     entity.getY() + entity.getBbHeight() * 0.55D, entity.getZ(), 2,
@@ -48,17 +43,17 @@ public final class ManicDiscomfortEffect extends MobEffect {
             entity.hurt(entity.damageSources().magic(), 4.0F);
         }
         elapsedTicks.put(entity, elapsed);
+        return true;
     }
 
     @Override
-    public void addAttributeModifiers(LivingEntity entity, AttributeMap attributes, int amplifier) {
-        super.addAttributeModifiers(entity, attributes, amplifier);
-        if (!entity.level().isClientSide) elapsedTicks.remove(entity);
+    public void addAttributeModifiers(AttributeMap attributes, int amplifier) {
+        super.addAttributeModifiers(attributes, amplifier);
+        // elapsedTicks is a WeakHashMap keyed by entity: no explicit per-entity cleanup needed here
     }
 
     @Override
-    public void removeAttributeModifiers(LivingEntity entity, AttributeMap attributes, int amplifier) {
-        super.removeAttributeModifiers(entity, attributes, amplifier);
-        if (!entity.level().isClientSide) elapsedTicks.remove(entity);
+    public void removeAttributeModifiers(AttributeMap attributes) {
+        super.removeAttributeModifiers(attributes);
     }
 }

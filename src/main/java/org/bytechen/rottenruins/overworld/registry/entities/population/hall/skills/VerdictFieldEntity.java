@@ -13,7 +13,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.effect.VerdictEffect;
 import org.bytechen.rottenruins.overworld.registry.items.verdict.VerdictDamage;
@@ -60,11 +59,11 @@ public class VerdictFieldEntity extends Entity {
     }
 
     @Override
-    public void defineSynchedData() {
-        entityData.define(DATA_RADIUS, DEFAULT_RADIUS);
-        entityData.define(DATA_MAX_AGE, DEFAULT_MAX_AGE);
-        entityData.define(DATA_PULSE, 0);
-        entityData.define(DATA_OWNER_PRESENT, true);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_RADIUS, DEFAULT_RADIUS);
+        builder.define(DATA_MAX_AGE, DEFAULT_MAX_AGE);
+        builder.define(DATA_PULSE, 0);
+        builder.define(DATA_OWNER_PRESENT, true);
     }
 
     public float getRadius()      { return entityData.get(DATA_RADIUS); }
@@ -215,11 +214,9 @@ public class VerdictFieldEntity extends Entity {
         if (ownerUUID != null) tag.putUUID("Owner", ownerUUID);
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
     /** 在玩家脚下展开裁决领域。 */
     public static VerdictFieldEntity spawn(Level level, Player owner, float radius, int maxAge) {
         VerdictFieldEntity e = new VerdictFieldEntity(EntityTypeRegistry.VERDICT_FIELD.get(), level);

@@ -13,7 +13,7 @@ import net.minecraft.server.packs.*;
 import net.minecraft.server.packs.resources.*;
 import net.minecraft.util.profiling.InactiveProfiler;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.gametest.*;
+import net.neoforged.neoforge.gametest.*;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.gameplay.story.*;
 import org.bytechen.rottenruins.platform.forge.story.*;
@@ -27,7 +27,7 @@ public final class StoryJsonGameTests {
     @GameTest(template = "potential_empty", batch = "story_json")
     public static void ritualSnapshotSurvivesSaveAndCatalogChange(GameTestHelper helper) {
         var definition = StoryCatalog.snapshot().stories().get(ResourceLocation.parse("rotten_ruins:fleshbed"));
-        var snapshot = StoryPacketCodec.encode(definition, 1000, UUID.randomUUID());
+        var snapshot = StoryPacketCodec.encode(definition, 1000, UUID.randomUUID(), helper.getLevel().registryAccess());
         var tag = new net.minecraft.nbt.CompoundTag();
         tag.putInt("Fed", 128);
         tag.putLong("StartTime", 1000);
@@ -35,21 +35,21 @@ public final class StoryJsonGameTests {
         tag.put("StorySnapshot", snapshot);
         var state = org.bytechen.rottenruins.overworld.registry.corruption.CorruptionBlocks.FLESHBED.get().defaultBlockState();
         var bed = new org.bytechen.rottenruins.overworld.registry.blockentity.FleshbedBlockEntity(net.minecraft.core.BlockPos.ZERO, state);
-        bed.load(tag);
-        var saved = bed.saveWithFullMetadata();
+        bed.loadWithComponents(tag, helper.getLevel().registryAccess());
+        var saved = bed.saveWithFullMetadata(helper.getLevel().registryAccess());
         var restored = new org.bytechen.rottenruins.overworld.registry.blockentity.FleshbedBlockEntity(net.minecraft.core.BlockPos.ZERO, state);
-        restored.load(saved);
+        restored.loadWithComponents(saved, helper.getLevel().registryAccess());
         helper.assertTrue(restored.endTime() == 1000 + definition.durationTicks(), "Saved ritual retains JSON duration");
-        helper.assertTrue(restored.saveWithFullMetadata().getCompound("StorySnapshot").equals(snapshot), "Text/options/timestamps survive actual BE serialization");
+        helper.assertTrue(restored.saveWithFullMetadata(helper.getLevel().registryAccess()).getCompound("StorySnapshot").equals(snapshot), "Text/options/timestamps survive actual BE serialization");
         var original = StoryCatalog.snapshot();
         try {
             StoryCatalog.publish(new StoryCatalog.Snapshot(Map.of(), List.of()));
             helper.assertTrue(restored.endTime() == bed.endTime(), "Catalog replacement cannot retime running ritual");
-            helper.assertTrue(restored.saveWithFullMetadata().getCompound("StorySnapshot").equals(snapshot), "Ritual playback does not depend on live catalog");
+            helper.assertTrue(restored.saveWithFullMetadata(helper.getLevel().registryAccess()).getCompound("StorySnapshot").equals(snapshot), "Ritual playback does not depend on live catalog");
         } finally { StoryCatalog.publish(original); }
         saved.remove("RitualTicks");
         saved.remove("StorySnapshot");
-        restored.load(saved);
+        restored.loadWithComponents(saved, helper.getLevel().registryAccess());
         helper.assertTrue(restored.endTime() == 1800, "Pre-JSON saves retain legacy 800-tick ritual");
         helper.succeed();
     }
@@ -122,8 +122,8 @@ public final class StoryJsonGameTests {
     @GameTest(template = "potential_empty", batch = "story_json")
     public static void schedulingFlagsMemoryAndPacketOptions(GameTestHelper helper) {
         var original = StoryCatalog.snapshot();
-        var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), new GameProfile(UUID.randomUUID(), "story-json"));
-        new ServerGamePacketListenerImpl(player.server, new Connection(PacketFlow.SERVERBOUND), player);
+        var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), new GameProfile(UUID.randomUUID(), "story-json"), net.minecraft.server.level.ClientInformation.createDefault());
+        new ServerGamePacketListenerImpl(player.server, new Connection(PacketFlow.SERVERBOUND), player, net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(), false));
         try {
             var story = StoryJsonLoader.story(ID, JsonParser.parseString(STORY).getAsJsonObject());
             var rule = StoryJsonLoader.rule(ResourceLocation.parse("test:rule"), JsonParser.parseString(RULE).getAsJsonObject());
@@ -142,7 +142,7 @@ public final class StoryJsonGameTests {
             var state = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
             state.remove("test:once");
             helper.assertTrue(!StoryDirector.trigger(player, "test", StoryDirector.context(player)), "Cooldown still blocks after once flag cleared");
-            var packet = StoryPacketCodec.encode(story, 100, UUID.randomUUID());
+            var packet = StoryPacketCodec.encode(story, 100, UUID.randomUUID(), helper.getLevel().registryAccess());
             var entries = packet.getList("entries", net.minecraft.nbt.Tag.TAG_COMPOUND);
             helper.assertTrue(entries.size() == 2 && !entries.getCompound(0).getBoolean("shadow"), "Multi-page/options sent atomically");
             helper.assertTrue(entries.getCompound(0).getFloat("entry_speed") == 7 && entries.getCompound(1).getFloat("exit_speed") == 12, "Page speeds encoded");
@@ -150,7 +150,7 @@ public final class StoryJsonGameTests {
             var clocked = StoryJsonLoader.story(ID, JsonParser.parseString("""
                     {"timing":"clocked","pages":[{"text":"one","duration_ticks":80},{"text":"two","duration_ticks":120}]}
                     """).getAsJsonObject());
-            var timeline = StoryPacketCodec.encode(clocked, 1000, UUID.randomUUID()).getList("entries", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            var timeline = StoryPacketCodec.encode(clocked, 1000, UUID.randomUUID(), helper.getLevel().registryAccess()).getList("entries", net.minecraft.nbt.Tag.TAG_COMPOUND);
             helper.assertTrue(clocked.durationTicks() == 200 && timeline.getCompound(1).getLong("startTime") == 1080,
                     "Unequal clocked page durations retain exact server timeline");
             var dispatcher = player.server.getCommands().getDispatcher();
@@ -164,7 +164,7 @@ public final class StoryJsonGameTests {
     }
 
     private static MultiPackResourceManager resources(Path low, Path high) {
-        return new MultiPackResourceManager(PackType.SERVER_DATA, List.of(new PathPackResources("low", low, false), new PathPackResources("high", high, false)));
+        return new MultiPackResourceManager(PackType.SERVER_DATA, List.of(new PathPackResources(new net.minecraft.server.packs.PackLocationInfo("low", net.minecraft.network.chat.Component.literal("low"), net.minecraft.server.packs.repository.PackSource.BUILT_IN, java.util.Optional.empty()), low), new PathPackResources(new net.minecraft.server.packs.PackLocationInfo("high", net.minecraft.network.chat.Component.literal("high"), net.minecraft.server.packs.repository.PackSource.BUILT_IN, java.util.Optional.empty()), high)));
     }
     private static void write(Path root, String path, String json) throws Exception {
         Path file = root.resolve("data/test/" + path);

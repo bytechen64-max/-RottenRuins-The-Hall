@@ -9,11 +9,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.InputEvent;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.EventPriority;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.EventPriority;
 import org.bytechen.rottenruins.network.c2s.VoidSwordStrikePacket;
 import org.bytechen.rottenruins.overworld.registry.items.VoidSword;
 import org.bytechen.rottenruins.overworld.registry.items.VoidSwordGuard;
@@ -30,12 +30,14 @@ public final class VoidSwordClientHandler {
     private VoidSwordClientHandler() {}
 
     /** 客户端射线上限：比服务端的 100 略放宽，判定权威仍在服务端，放宽不会越权。 */
+    private static final double CLIENT_PICK_RANGE = 104.0D;
 
     /** 命中判定的额外扩张（格）。太小会"明明砍到翅膀却没选中"。 */
+    private static final double PICK_INFLATE = 0.5D;
 
     public static void register() {
-        MinecraftForge.EVENT_BUS.addListener(
-                EventPriority.NORMAL, false, InputEvent.InteractionKeyMappingTriggered.class,
+        NeoForge.EVENT_BUS.addListener(
+                EventPriority.NORMAL, InputEvent.InteractionKeyMappingTriggered.class,
                 VoidSwordClientHandler::onInteraction);
     }
 
@@ -67,15 +69,15 @@ public final class VoidSwordClientHandler {
         Vec3 look = camera != null
                 ? camera.getViewVector(1.0f)
                 : player.getViewVector(1.0f);
-        Vec3 end = eye.add(look.scale(104.0D));
+        Vec3 end = eye.add(look.scale(CLIENT_PICK_RANGE));
 
-        AABB search = new AABB(eye, end).inflate(0.5D + 1.0D);
+        AABB search = new AABB(eye, end).inflate(PICK_INFLATE + 1.0D);
         Entity best = null;
         double bestDistanceSqr = Double.MAX_VALUE;
 
         for (Entity candidate : level.getEntities(player, search,
                 e -> e instanceof LivingEntity && e.isAlive() && e.isPickable())) {
-            AABB box = candidate.getBoundingBox().inflate(0.5D);
+            AABB box = candidate.getBoundingBox().inflate(PICK_INFLATE);
             var clip = box.clip(eye, end);
             if (clip.isEmpty()) continue;
             double distanceSqr = eye.distanceToSqr(clip.get());

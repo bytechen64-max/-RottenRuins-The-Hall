@@ -17,36 +17,38 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderGuiEvent;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.network.NetworkDirection;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.client.rend.glint.LateOutlineRenderState;
 import org.bytechen.rottenruins.client.rend.glint.ShaderPackDetector;
 import org.bytechen.rottenruins.config.ConfigHelper;
 import org.bytechen.rottenruins.gameplay.story.StoryText;
-import org.bytechen.rottenruins.network.all.PacketActionRegistry;
+import org.bytechen.rottenruins.platform.forge.story.StoryTextPayload;
+import org.joml.Matrix4fStack;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /** Private world-space text. Translation follows the player; rotation never drags the anchor. */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class StoryTextClient {
     private static final float SCALE = 0.0125f;
+    private static final int WRAP_WIDTH = 200;
     private static final int PAGE_LINES = 3;
     private static final ResourceLocation STORY_FONT = ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "story");
     private static final int MAX_PAGES = 128;
     private static final ArrayDeque<Page> QUEUE = new ArrayDeque<>();
     private static final MultiBufferSource.BufferSource TEXT_BUFFER = MultiBufferSource.immediate(
-            new com.mojang.blaze3d.vertex.BufferBuilder(4096));
+            new com.mojang.blaze3d.vertex.ByteBufferBuilder(4096));
     private static final MultiBufferSource STORY_BUFFER = type -> TEXT_BUFFER.getBuffer(StoryTextShader.renderType(type));
     private static ClientLevel owner;
     private static Page active;
@@ -78,11 +80,9 @@ public final class StoryTextClient {
 
     private StoryTextClient() {}
 
+    /** 1.21.1: PacketActionRegistry 随 UniversalPacket 退役，改为在客户端初始化注入 payload handler。 */
     public static void register() {
-        PacketActionRegistry.register(StoryText.ACTION, (data, context) -> {
-            if (context.getDirection() == NetworkDirection.PLAY_TO_CLIENT
-                    && data.getValue() instanceof CompoundTag tag) receive(tag);
-        });
+        StoryTextPayload.CLIENT_HANDLER = (tag, context) -> receive(tag);
     }
 
     private static void receive(CompoundTag tag) {
@@ -117,7 +117,7 @@ public final class StoryTextClient {
             String json = paragraphs.get(paragraph);
             if (json.length() > StoryText.MAX_TEXT_LENGTH) return;
             Component text;
-            try { text = Component.Serializer.fromJson(json); }
+            try { text = Component.Serializer.fromJson(json, Minecraft.getInstance().level.registryAccess()); }
             catch (RuntimeException invalidText) { return; }
             if (text == null || text.getString().isBlank()) continue;
             incoming.addAll(paginate(new Paragraph(text, duration, angle, Math.max(1, Math.min(8, distance)),
@@ -141,7 +141,7 @@ public final class StoryTextClient {
             String json = entry.getString("text");
             if (json.length() > StoryText.MAX_TEXT_LENGTH) return;
             Component text;
-            try { text = Component.Serializer.fromJson(json); }
+            try { text = Component.Serializer.fromJson(json, Minecraft.getInstance().level.registryAccess()); }
             catch (RuntimeException invalid) { return; }
             if (text == null) return;
             float angle = entry.getFloat("angle");
@@ -179,7 +179,7 @@ public final class StoryTextClient {
 
     private static List<Page> paginate(Paragraph paragraph) {
         List<FormattedCharSequence> lines = Minecraft.getInstance().font.split(paragraph.text().copy().withStyle(style ->
-                style.getFont().equals(Style.DEFAULT_FONT) ? style.withFont(STORY_FONT) : style), 200);
+                style.getFont().equals(Style.DEFAULT_FONT) ? style.withFont(STORY_FONT) : style), WRAP_WIDTH);
         int parts = Math.max(1, (lines.size() + PAGE_LINES - 1) / PAGE_LINES);
         List<Page> pages = new ArrayList<>();
         for (int i = 0; i < lines.size() && pages.size() < MAX_PAGES; i += PAGE_LINES) {
@@ -272,8 +272,7 @@ public final class StoryTextClient {
     }
 
     @SubscribeEvent
-    public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+    public static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != owner || mc.player == null || !mc.player.isAlive()) { clear(); return; }
         if (active == null) return;
@@ -327,7 +326,7 @@ public final class StoryTextClient {
             if (playback.finished()) return;
         }
         projection = new Matrix4f(event.getProjectionMatrix());
-        Vec3 delta = anchor(event.getPartialTick()).subtract(event.getCamera().getPosition());
+        Vec3 delta = anchor(event.getPartialTick().getGameTimeDeltaPartialTick(false)).subtract(event.getCamera().getPosition());
         // Keep a complete page readable at narrow aspect ratios and low FOV as well.
         double distance = Math.max(0.1, delta.length());
         renderScale = (float) (SCALE * Math.min(1, Math.min(
@@ -338,7 +337,7 @@ public final class StoryTextClient {
         projected = StoryTextTransform.project(projection, model, halfWidth / SCALE, halfHeight / SCALE);
         readable = projected.readable();
         // Use our own buffer so flushing text never flushes another world renderer's geometry.
-        float partial = (readable || active.clocked() || active.autoplay()) && !mc.isPaused() ? event.getPartialTick() : 0;
+        float partial = (readable || active.clocked() || active.autoplay()) && !mc.isPaused() ? event.getPartialTick().getGameTimeDeltaPartialTick(false) : 0;
         List<DrawGlyph> frame = new ArrayList<>(glyphs.size());
         for (Glyph glyph : glyphs) {
             float age = playback.characterAge(glyph.line(), glyph.character(), partial);
@@ -366,17 +365,17 @@ public final class StoryTextClient {
                 || ShaderPackDetector.isShadowPass()) return;
         Matrix4f savedProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
         VertexSorting savedSorting = RenderSystem.getVertexSorting();
-        PoseStack modelView = RenderSystem.getModelViewStack();
-        modelView.pushPose();
+        Matrix4fStack modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix();
         try {
             LateOutlineRenderState.prepareMainTargetPass();
-            modelView.last().pose().set(frame.modelView());
+            modelView.set(frame.modelView());
             RenderSystem.applyModelViewMatrix();
             RenderSystem.setProjectionMatrix(frame.projection(), VertexSorting.DISTANCE_TO_ORIGIN);
             drawFrame(frame.glyphs());
         } finally {
             RenderSystem.setProjectionMatrix(savedProjection, savedSorting);
-            modelView.popPose();
+            modelView.popMatrix();
             RenderSystem.applyModelViewMatrix();
             LateOutlineRenderState.finishMainTargetPass();
         }

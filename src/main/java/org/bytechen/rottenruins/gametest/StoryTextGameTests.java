@@ -9,15 +9,14 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.event.impl.FirstJoinStoryHandler;
 import org.bytechen.rottenruins.event.impl.RespawnStoryHandler;
 import org.bytechen.rottenruins.gameplay.story.StoryDirector;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
 
 import java.util.UUID;
 
@@ -95,8 +94,8 @@ public final class StoryTextGameTests {
 
     private static ServerPlayer player(GameTestHelper helper) {
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
-                new GameProfile(UUID.randomUUID(), "story-test"));
-        new ServerGamePacketListenerImpl(helper.getLevel().getServer(), new Connection(PacketFlow.SERVERBOUND), player);
+                new GameProfile(UUID.randomUUID(), "story-test"), net.minecraft.server.level.ClientInformation.createDefault());
+        new ServerGamePacketListenerImpl(helper.getLevel().getServer(), new Connection(PacketFlow.SERVERBOUND), player, net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(), false));
         return player;
     }
 

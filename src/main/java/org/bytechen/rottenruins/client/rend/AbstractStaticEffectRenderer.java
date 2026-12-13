@@ -1,31 +1,28 @@
 package org.bytechen.rottenruins.client.rend;
 
 import org.bytechen.rottenruins.HallMod;
-import org.bytechen.rottenruins.network.NetworkHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.network.NetworkEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 抽象静态特效渲染器基类：子类实现 {@link #getTypeId()} 与 {@link #doRender}，
  * 并在静态初始化块中调用 {@link #registerRenderer} 完成自动注册。
  * @param <T> 特效实例类型，必须继承自 {@link EffectInstance}
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public abstract class AbstractStaticEffectRenderer<T extends AbstractStaticEffectRenderer.EffectInstance> {
 
     private static final Map<String, AbstractStaticEffectRenderer<?>> RENDERER_REGISTRY = new ConcurrentHashMap<>();
@@ -37,21 +34,6 @@ public abstract class AbstractStaticEffectRenderer<T extends AbstractStaticEffec
 
     private static AbstractStaticEffectRenderer<?> getRenderer(String typeId) {
         return RENDERER_REGISTRY.get(typeId);
-    }
-
-    /** 服务端 → 客户端的特效创建/更新 Payload。 */
-    public record EffectSyncPayload(String typeId, UUID instanceId, CompoundTag data) {
-    }
-
-    /** 客户端处理特效同步包；由网络包处理器调用，建实例/更新都在 ctx.enqueueWork 里做。 */
-    public static void handleEffectSyncPacket(EffectSyncPayload payload, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            AbstractStaticEffectRenderer<?> renderer = getRenderer(payload.typeId());
-            if (renderer != null) {
-                renderer.applySyncData(payload.instanceId(), payload.data());
-            }
-        });
-        ctx.get().setPacketHandled(true);
     }
 
     public static abstract class EffectInstance {
@@ -95,8 +77,8 @@ public abstract class AbstractStaticEffectRenderer<T extends AbstractStaticEffec
     protected abstract void doRender(PoseStack poseStack, T instance, float partialTick);
 
     @SubscribeEvent
-    public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && Minecraft.getInstance().level != null) {
+    public static void onClientTick(ClientTickEvent.Post event) {
+        if (Minecraft.getInstance().level != null) {
             for (AbstractStaticEffectRenderer<?> renderer : RENDERER_REGISTRY.values()) {
                 renderer.tickInstances();
             }
@@ -112,7 +94,7 @@ public abstract class AbstractStaticEffectRenderer<T extends AbstractStaticEffec
         poseStack.translate(-camera.x, -camera.y, -camera.z);
 
         for (AbstractStaticEffectRenderer<?> renderer : RENDERER_REGISTRY.values()) {
-            renderer.renderAll(poseStack, event.getPartialTick());
+            renderer.renderAll(poseStack, event.getPartialTick().getGameTimeDeltaPartialTick(false));
         }
 
         poseStack.popPose();
@@ -148,14 +130,4 @@ public abstract class AbstractStaticEffectRenderer<T extends AbstractStaticEffec
         }
     }
 
-    /** 服务端调用：向所有追踪该实体的客户端发送创建/更新包。 */
-    public static void sendEffectToTracking(Entity entity, String typeId, UUID instanceId, CompoundTag data) {
-        EffectSyncPayload payload = new EffectSyncPayload(typeId, instanceId, data);
-        NetworkHelper.sendToClient(entity, payload);
-    }
-
-    public static void sendEffectToAll(String typeId, UUID instanceId, CompoundTag data) {
-        EffectSyncPayload payload = new EffectSyncPayload(typeId, instanceId, data);
-        NetworkHelper.sendToALLClient(payload);
-    }
 }

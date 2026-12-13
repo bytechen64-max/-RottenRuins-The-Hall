@@ -47,6 +47,7 @@ public class FireBallEntity extends Fireball {
     public static final int FIRE_SECONDS_ON_HIT = 5;
 
     /** 出生点离眼睛的距离（格）：取 1.0 而非 0，避免与施法者碰撞箱重叠、贴脸炸自己。 */
+    private static final double SPAWN_OFFSET = 1.0d;
 
     /** 爆炸半径（格），由法术在生成时按法术强度算好。 */
     private double explosionRadius = DEFAULT_EXPLOSION_RADIUS;
@@ -85,16 +86,13 @@ public class FireBallEntity extends Fireball {
         }
 
         FireBallEntity ball = new FireBallEntity(EntityTypeRegistry.FIRE_BALL.get(), level);
-        Vec3 pos = caster.getEyePosition().add(look.scale(1.0d));
+        Vec3 pos = caster.getEyePosition().add(look.scale(SPAWN_OFFSET));
         ball.setPos(pos.x, pos.y, pos.z);
         ball.setRot(caster.getYRot() + yawGapDeg, caster.getXRot());
         ball.setOwner(caster);
 
-        // 瞄准用原版的 xPower/yPower/zPower（AbstractHurtingProjectile 每 tick 施加并乘 0.95 阻尼），
-        // 刻意不调 setDeltaMovement，否则原版那条加速曲线会失效。
-        ball.xPower = look.x * 0.1d;
-        ball.yPower = look.y * 0.1d;
-        ball.zPower = look.z * 0.1d;
+        // 原版 1.21.1 沿当前速度方向施加加速度。
+        ball.setDeltaMovement(look.normalize().scale(ball.accelerationPower));
 
         ball.setItem(spellStack.copy());
         ball.explosionRadius = Math.max(0.1d, explosionRadius);
@@ -147,7 +145,7 @@ public class FireBallEntity extends Fireball {
                 // 只传基值：rotten_ruins:spell_power 由 MagicDamageEvent 的监听器乘，乘在这里会变成平方
                 float damage = MagicStats.spellDamage(caster, spell, living, null, item.baseDamage());
                 SpellDamageUtil.hurt(living, spell, caster, damage);
-                living.setSecondsOnFire(FIRE_SECONDS_ON_HIT);
+                living.igniteForSeconds(FIRE_SECONDS_ON_HIT);
             }
         }
 

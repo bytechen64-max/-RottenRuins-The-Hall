@@ -1,0 +1,34 @@
+{
+  "parent": "rotten_ruins:root",
+  "criteria": {
+    "death_star": {
+      "conditions": {
+        "items": [
+          {
+            "items": "rotten_ruins:death_star"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.rotten_ruins.death.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "rotten_ruins:death_star"
+    },
+    "title": {
+      "translate": "advancements.rotten_ruins.death.title"
+    }
+  },
+  "requirements": [
+    [
+      "death_star"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

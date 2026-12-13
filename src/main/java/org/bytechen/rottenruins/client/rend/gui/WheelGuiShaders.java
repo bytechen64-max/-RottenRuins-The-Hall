@@ -10,8 +10,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.client.rend.SplendidingShaders;
 import org.joml.Matrix4f;
@@ -433,13 +433,12 @@ public final class WheelGuiShaders {
 
     /** 发一个覆盖 (x,y,w,h) 的 UV 0..1 矩形。 */
     private static void quad(float x, float y, float w, float h) {
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        buffer.vertex(IDENTITY, x, y, 0.0F).uv(0.0F, 0.0F).endVertex();
-        buffer.vertex(IDENTITY, x, y + h, 0.0F).uv(0.0F, 1.0F).endVertex();
-        buffer.vertex(IDENTITY, x + w, y + h, 0.0F).uv(1.0F, 1.0F).endVertex();
-        buffer.vertex(IDENTITY, x + w, y, 0.0F).uv(1.0F, 0.0F).endVertex();
-        BufferUploader.drawWithShader(buffer.end());
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        buffer.addVertex(IDENTITY, x, y, 0.0F).setUv(0.0F, 0.0F);
+        buffer.addVertex(IDENTITY, x, y + h, 0.0F).setUv(0.0F, 1.0F);
+        buffer.addVertex(IDENTITY, x + w, y + h, 0.0F).setUv(1.0F, 1.0F);
+        buffer.addVertex(IDENTITY, x + w, y, 0.0F).setUv(1.0F, 0.0F);
+        BufferUploader.drawWithShader(buffer.build());
     }
 
     private static void setColor(ShaderInstance shader, String name, int argb) {

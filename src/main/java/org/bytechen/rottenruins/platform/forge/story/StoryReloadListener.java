@@ -5,19 +5,24 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.minecraftforge.event.AddReloadListenerEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.core.story.StoryRule;
 import org.bytechen.rottenruins.gameplay.story.*;
 import java.util.*;
 import java.util.function.BiConsumer;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = HallMod.MODID)
+@EventBusSubscriber(modid = HallMod.MODID)
 public final class StoryReloadListener extends SimplePreparableReloadListener<StoryCatalog.Snapshot> {
-    @SubscribeEvent public static void register(AddReloadListenerEvent event) { event.addListener(new StoryReloadListener()); }
+    @SubscribeEvent public static void register(AddReloadListenerEvent event) {
+        // 把注册表视图交给 StoryJsonLoader：1.21.1 的 Component.Serializer 需要它查 font 等注册表项
+        StoryJsonLoader.registries(event.getRegistryAccess());
+        event.addListener(new StoryReloadListener());
+    }
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) { StoryCatalog.clear(); StoryDirector.clearAll(); }
     @Override protected StoryCatalog.Snapshot prepare(ResourceManager resources, ProfilerFiller profiler) { return read(resources); }
     @Override protected void apply(StoryCatalog.Snapshot snapshot, ResourceManager resources, ProfilerFiller profiler) {

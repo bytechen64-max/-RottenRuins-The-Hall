@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.overworld.registry.items;
 
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
@@ -21,7 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.api.IAutoRenderableItem;
 import org.bytechen.rottenruins.api.anomaly.AnomalyType;
@@ -32,11 +34,11 @@ import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.utils.ModUtils;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.animatable.GeoItem;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.List;
@@ -97,8 +99,8 @@ public class AnomalyLongGunItem extends Item implements IAutoRenderableItem {
     /** 读取指定弹槽的异常类型；空槽返回 {@code null}。渲染器与 tooltip 共用。 */
     @Nullable
     public static AnomalyType chamberAmmo(ItemStack stack, int chamber) {
-        CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains(CHAMBER_KEYS[chamber])) return null;
+        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        if (!tag.contains(CHAMBER_KEYS[chamber])) return null;
         String id = tag.getString(CHAMBER_KEYS[chamber]);
         for (AnomalyType type : AnomalyType.values()) {
             if (type.getId().equals(id)) return type;
@@ -107,13 +109,10 @@ public class AnomalyLongGunItem extends Item implements IAutoRenderableItem {
     }
 
     private static void setChamber(ItemStack stack, int chamber, @Nullable AnomalyType type) {
-        CompoundTag tag = stack.getOrCreateTag();
-        if (type == null) {
-            tag.remove(CHAMBER_KEYS[chamber]);
-            if (tag.isEmpty()) stack.setTag(null);
-        } else {
-            tag.putString(CHAMBER_KEYS[chamber], type.getId());
-        }
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            if (type == null) tag.remove(CHAMBER_KEYS[chamber]);
+            else tag.putString(CHAMBER_KEYS[chamber], type.getId());
+        });
     }
 
     private static AnomalyMagazine<AnomalyType> magazine(ItemStack stack) {
@@ -178,7 +177,8 @@ public class AnomalyLongGunItem extends Item implements IAutoRenderableItem {
     public static void tryFire(ServerPlayer player) {
         ItemStack gun = player.getMainHandItem();
         if (!(gun.getItem() instanceof AnomalyLongGunItem item)) return;
-        if (player.isSpectator() || player.getCooldowns().isOnCooldown(item)) return;
+        if (!player.isAlive() || player.isSpectator() || player.isUsingItem()
+                || player.getCooldowns().isOnCooldown(item)) return;
 
         AnomalyMagazine<AnomalyType> magazine = magazine(gun);
         AnomalyMagazine.Shot<AnomalyType> shot = magazine.takeNext();
@@ -305,7 +305,7 @@ public class AnomalyLongGunItem extends Item implements IAutoRenderableItem {
     // ────────────────────────────── Tooltip ──────────────────────────────
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.rotten_ruins.anomaly_long_gun.usage")
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.rotten_ruins.anomaly_long_gun.fire")

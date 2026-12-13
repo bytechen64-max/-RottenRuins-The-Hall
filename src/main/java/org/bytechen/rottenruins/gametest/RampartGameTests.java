@@ -12,23 +12,23 @@ import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological.RampartEntity;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import software.bernie.geckolib.core.animatable.model.CoreBakedGeoModel;
-import software.bernie.geckolib.core.animatable.model.CoreGeoModel;
-import software.bernie.geckolib.core.animation.Animation;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.AnimationProcessor;
-import software.bernie.geckolib.core.animation.AnimationState;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.keyframe.BoneAnimation;
-import software.bernie.geckolib.core.keyframe.event.data.SoundKeyframeData;
-import software.bernie.geckolib.core.keyframe.event.data.ParticleKeyframeData;
-import software.bernie.geckolib.core.keyframe.event.data.CustomInstructionKeyframeData;
+import net.minecraft.resources.ResourceLocation;
+import software.bernie.geckolib.model.GeoModel;
+import software.bernie.geckolib.animation.Animation;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.AnimationProcessor;
+import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.keyframe.BoneAnimation;
+import software.bernie.geckolib.animation.keyframe.event.data.SoundKeyframeData;
+import software.bernie.geckolib.animation.keyframe.event.data.ParticleKeyframeData;
+import software.bernie.geckolib.animation.keyframe.event.data.CustomInstructionKeyframeData;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -62,7 +62,7 @@ public final class RampartGameTests {
         var controller = manager.getAnimationControllers().get("attack_controller");
         var state = new AnimationState<>(entity, 0, 0, 0, false).withController(controller);
         var model = new ControllerTestModel(animations);
-        var snapshots = new HashMap<String, software.bernie.geckolib.core.state.BoneSnapshot>();
+        var snapshots = new HashMap<String, software.bernie.geckolib.animation.state.BoneSnapshot>();
         int tick = 0;
         for (; tick < 10; tick++) controller.process(model, state, Map.of(), snapshots, tick, false);
         // 驱动真实 GeckoLib 控制器状态机；同时覆盖同一攻击连续触发，避免恢复后无法再次出手。
@@ -84,24 +84,25 @@ public final class RampartGameTests {
     }
 
     /** 使用资源内真实时长，省略骨骼网格，以便在专用服务器验证 GeckoLib 动画交接。 */
-    private static final class ControllerTestModel implements CoreGeoModel<RampartEntity> {
+    private static final class ControllerTestModel extends GeoModel<RampartEntity> {
         private final JsonObject animations;
         private final AnimationProcessor<RampartEntity> processor = new AnimationProcessor<>(this);
         private ControllerTestModel(JsonObject animations) { this.animations = animations; }
-        @Override public CoreBakedGeoModel getBakedGeoModel(String name) { return null; }
+        @Override public ResourceLocation getModelResource(RampartEntity entity) { throw new UnsupportedOperationException(); }
+        @Override public ResourceLocation getTextureResource(RampartEntity entity) { throw new UnsupportedOperationException(); }
+        @Override public ResourceLocation getAnimationResource(RampartEntity entity) { throw new UnsupportedOperationException(); }
         @Override public AnimationProcessor<RampartEntity> getAnimationProcessor() { return processor; }
         @Override public Animation getAnimation(RampartEntity entity, String name) {
             return new Animation(name, animations.getAsJsonObject(name).get("animation_length").getAsDouble() * 20,
                     Animation.LoopType.PLAY_ONCE, new BoneAnimation[0],
                     new Animation.Keyframes(new SoundKeyframeData[0], new ParticleKeyframeData[0], new CustomInstructionKeyframeData[0]));
         }
-        @Override public void handleAnimations(RampartEntity entity, long id, AnimationState<RampartEntity> state) { }
     }
 
     @GameTest(template = "empty", batch = "rampart")
     public static void shieldBlocksFrontAndReducesRearByNinetyPercent(GameTestHelper helper) {
         TestRampart rampart = rampart(helper);
-        var player = helper.makeMockPlayer();
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         player.setPos(rampart.getX(), rampart.getY(), rampart.getZ() + 4);
         float before = rampart.getHealth();
         helper.assertTrue(!rampart.hurt(helper.getLevel().damageSources().playerAttack(player), 20), "Front attack must be blocked");
@@ -115,7 +116,7 @@ public final class RampartGameTests {
     @GameTest(template = "empty", batch = "rampart")
     public static void projectilesUseImpactSideRatherThanShooterSide(GameTestHelper helper) {
         TestRampart rampart = rampart(helper);
-        var player = helper.makeMockPlayer();
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         player.setPos(rampart.getX(), rampart.getY(), rampart.getZ() - 8);
         Arrow arrow = new Arrow(EntityType.ARROW, helper.getLevel());
         arrow.setPos(rampart.getX(), rampart.getY(), rampart.getZ() + 2);
@@ -131,19 +132,20 @@ public final class RampartGameTests {
     @GameTest(template = "empty", batch = "rampart")
     public static void axeBreaksShieldAndShieldRecovers(GameTestHelper helper) {
         TestRampart rampart = rampart(helper);
-        var player = helper.makeMockPlayer();
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         player.setPos(rampart.getX(), rampart.getY(), rampart.getZ() + 4);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_AXE));
         float before = rampart.getHealth();
         rampart.hurt(helper.getLevel().damageSources().playerAttack(player), 20);
         helper.assertTrue(!rampart.isShielding() && Math.abs(before - rampart.getHealth() - 20) < 0.001, "Axe breaks the shield and deals full damage");
-        for (int i = 0; i < 100 - 1; i++) rampart.tick();
+        for (int i = 0; i < SHIELD_RECOVERY - 1; i++) rampart.tick();
         helper.assertTrue(!rampart.isShielding(), "Shield must stay broken for the full cooldown");
         rampart.tick();
         helper.assertTrue(rampart.isShielding(), "Shield recovers after five seconds");
         helper.succeed();
     }
 
+    private static final int SHIELD_RECOVERY = 100;
 
     @GameTest(template = "empty", batch = "rampart")
     public static void attacksHitOnceAtAnimationTimeAndKeepTheirDirection(GameTestHelper helper) {

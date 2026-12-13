@@ -24,6 +24,6 @@ public final class CorruptionPlayerLayer implements IGeoLayerProvider {
         if (!(entity instanceof CorruptionPlayerEntity player) || entity.isInvisible()) return;
         RenderType layer = RenderType.entityTranslucent(TEXTURE);
         ((GeoBaseRender) renderer).reRender(model, poseStack, buffers, player, layer,
-                buffers.getBuffer(layer), partialTick, light, overlay, 1, 1, 1, 1);
+                buffers.getBuffer(layer), partialTick, light, overlay, 0xFFFFFFFF);
     }
 }

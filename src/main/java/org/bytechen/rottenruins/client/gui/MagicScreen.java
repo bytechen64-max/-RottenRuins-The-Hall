@@ -14,8 +14,8 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.gameplay.magic.stats.MagicStats;
 import org.bytechen.rottenruins.platform.forge.magic.network.c2s.MagicPoolActionPacket;
@@ -93,6 +93,7 @@ public final class MagicScreen extends Screen {
     private static final int LIST_CELL = 20;
 
     /** 星图区域左边界。 */
+    private static final int MAP_LEFT = 16;
 
     /** 放入法术时，光点从起点滚到相邻槽位所需时间（毫秒）。 */
     private static final long PLACEMENT_PULSE_MS = 650L;
@@ -251,7 +252,7 @@ public final class MagicScreen extends Screen {
         panelH = Math.max(120, height - PANEL_MARGIN * 2);
 
         int mapRight = panelX - 12;
-        int availW = Math.max(120, mapRight - 16);
+        int availW = Math.max(120, mapRight - MAP_LEFT);
         int availH = Math.max(100, height - 96);
 
         int[][] offsets = offsetsFor(count);
@@ -266,7 +267,7 @@ public final class MagicScreen extends Screen {
         float scaleY = (availH - SLOT_TEX) / (2.0F * maxAbsY);
         constellationScale = Mth.clamp(Math.min(1.0F, Math.min(scaleX, scaleY)), 0.4F, 1.0F);
 
-        mapCenterX = 16 + availW / 2;
+        mapCenterX = MAP_LEFT + availW / 2;
         mapCenterY = height / 2 + 2;
 
         slotX = new int[count];

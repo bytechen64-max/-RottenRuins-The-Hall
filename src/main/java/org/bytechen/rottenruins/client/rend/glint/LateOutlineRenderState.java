@@ -8,7 +8,7 @@ import net.minecraft.client.Minecraft;
 public final class LateOutlineRenderState {
 
     public static void prepareMainTargetPass() {
-        Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
         RenderSystem.disableScissor();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);

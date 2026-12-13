@@ -8,10 +8,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.api.anomaly.AnomalyDamageSource;
 import org.bytechen.rottenruins.content.anomaly.HallAnomalyAttacks;
@@ -23,13 +23,14 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bytechen.rottenruins.overworld.registry.entities.base.RottenFaction;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 黑洞的引力与伤害集中在这里，{@link BlackHoleEntity} 只是数据载体。
  * 加速度为 Plummer 正规化后的 GM·r/(r²+r₀²)^{3/2}，再乘惯性因子 m/(m+m₀)。
  * 视界内伤害先清 invulnerableTime，否则每 tick 只能命中一次。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class BlackHolePhysicsHandler {
 
     /** 万有引力常数（游戏单位）；与 {@link #CORE_RADIUS}、{@link #BLACK_HOLE_DENSITY} 共同决定强度。 */
@@ -78,11 +79,9 @@ public final class BlackHolePhysicsHandler {
     }
 
     @SubscribeEvent
-    public static void onLevelTick(TickEvent.LevelTickEvent event) {
-        if (!event.side.isServer()) return;
-        if (event.phase != TickEvent.Phase.END) return;
-
-        Level level = event.level;
+    public static void onLevelTick(LevelTickEvent.Post event) {
+        // 1.21.1：LevelTickEvent 没有 side 字段，侧别从 level 判断（下一行的 instanceof ServerLevel 已覆盖）。
+        Level level = event.getLevel();
         if (!(level instanceof ServerLevel serverLevel)) return;
 
         if (ACTIVE.isEmpty()) return;

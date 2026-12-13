@@ -12,7 +12,7 @@ import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionEntityTy
 import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionItems;
 import org.bytechen.rottenruins.utils.TranslateUtils;
 import net.minecraft.data.PackOutput;
-import net.minecraftforge.common.data.LanguageProvider;
+import net.neoforged.neoforge.common.data.LanguageProvider;
 
 public class LangDataCN extends LanguageProvider {
     public LangDataCN(PackOutput output, String locale) { super(output, HallMod.MODID, locale); }
@@ -124,18 +124,6 @@ public class LangDataCN extends LanguageProvider {
         add(RegisterItem.WITHERED_BLADE.get(), "凋零之刃");
         add("tooltip.rotten_ruins.withered_blade", "攻击有30%概率施加凋零 I，持续3秒");
         add("tooltip.rotten_ruins.withered_blade.skulls", "每挥砍5次，朝面向方向甩出一颗蓝色凋零头颅");
-        // 异常长铳：双弹槽、右键装填、左键发射
-        add(RegisterItem.ANOMALY_LONG_GUN.get(), "异常长铳");
-        add(EntityTypeRegistry.ANOMALY_LONG_GUN_PROJECTILE.get(), "异常弹丸");
-        add("tooltip.rotten_ruins.anomaly_long_gun.usage", "副手持异常提取物右键装填（一次 1 个，可混装）");
-        add("tooltip.rotten_ruins.anomaly_long_gun.fire", "左键发射，弹丸会按装填的异常造成对应损伤");
-        add("tooltip.rotten_ruins.anomaly_long_gun.chamber", "弹槽 %s：%s");
-        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.empty", "空");
-        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.heat", "热异常");
-        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.cold", "冷异常");
-        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.acid", "酸异常");
-        add("message.rotten_ruins.anomaly_long_gun.empty", "两个弹槽都是空的");
-        add("message.rotten_ruins.anomaly_long_gun.full", "两个弹槽都满了");
         add("tooltip.rotten_ruins.index_query_array.use", "右键打开缄默索引系统");
         add("death.attack.apoptosis", "%1$s因凋亡而死");
         add("death.attack.apoptosis.player", "%1$s在与%2$s战斗时因凋亡而死");
@@ -512,36 +500,6 @@ public class LangDataCN extends LanguageProvider {
         // null：站桩、静默，屏幕上只会显示一块黑色矩形（占位名，可随时改）
         add("entity.rotten_ruins.null", "空无");
         add("item.rotten_ruins.null_spawn_egg", "空无刷怪蛋");
-        add("block.rotten_ruins.cold_anomaly_crystal", "冷异常不稳定晶矿");
-        add("block.rotten_ruins.heat_anomaly_crystal", "热异常不稳定晶矿");
-        add("block.rotten_ruins.acid_anomaly_crystal", "酸异常不稳定晶矿");
-        add("item.rotten_ruins.cold_unstable_crystal", "冷异常不稳定固态晶体");
-        add("item.rotten_ruins.heat_unstable_crystal", "热异常不稳定固态晶体");
-        add("item.rotten_ruins.acid_unstable_crystal", "酸异常不稳定固态晶体");
-        // 腐质矿脉（王庭）：这 8 个名字当初是直接写进 generated 的 lang json 的，datagen 里没有，
-        // 重跑一次就会被整份覆盖掉。这里补进 datagen，并统一套上畸骸末影珍珠（hall_ender_pear）
-        // 同款的崩坏分节符 —— §[rrs:glitch:amp=2.0]…§[/]，amp 与珍珠保持一致。
-        add("block.rotten_ruins.corrupted_coal_ore", "§[rrs:glitch:amp=2.0]腐质煤矿§[/]");
-        add("block.rotten_ruins.corrupted_iron_ore", "§[rrs:glitch:amp=2.0]腐质铁矿§[/]");
-        add("block.rotten_ruins.corrupted_copper_ore", "§[rrs:glitch:amp=2.0]腐质铜矿§[/]");
-        add("block.rotten_ruins.corrupted_gold_ore", "§[rrs:glitch:amp=2.0]腐质金矿§[/]");
-        add("block.rotten_ruins.corrupted_emerald_ore", "§[rrs:glitch:amp=2.0]腐质绿宝石矿§[/]");
-        add("block.rotten_ruins.corrupted_lapis_ore", "§[rrs:glitch:amp=2.0]腐质青金石矿§[/]");
-        add("block.rotten_ruins.collapse_diamond_ore", "§[rrs:glitch:amp=2.0]塌缩钻石矿§[/]");
-        add("block.rotten_ruins.compiled_dust_ore", "§[rrs:glitch:amp=2.0]编译尘石§[/]");
-        // 同一矿脉的 11 个产物：同样只在 generated json 里，同样套崩坏分节符，
-        // 让「腐质」这整条链路的名字观感一致（矿石 → 粗料/宝石 → 锭）。
-        add("item.rotten_ruins.corrupted_coal", "§[rrs:glitch:amp=2.0]腐质煤炭§[/]");
-        add("item.rotten_ruins.corrupted_raw_iron", "§[rrs:glitch:amp=2.0]腐质粗铁§[/]");
-        add("item.rotten_ruins.corrupted_raw_copper", "§[rrs:glitch:amp=2.0]腐质粗铜§[/]");
-        add("item.rotten_ruins.corrupted_raw_gold", "§[rrs:glitch:amp=2.0]腐质粗金§[/]");
-        add("item.rotten_ruins.corrupted_emerald", "§[rrs:glitch:amp=2.0]腐质绿宝石§[/]");
-        add("item.rotten_ruins.corrupted_lapis", "§[rrs:glitch:amp=2.0]腐质青金石§[/]");
-        add("item.rotten_ruins.collapse_diamond", "§[rrs:glitch:amp=2.0]塌缩钻§[/]");
-        add("item.rotten_ruins.compiled_redstone_dust", "§[rrs:glitch:amp=2.0]编译赤粉尘§[/]");
-        add("item.rotten_ruins.corrupted_iron_ingot", "§[rrs:glitch:amp=2.0]腐质铁锭§[/]");
-        add("item.rotten_ruins.corrupted_copper_ingot", "§[rrs:glitch:amp=2.0]腐质铜锭§[/]");
-        add("item.rotten_ruins.corrupted_gold_ingot", "§[rrs:glitch:amp=2.0]腐质金锭§[/]");
         add(RegisterItem.VOID_ESSENCE.get(), "虚空精粹");
         add(RegisterItem.RAMPART_SHIELD_SHARD.get(), "城墙碎盾");
         add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]凡界之学识§[/]");
@@ -894,14 +852,56 @@ public class LangDataCN extends LanguageProvider {
         // 【味大，无需多盐】：吃掉虚空精粹
         add(AdvancementProviderData.titleKey(AdvancementProviderData.VOID_ESSENCE_PATH), "味大，无需多盐");
         add(AdvancementProviderData.descriptionKey(AdvancementProviderData.VOID_ESSENCE_PATH), "嗯啊，劲啊");
+        add("command.rotten_ruins.bell.empty", "§8%1$s 的钟声空响 §7（第 %2$s 响，已激活 %3$s 个，本档上限 %4$s）");
+        add("command.rotten_ruins.bell.activated", "§b%2$s §7被钟声点亮 §8（%1$s，已激活 §b%3$s§8/8）");
+        add("command.rotten_ruins.bell.reset", "§7已重置 §f%1$s §7的缄默之钟");
+
+        add("entity.rotten_ruins.anomaly_long_gun_projectile", "异常弹丸");
+        add("item.rotten_ruins.anomaly_long_gun", "异常长铳");
+        add("message.rotten_ruins.anomaly_long_gun.empty", "两个弹槽都是空的");
+        add("message.rotten_ruins.anomaly_long_gun.full", "两个弹槽都满了");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.acid", "酸异常");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.cold", "冷异常");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.empty", "空");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.heat", "热异常");
+        add("tooltip.rotten_ruins.anomaly_long_gun.chamber", "弹槽 %s：%s");
+        add("tooltip.rotten_ruins.anomaly_long_gun.fire", "左键发射，弹丸会按装填的异常造成对应损伤");
+        add("tooltip.rotten_ruins.anomaly_long_gun.usage", "副手持异常提取物右键装填（一次 1 个，可混装）");
+        add("block.rotten_ruins.cold_anomaly_crystal", "冷异常不稳定晶矿");
+        add("item.rotten_ruins.cold_unstable_crystal", "冷异常不稳定固态晶体");
+        add("block.rotten_ruins.heat_anomaly_crystal", "热异常不稳定晶矿");
+        add("item.rotten_ruins.heat_unstable_crystal", "热异常不稳定固态晶体");
+        add("block.rotten_ruins.acid_anomaly_crystal", "酸异常不稳定晶矿");
+        add("item.rotten_ruins.acid_unstable_crystal", "酸异常不稳定固态晶体");
+        add("item.rotten_ruins.cold_unstable_crystal.desc", "一块仍在缓慢改变形态的晶体，冷得刺手。");
+        add("block.rotten_ruins.corrupted_coal_ore", "§[rrs:glitch:amp=2.0]腐质煤矿§[/]");
+        add("block.rotten_ruins.corrupted_iron_ore", "§[rrs:glitch:amp=2.0]腐质铁矿§[/]");
+        add("block.rotten_ruins.corrupted_copper_ore", "§[rrs:glitch:amp=2.0]腐质铜矿§[/]");
+        add("block.rotten_ruins.corrupted_gold_ore", "§[rrs:glitch:amp=2.0]腐质金矿§[/]");
+        add("block.rotten_ruins.corrupted_emerald_ore", "§[rrs:glitch:amp=2.0]腐质绿宝石矿§[/]");
+        add("block.rotten_ruins.corrupted_lapis_ore", "§[rrs:glitch:amp=2.0]腐质青金石矿§[/]");
+        add("block.rotten_ruins.collapse_diamond_ore", "§[rrs:glitch:amp=2.0]塌缩钻石矿§[/]");
+        add("block.rotten_ruins.compiled_dust_ore", "§[rrs:glitch:amp=2.0]编译尘石§[/]");
+        add("item.rotten_ruins.corrupted_coal", "§[rrs:glitch:amp=2.0]腐质煤炭§[/]");
+        add("item.rotten_ruins.corrupted_raw_iron", "§[rrs:glitch:amp=2.0]腐质粗铁§[/]");
+        add("item.rotten_ruins.corrupted_raw_copper", "§[rrs:glitch:amp=2.0]腐质粗铜§[/]");
+        add("item.rotten_ruins.corrupted_raw_gold", "§[rrs:glitch:amp=2.0]腐质粗金§[/]");
+        add("item.rotten_ruins.corrupted_emerald", "§[rrs:glitch:amp=2.0]腐质绿宝石§[/]");
+        add("item.rotten_ruins.corrupted_lapis", "§[rrs:glitch:amp=2.0]腐质青金石§[/]");
+        add("item.rotten_ruins.collapse_diamond", "§[rrs:glitch:amp=2.0]塌缩钻§[/]");
+        add("item.rotten_ruins.compiled_redstone_dust", "§[rrs:glitch:amp=2.0]编译赤粉尘§[/]");
+        add("item.rotten_ruins.corrupted_iron_ingot", "§[rrs:glitch:amp=2.0]腐质铁锭§[/]");
+        add("item.rotten_ruins.corrupted_copper_ingot", "§[rrs:glitch:amp=2.0]腐质铜锭§[/]");
+        add("item.rotten_ruins.corrupted_gold_ingot", "§[rrs:glitch:amp=2.0]腐质金锭§[/]");
+        add("entity.rotten_ruins.heavy_crystal_guardian", "重晶守护者");
+        add("entity.rotten_ruins.crystal_dome", "晶体穹顶");
+        add("item.rotten_ruins.heavy_crystal_guardian_spawn_egg", "重晶守护者刷怪蛋");
+        add("tooltip.rotten_ruins.anomaly_long_gun.ammo.collapse", "坍缩异常");
     }
 
     private void sourceAdvancement(String name,String title,String description) {
         String path=AdvancementProviderData.sourcePath(name);
         add(AdvancementProviderData.titleKey(path),title);
         add(AdvancementProviderData.descriptionKey(path),description);
-        add("command.rotten_ruins.bell.empty", "§8%1$s 的钟声空响 §7（第 %2$s 响，已激活 %3$s 个，本档上限 %4$s）");
-        add("command.rotten_ruins.bell.activated", "§b%2$s §7被钟声点亮 §8（%1$s，已激活 §b%3$s§8/8）");
-        add("command.rotten_ruins.bell.reset", "§7已重置 §f%1$s §7的缄默之钟");
     }
 }

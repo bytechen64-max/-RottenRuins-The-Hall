@@ -11,7 +11,7 @@ public final class TrueCopper extends SwordItem implements ICustomOutline, org.b
         return org.bytechen.rottenruins.content.combat.slash.copper.CopperSlash.SPEC;
     }
     public TrueCopper() {
-        super(Tiers.IRON, 3, -2.4F, new Properties());
+        super(Tiers.IRON, new Properties().attributes(SwordItem.createAttributes(Tiers.IRON, 3, -2.4F)));
     }
 
     @Override

@@ -57,6 +57,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
     public static final int BLAST_DELAY = 10;
     public static final float BLAST_DAMAGE = 10.0F;
     private int skill3Cooldown;
+    private static final byte SKILL_3_IMPACT_EVENT = 65;
     private int blastTick = -1;
     public static final float COMMON_DAMAGE = 30.0F;
     public static final float SLASH_DAMAGE = 20.0F;
@@ -169,15 +170,15 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
     private void tickAction() {
         actionTick++;
 
-        if (level().isClientSide() && action == Action.SKILL_3 && actionTick == SKILL_3_HIT_TICK) {
-            net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
-                    () -> () -> org.bytechen.rottenruins.client.rend.GuardianShakeTrigger.onSkill3(this));
-        }
         Vec3 motion = getDeltaMovement();
         setDeltaMovement(0.0D, motion.y, 0.0D);
         hurtMarked = true;
         if (!hitDone) {
             onHitFrame();
+        }
+        if (action == Action.SKILL_3 && actionTick == blastTick) {
+            dealAreaExplosion(10.0D, 2.0D, BLAST_DAMAGE);
+            blastTick = -1;
         }
         if (actionTick >= actionLength()) {
             action = Action.NONE;
@@ -233,6 +234,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
                     hitDone = true;
                     skill3Cooldown = SKILL_3_COOLDOWN;
                     dealAreaIgnite(10.0D, 2.0D, SKILL_3_DAMAGE);
+                    level().broadcastEntityEvent(this, SKILL_3_IMPACT_EVENT);
                     blastTick = actionTick + BLAST_DELAY;
                 }
             }
@@ -248,13 +250,22 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
         }
     }
 
+    @Override
+    public void handleEntityEvent(byte event) {
+        if (event == SKILL_3_IMPACT_EVENT && level().isClientSide()) {
+            org.bytechen.rottenruins.client.rend.GuardianShakeTrigger.onSkill3(this);
+        } else {
+            super.handleEntityEvent(event);
+        }
+    }
+
     private void dealAreaIgnite(double forward, double halfHeight, float damage) {
         Vec3 look = getLookAngle();
         Vec3 center = position().add(look.x * forward * 0.5D, 0.0D, look.z * forward * 0.5D);
         AABB area = new AABB(center.x - forward * 0.5D, getY() - 0.2D, center.z - forward * 0.5D,
                 center.x + forward * 0.5D, getY() + halfHeight, center.z + forward * 0.5D);
         for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, area, e -> !(e instanceof org.bytechen.rottenruins.api.infection.IInfectedEntity))) {
-            victim.setSecondsOnFire(8);
+            victim.igniteForSeconds(8);
             victim.hurt(damageSources().mobAttack(this), damage);
         }
         if (level() instanceof net.minecraft.server.level.ServerLevel server) {
@@ -263,7 +274,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
             server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
                     center.x, center.y + 0.3D, center.z, 24, forward * 0.35D, 0.15D, forward * 0.35D, 0.0D);
         }
-        level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
+        level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
                 net.minecraft.sounds.SoundSource.HOSTILE, 1.4F, 0.55F);
     }
 
@@ -359,27 +370,27 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
     /** ??????????????/???? idle ? walk? */
     @Override
     public void registerControllers(
-            software.bernie.geckolib.core.animation.AnimatableManager.ControllerRegistrar registrar) {
-        registrar.add(new software.bernie.geckolib.core.animation.AnimationController<>(this, "movement_controller", 4,
+            software.bernie.geckolib.animation.AnimatableManager.ControllerRegistrar registrar) {
+        registrar.add(new software.bernie.geckolib.animation.AnimationController<>(this, "movement_controller", 4,
                 state -> {
                     boolean moving = this.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4D
                             || !this.getNavigation().isDone();
                     state.setControllerSpeed(moving ? 1.0F : 0.7F);
-                    return state.setAndContinue(software.bernie.geckolib.core.animation.RawAnimation.begin()
+                    return state.setAndContinue(software.bernie.geckolib.animation.RawAnimation.begin()
                             .thenLoop(moving ? "walk" : "idle"));
                 }));
-        registrar.add(new software.bernie.geckolib.core.animation.AnimationController<>(this, "attack_controller", 2,
-                state -> software.bernie.geckolib.core.object.PlayState.STOP)
+        registrar.add(new software.bernie.geckolib.animation.AnimationController<>(this, "attack_controller", 2,
+                state -> software.bernie.geckolib.animation.PlayState.STOP)
                 .triggerableAnim("attack_common",
-                        software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay("attack_common"))
+                        software.bernie.geckolib.animation.RawAnimation.begin().thenPlay("attack_common"))
                 .triggerableAnim("attack_slash",
-                        software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay("attack_slash"))
+                        software.bernie.geckolib.animation.RawAnimation.begin().thenPlay("attack_slash"))
                 .triggerableAnim("skill_1",
-                        software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay("skill_1"))
+                        software.bernie.geckolib.animation.RawAnimation.begin().thenPlay("skill_1"))
                 .triggerableAnim("skill_3",
-                        software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay("skill_3"))
+                        software.bernie.geckolib.animation.RawAnimation.begin().thenPlay("skill_3"))
                 .triggerableAnim("skill_2",
-                        software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay("skill_2")));
+                        software.bernie.geckolib.animation.RawAnimation.begin().thenPlay("skill_2")));
     }
 
     private void overrideControllers() {
@@ -410,7 +421,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
                     center.x, center.y, center.z, 3, forward * 0.3D, 0.4D, forward * 0.3D, 0.0D);
             server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
                     center.x, center.y + 0.3D, center.z, 24, forward * 0.35D, 0.2D, forward * 0.35D, 0.02D);
-            server.playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
+            server.playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
                     net.minecraft.sounds.SoundSource.HOSTILE, 1.6F, 0.7F);
         }
     }

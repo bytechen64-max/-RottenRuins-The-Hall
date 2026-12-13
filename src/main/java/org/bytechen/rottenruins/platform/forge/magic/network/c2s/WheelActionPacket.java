@@ -2,13 +2,10 @@ package org.bytechen.rottenruins.platform.forge.magic.network.c2s;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.bytechen.rottenruins.api.magic.CastResult;
 import org.bytechen.rottenruins.gameplay.magic.stats.MagicStats;
 import org.bytechen.rottenruins.platform.forge.magic.network.MagicSync;
-import org.bytechen.rottenruins.network.NetworkHelper;
-import org.bytechen.rottenruins.network.all.PacketActionRegistry;
-import org.bytechen.rottenruins.network.all.UniversalPacket;
-import org.bytechen.rottenruins.network.all.tools.UniversalPacketData;
 import org.bytechen.rottenruins.platform.forge.magic.network.s2c.WheelFeedbackPacket;
 import org.bytechen.rottenruins.gameplay.magic.inventory.SpellInventory;
 import org.bytechen.rottenruins.gameplay.magic.casting.MagicHandle;
@@ -17,11 +14,18 @@ import org.bytechen.rottenruins.gameplay.magic.casting.CastSession;
 /**
  * 客户端 → 服务端：<b>轮盘施法界面</b>的全部操作（配置映射 + 施法手势）。
  *
- * <p>和 {@code MagicPoolActionPacket} 同一个思路：走 {@link UniversalPacket} 的
- * action 分发，<b>不新增包序号</b>（那是网络层唯一一处两端必须严格同序的地方）。</p>
+ * <h3>1.21.1 改动：UniversalPacket → {@link WheelActionPayload}</h3>
+ * <p>1.20.1 走 {@code UniversalPacket} + {@code PacketActionRegistry} 的 action 字符串分发；
+ * 那个类已被删除，之前的 {@code register()} 只能挂着 TODO —— 结果就是<b>轮盘点了没反应、日志也不报错</b>。
+ * 现在：payload 记录 {@link WheelActionPayload} + {@link org.bytechen.rottenruins.platform.forge.network.PlatformPayloads}
+ * 里的 {@code playToServer} 注册，服务端入口 {@link #handleRequest(ServerPlayer, CompoundTag)}。</p>
+ *
+ * <p><b>协议红线</b>：包体仍是同一个 CompoundTag，key 原样
+ * —— {@code a}（动作码）、{@code pg}（页）、{@code ix}（扇区）、{@code slots}（int[] 映射）。
+ * 变的只有"这个包叫什么"（action 字符串 → payload id）。</p>
  *
  * <p>服务端权威：客户端发的只是申请。轮盘方位指向哪个魔法池槽、能不能放、有没有冷却/蓝，
- * 全部在 {@link #handle} 里重新查一遍；客户端本地那份只是同步镜像。</p>
+ * 全部在 {@link #handleRequest} 里重新查一遍；客户端本地那份只是同步镜像。</p>
  *
  * <h3>动作</h3>
  * <ul>
@@ -34,7 +38,7 @@ import org.bytechen.rottenruins.gameplay.magic.casting.CastSession;
  */
 public final class WheelActionPacket {
 
-    /** action 名（UniversalPacket 用）。 */
+    /** 老 action 名（1.20.1 的 UniversalPacket 分发键）；1.21.1 只作为标识保留。 */
     public static final String ACTION = "rotten_ruins:wheel_action";
 
     public static final int ACT_CONFIG = 0;
@@ -88,28 +92,28 @@ public final class WheelActionPacket {
     }
 
     private static void send(CompoundTag tag) {
-        NetworkHelper.sendToServer(new UniversalPacket(ACTION, UniversalPacketData.ofNbt(tag)));
+        // 1.20.1: NetworkHelper.sendToServer(new UniversalPacket(ACTION, UniversalPacketData.ofNbt(tag)))
+        PacketDistributor.sendToServer(new WheelActionPayload(tag));
     }
 
     // ══════════════════════════════════════════════════════════════
     //  接收端（服务端）
     // ══════════════════════════════════════════════════════════════
 
-    /** 在 {@code NetworkHelper.register()} 里调用（公共初始化阶段，两端都会加载）。 */
+    /**
+     * 1.20.1 的 action 处理器登记入口，<b>现已废弃</b>：注册改由
+     * {@code PlatformPayloads#register(RegisterPayloadHandlersEvent)} 的
+     * {@code playToServer(WheelActionPayload.TYPE, ...)} 承担。
+     * 保留空方法只为让老的 {@code NetworkHelper.register()} 调用点编译。
+     */
+    @Deprecated(forRemoval = true)
     public static void register() {
-        PacketActionRegistry.register(ACTION, (data, ctx) -> {
-            if (!(data.getValue() instanceof CompoundTag tag)) {
-                return;
-            }
-            ServerPlayer sender = ctx.getSender();
-            if (sender != null) {
-                handle(sender, tag);
-            }
-        });
+        // no-op：见 PlatformPayloads
     }
 
-    private static void handle(ServerPlayer player, CompoundTag tag) {
-        if (player == null || player.isSpectator()) {
+    /** 服务端入口（由 {@link WheelActionPayload#handle} 调用）。 */
+    public static void handleRequest(ServerPlayer player, CompoundTag tag) {
+        if (player == null || player.isSpectator() || tag == null) {
             return;
         }
         SpellInventory pool = MagicHandle.getPool(player);

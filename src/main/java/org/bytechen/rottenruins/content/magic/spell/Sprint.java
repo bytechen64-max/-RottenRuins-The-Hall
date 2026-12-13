@@ -65,8 +65,10 @@ public class Sprint extends CMagicBaseItem {
     private static final double GRAVITY = 0.08D;
 
     /** 原版竖直方向每 tick 的阻力（{@code LivingEntity#travel} 里的 0.98）。 */
+    private static final double VERTICAL_DRAG = 0.98D;
 
     /** 二分求解的初速度上界（格/tick）—— 30 格实际只需要 2.67。 */
+    private static final double MAX_INITIAL_VELOCITY = 8.0D;
 
     /**
      * <b>动量倍率</b>：算出来的初速度整体乘这个数。
@@ -150,7 +152,7 @@ public class Sprint extends CMagicBaseItem {
      */
     private static double magnitudeForLift(double lift) {
         double low = 0.0D;
-        double high = 8.0D;
+        double high = MAX_INITIAL_VELOCITY;
         for (int i = 0; i < 40; i++) {
             double mid = (low + high) * 0.5D;
             if (simulatePeak(mid) < lift) {
@@ -167,7 +169,7 @@ public class Sprint extends CMagicBaseItem {
         double velocity = initialVelocity;
         double height = 0.0D;
         for (int tick = 0; tick < 400; tick++) {
-            velocity = (velocity - GRAVITY) * 0.98D;
+            velocity = (velocity - GRAVITY) * VERTICAL_DRAG;
             if (velocity <= 0.0D) {
                 break;
             }

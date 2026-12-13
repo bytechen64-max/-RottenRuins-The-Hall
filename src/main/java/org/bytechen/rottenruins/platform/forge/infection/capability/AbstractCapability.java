@@ -1,71 +1,56 @@
 package org.bytechen.rottenruins.platform.forge.infection.capability;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraftforge.common.util.LazyOptional;
 
 /**
- * 能力抽象基类。
- * <p>
- * 提供同步脏标记、LazyOptional 持有者管理、同步回调等通用功能。
- * 子类需实现 {@link #writeSyncData(CompoundTag)} 和 {@link #readSyncData(CompoundTag)}
- * 来定义哪些数据需要同步到客户端。
+ * <b>DEPRECATED 兼容壳</b> —— 1.20.1 的能力基类在 1.21.1 已整体失效，职责被数据附件吃掉。
  *
- * @param <T> 能力实现类型
+ * <table border="1">
+ *   <tr><th>1.20.1 职责</th><th>1.21.1 由谁承担</th></tr>
+ *   <tr><td>{@code syncData} + {@code writeSyncData/readSyncData}</td>
+ *       <td>{@code AttachmentType.Builder.sync(StreamCodec)}</td></tr>
+ *   <tr><td>{@code syncDirty / markSyncDataDirty / clearSyncDirty}</td>
+ *       <td>无脏标记：改值 = {@code setData} + {@code syncData(type)}</td></tr>
+ *   <tr><td>{@code LazyOptional<T> holder / getHolder / invalidate}</td>
+ *       <td>无 LazyOptional（附件随 holder 生命周期）</td></tr>
+ *   <tr><td>{@code syncCallback}</td><td>无（{@code syncData} 自带）</td></tr>
+ * </table>
+ *
+ * <p>本 wave 把语义搬到 {@code platform.forge.infection.attachment/**}，
+ * <b>保留类名当编译垫片</b>，让 {@code AnomalyCapability}/{@code ThreatCapability}/{@code CustomEffectHolder}
+ * （属 {@code overworld/**}，非本 agent 写作用域）暂时仍能编译。
+ * 下一次 wave 必须把这些子类改成 {@code record + Codec} 或普通数据类，然后删掉本文件。</p>
+ *
+ * <p>已删除成员（外部引用会失败，见 port-notes 清单）：{@code getHolder()}、{@code invalidate()}、
+ * {@code setHolder(LazyOptional)}、{@code setSyncCallback(Runnable)}、{@code syncData} 字段。</p>
+ *
+ * @param <T> 数据实现类型（仅为签名兼容保留）
  */
+@Deprecated(forRemoval = true)
 public abstract class AbstractCapability<T> implements IModCapability {
 
-    protected final CompoundTag syncData = new CompoundTag();
-    private boolean syncDirty;
-    private LazyOptional<T> holder;
-    private Runnable syncCallback;
+    /** 1.20.1：把同步数据写进 tag。1.21.1：由 StreamCodec 描述，此处无副作用。 */
+    public void writeSyncData(CompoundTag tag) {
+        // no-op（附件同步走 AttachmentType.Builder#sync）
+    }
 
-    /**
-     * 将需要同步的数据写入 sync tag。
-     */
-    public abstract void writeSyncData(CompoundTag tag);
+    /** 1.20.1：从 tag 读回。1.21.1：无对应物。 */
+    public void readSyncData(CompoundTag tag) {
+        // no-op
+    }
 
-    /**
-     * 从 sync tag 中读取同步数据。
-     */
-    public abstract void readSyncData(CompoundTag tag);
-
-    /**
-     * 标记同步数据为脏，触发网络同步。
-     */
+    /** 1.20.1：标脏 + 触发发包。1.21.1 等价动作是 {@code holder.syncData(TYPE)}。 */
     public void markSyncDataDirty() {
-        this.syncDirty = true;
-        this.syncData.getAllKeys().clear();
-        writeSyncData(this.syncData);
-        if (this.syncCallback != null) {
-            this.syncCallback.run();
-        }
+        // no-op：改成 IAttachmentHolder#setData + #syncData(Attachments.X)
     }
 
-    public LazyOptional<T> getHolder() {
-        return this.holder;
-    }
-
-    public void invalidate() {
-        if (this.holder != null) {
-            this.holder.invalidate();
-        }
-    }
-
+    /** 1.20.1 发包后会被清；1.21.1 无脏标记，恒 false。 */
     public boolean isSyncDirty() {
-        return this.syncDirty;
+        return false;
     }
 
+    /** no-op。 */
     public void clearSyncDirty() {
-        this.syncDirty = false;
-    }
-
-    void setHolder(LazyOptional<?> holder) {
-        @SuppressWarnings("unchecked")
-        LazyOptional<T> casted = (LazyOptional<T>) holder;
-        this.holder = casted;
-    }
-
-    void setSyncCallback(Runnable syncCallback) {
-        this.syncCallback = syncCallback;
+        // no-op
     }
 }

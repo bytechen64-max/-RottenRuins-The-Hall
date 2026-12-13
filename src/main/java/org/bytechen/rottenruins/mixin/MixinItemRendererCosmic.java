@@ -32,7 +32,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -53,6 +53,7 @@ public abstract class MixinItemRendererCosmic {
     @Inject(method = "render",
             at = @At(value = "INVOKE",
                      target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V",
+                     ordinal = 0,
                      shift = At.Shift.BEFORE))
     private void renderShaderLayers(ItemStack stack, ItemDisplayContext context,
                                     boolean leftHand, PoseStack poseStack,
@@ -226,7 +227,7 @@ public abstract class MixinItemRendererCosmic {
 
     /** 按 assets/&lt;namespace&gt;/textures/item/&lt;path&gt;.png 约定从物品注册名推崩坏遮罩贴图。 */
     private static ResourceLocation twitchCorruptionMask(ItemStack stack) {
-        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (itemId == null) {
             return ResourceLocation.fromNamespaceAndPath("minecraft", "item/missingno");
         }

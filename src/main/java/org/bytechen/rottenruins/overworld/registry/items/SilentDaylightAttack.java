@@ -10,9 +10,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.utils.entity.DirectHealth;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.UUID;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 寂寒白日 · 左键三连斩（由 {@code AttackEntityEvent} 驱动）。
@@ -31,10 +32,10 @@ import java.util.UUID;
  * 每一斩出刀光、在中心 {@value #SLASH_RANGE} 格球内结算 —— 改血部分
  * （{@value #PERCENT_HEALTH}% 最大生命，下限 1）走 {@code DirectHealth} 逆向改血，无视护甲 / 无敌帧；
  * 冰伤走 {@link SpellDamageUtil} 包装层，护甲与别的模组减伤照常生效。</p>
- * 三斩跨 12 tick 而武器没有每 tick 回调，用 {@link TickEvent.ServerTickEvent} 队列调度，
+ * 三斩跨 12 tick 而武器没有每 tick 回调，用 {@link ServerTickEvent.Post} 队列调度，
  * 队列存 <b>UUID</b> 而非实体引用：目标被卸载时按 UUID 查不到就自然丢弃。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class SilentDaylightAttack {
 
     public static final int SLASH_INTERVAL = 6;
@@ -122,8 +123,8 @@ public final class SilentDaylightAttack {
 
     /** 用<b>倒计时</b>而非世界时间：队列里两个 UUID 可能指向不同维度，拿某个维度的时间比较没有意义。 */
     @SubscribeEvent
-    public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || PENDING.isEmpty()) {
+    public static void onServerTick(ServerTickEvent.Post event) {
+        if (PENDING.isEmpty()) {
             return;
         }
         ListIterator<PendingSlash> iterator = PENDING.listIterator();
@@ -316,7 +317,7 @@ public final class SilentDaylightAttack {
     }
 
     @SubscribeEvent
-    public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
+    public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
         PENDING.clear();
     }
 

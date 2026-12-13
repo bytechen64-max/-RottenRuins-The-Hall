@@ -1,5 +1,6 @@
 package org.bytechen.rottenruins.client.combat.slash.trail.anchors;
 
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.blaze3d.systems.RenderSystem;
 import org.bytechen.rottenruins.client.rend.glint.LateOutlineRenderState;
@@ -9,10 +10,10 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.*;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.api.combat.slash.*;
 import org.bytechen.rottenruins.client.combat.slash.SlashClient;
 import org.bytechen.rottenruins.client.combat.slash.trail.*;
@@ -23,24 +24,27 @@ import org.bytechen.rottenruins.core.combat.slash.TrailHistory;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import java.util.*;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /** Samples the SAME final model matrix used to render the blade; never projects a HUD quad. */
-@Mod.EventBusSubscriber(modid="rotten_ruins",value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid="rotten_ruins",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.GAME)
 public final class TrackedSlashTrails {
     private record Scope(AbstractClientPlayer player, ItemStack stack, ItemDisplayContext context, boolean first) {}
     private static final Deque<Scope> SCOPES = new ArrayDeque<>();
     private static final Map<AbstractClientPlayer, State[]> STATES = new WeakHashMap<>();
     private record SolvedFrame(ItemDisplayContext context,int sequence,double time,Matrix4f modelPose) {}
     private static final Map<AbstractClientPlayer,SolvedFrame[]> FRAMES=new WeakHashMap<>();
-    private static final MultiBufferSource.BufferSource BUFFERS = MultiBufferSource.immediate(new BufferBuilder(32768));
+    private static final MultiBufferSource.BufferSource BUFFERS = MultiBufferSource.immediate(new ByteBufferBuilder(32768));
     private record DrawEntry(List<TrailHistory.Sample> samples,List<List<TrailHistory.Point>> sections,
                              SlashTrail material,SlashEffect effect,int sequence,double cutStart,double cutEnd,
                              double now,Matrix4f pose,Matrix4f projection) {}
     private static final List<DrawEntry> PENDING=new ArrayList<>();
-    private static Matrix4f worldInverse = new Matrix4f();
-    private static Matrix4f worldProjection = new Matrix4f();
+    private static final Matrix4f worldView = new Matrix4f();
+    private static final Matrix4f worldInverse = new Matrix4f();
+    private static final Matrix4f worldProjection = new Matrix4f();
     private static Vec3 camera = Vec3.ZERO;
     private static Object level;
+    private static boolean hasWorldMatrices;
     private static final class State {
         final TrailHistory history = new TrailHistory();
         int sequence; double lastTime = Double.NaN; Matrix4f oldPose;
@@ -54,7 +58,7 @@ public final class TrackedSlashTrails {
         var active=SlashClient.active(player);
         if(active==null||!ItemStack.isSameItem(stack,active.visual().stack()))return;
         var pair=FRAMES.computeIfAbsent(player,p->new SolvedFrame[2]);
-        pair[context.firstPerson()?0:1]=new SolvedFrame(context,active.visual().sequence(),player.tickCount+Minecraft.getInstance().getFrameTime(),new Matrix4f(modelPose));
+        pair[context.firstPerson()?0:1]=new SolvedFrame(context,active.visual().sequence(),player.tickCount+Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false),new Matrix4f(modelPose));
     }
     public static void begin(LivingEntity entity, ItemStack stack, ItemDisplayContext context) {
         boolean first = context.firstPerson();
@@ -85,6 +89,7 @@ public final class TrackedSlashTrails {
     }
     public static void capture(ItemStack stack, ItemDisplayContext context, PoseStack poses) {
         if (SCOPES.isEmpty() || HeldItemOutlineRenderer.isCaptureActive() || ShaderPackDetector.isShadowPass() || !ItemSlashAnimation.enabled()) return;
+        if (!hasWorldMatrices) return;
         Scope scope = SCOPES.peek();
         if (scope.player==null || scope.context!=context || scope.stack!=stack) return;
         var active = SlashClient.active(scope.player); var profile = AnchorProfiles.get(stack);
@@ -92,7 +97,7 @@ public final class TrackedSlashTrails {
         var view = scope.first ? profile.firstPerson() : profile.thirdPerson();
         if (!view.enabled()) return;
         Minecraft mc = Minecraft.getInstance();
-        double now = scope.player.tickCount + mc.getFrameTime();
+        double now = scope.player.tickCount + mc.getTimer().getGameTimeDeltaPartialTick(false);
         double elapsed = now-active.startTick(), progress=elapsed/active.visual().animationTicks();
         State[] pair = STATES.computeIfAbsent(scope.player,p->new State[2]); int index=scope.first?0:1;
         State state=pair[index];
@@ -113,9 +118,10 @@ public final class TrackedSlashTrails {
         var solved=frames==null?null:frames[index];
         if(solved!=null&&solved.context==context&&solved.sequence==state.sequence&&Math.abs(solved.time-now)<1e-6)
             matrix.set(solved.modelPose);
+        matrix.mulLocal(RenderSystem.getModelViewMatrix());
         Vec3 offset=camera.subtract(state.origin);
         if(scope.first) {
-            matrix=TrailWorldTransform.fromHand(matrix,com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix(),worldProjection,
+            matrix=TrailWorldTransform.fromHand(matrix,RenderSystem.getProjectionMatrix(),worldProjection,
                     worldInverse,new Vector3f((float)offset.x,(float)offset.y,(float)offset.z));
         }else {
             matrix = new Matrix4f().translation((float)offset.x,(float)offset.y,(float)offset.z).mul(worldInverse).mul(matrix);
@@ -141,27 +147,27 @@ public final class TrackedSlashTrails {
         for(Vector3f anchor:view.points()) {Vector3f p=matrix.transformPosition(new Vector3f(anchor).div(16));points.add(new TrailHistory.Point(p.x,p.y,p.z));}
         return points;
     }
-    @SubscribeEvent public static void world(RenderLevelStageEvent event) {
-        if(ShaderPackDetector.isShadowPass())return;
-        Minecraft mc=Minecraft.getInstance();
-        if(level!=mc.level) {clear();level=mc.level;}
-        if(event.getStage()==RenderLevelStageEvent.Stage.AFTER_SKY) {
-            worldInverse=new Matrix4f(event.getPoseStack().last().pose()).invert();camera=event.getCamera().getPosition();
-            worldProjection=new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix());
+    @SubscribeEvent
+    public static void world(RenderLevelStageEvent event) {
+        if (ShaderPackDetector.isShadowPass()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (level != mc.level) {
+            clear();
+            level = mc.level;
+            hasWorldMatrices = false;
         }
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || !ItemSlashAnimation.enabled())return;
-        PENDING.clear();
-        for(var entry:List.copyOf(STATES.entrySet())) {
-            var player=entry.getKey();State[] pair=entry.getValue();
-            if(player.level()!=mc.level || SlashClient.active(player)==null){STATES.remove(player);continue;}
-            boolean first=player==mc.player&&mc.options.getCameraType().isFirstPerson();
-            pair[first?1:0]=null;State state=pair[first?0:1];if(state==null)continue;
-            PoseStack poses=event.getPoseStack();poses.pushPose();
-            Vec3 offset=state.origin.subtract(event.getCamera().getPosition());poses.translate(offset.x,offset.y,offset.z);
-            prepare(state,player.tickCount+event.getPartialTick(),poses);poses.popPose();
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            worldView.set(event.getModelViewMatrix());
+            worldView.invert(worldInverse);
+            worldProjection.set(event.getProjectionMatrix());
+            camera = event.getCamera().getPosition();
+            hasWorldMatrices = true;
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            renderDeferred(false, event.getPartialTick().getGameTimeDeltaPartialTick(false));
         }
     }
-    private static void prepare(State state,double now,PoseStack poses) {
+
+    private static void prepare(State state, double now, Matrix4f matrix) {
         if(state.view==null)return;
         state.history.prune(now,state.effect.lifetimeTicks());var samples=state.history.samples();if(samples.size()<2)return;
         var material=state.material;
@@ -169,27 +175,48 @@ public final class TrackedSlashTrails {
         if(!material.renderer().equals(SlashTrail.TEXTURE) && !material.renderer().equals(SlashTrail.SHADER))return;
         if(material.renderer().equals(SlashTrail.SHADER) && SlashTrailShaders.shader==null)return;
         var sections=TrailRibbonGeometry.sections(samples,state.effect.width(),state.effect.curvature(),state.effect.stability());
-        Matrix4f matrix=new Matrix4f(RenderSystem.getModelViewMatrix()).mul(poses.last().pose());
         PENDING.add(new DrawEntry(samples,sections,material,state.effect,state.sequence,state.cutStart,state.cutEnd,now,matrix,new Matrix4f(worldProjection)));
     }
     /** Both passes consume the same immutable frame. Copy clean world color BEFORE drawing light. */
-    public static void renderDeferred() {
-        if(PENDING.isEmpty())return;
-        if(Minecraft.getInstance().level==null){PENDING.clear();SlashAirRefraction.clear();return;}
-        Matrix4f projection=new Matrix4f(RenderSystem.getProjectionMatrix());
-        var model=RenderSystem.getModelViewStack();model.pushPose();model.setIdentity();RenderSystem.applyModelViewMatrix();
+    public static void renderDeferred(boolean firstPerson, float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!hasWorldMatrices || mc.level == null || level != mc.level
+                || !ItemSlashAnimation.enabled() || ShaderPackDetector.isShadowPass()) return;
+
+        PENDING.clear();
+        for (var entry : List.copyOf(STATES.entrySet())) {
+            var player = entry.getKey();
+            if (player.level() != mc.level || SlashClient.active(player) == null) {
+                STATES.remove(player);
+                continue;
+            }
+            boolean localFirstPerson = player == mc.player && mc.options.getCameraType().isFirstPerson();
+            if (localFirstPerson != firstPerson) continue;
+            State[] pair = entry.getValue();
+            pair[firstPerson ? 1 : 0] = null;
+            State state = pair[firstPerson ? 0 : 1];
+            if (state == null) continue;
+            Vec3 offset = state.origin.subtract(camera);
+            Matrix4f matrix = new Matrix4f(worldView).translate((float) offset.x, (float) offset.y, (float) offset.z);
+            prepare(state, player.tickCount + partialTick, matrix);
+        }
+        if (PENDING.isEmpty()) return;
+
+        Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
+        VertexSorting sorting = RenderSystem.getVertexSorting();
+        var model=RenderSystem.getModelViewStack();model.pushMatrix();model.identity();RenderSystem.applyModelViewMatrix();
         LateOutlineRenderState.prepareMainTargetPass();
         try {
             for(var entry:PENDING)SlashAirRefraction.enqueue(entry.sections,entry.samples,entry.pose,entry.projection,entry.effect,entry.now,
                     entry.cutStart,entry.cutEnd,(entry.material.color()>>>24)/255F*entry.effect.opacity());
             SlashAirRefraction.renderAll();
-            for(var entry:PENDING){RenderSystem.setProjectionMatrix(entry.projection,VertexSorting.DISTANCE_TO_ORIGIN);draw(entry);}
+            for(var entry:PENDING){RenderSystem.setProjectionMatrix(entry.projection,VertexSorting.DISTANCE_TO_ORIGIN);draw(entry, !firstPerson);}
         } finally {
-            PENDING.clear();model.popPose();RenderSystem.applyModelViewMatrix();
-            RenderSystem.setProjectionMatrix(projection,VertexSorting.DISTANCE_TO_ORIGIN);LateOutlineRenderState.finishMainTargetPass();
+            PENDING.clear();model.popMatrix();RenderSystem.applyModelViewMatrix();
+            RenderSystem.setProjectionMatrix(projection, sorting);LateOutlineRenderState.finishMainTargetPass();
         }
     }
-    private static void draw(DrawEntry state) {
+    private static void draw(DrawEntry state, boolean writeDepth) {
         var samples=state.samples;double now=state.now;var material=state.material;
         PoseStack poses=new PoseStack();poses.last().pose().set(state.pose);
         if(material.renderer().equals(SlashTrail.SHADER)){
@@ -198,7 +225,7 @@ public final class TrackedSlashTrails {
             shader.safeGetUniform("TrailShape").set(e.coreWidth(),e.fill(),e.glow(),e.noise());
             shader.safeGetUniform("TrailStyle").set(e.brightness(),e.flowSpeed(),e.tailPower(),0);
         }
-        VertexConsumer vertices=BUFFERS.getBuffer(material.renderer().equals(SlashTrail.SHADER)?SlashTrailRenderType.shader():SlashTrailRenderType.texture(material.texture()));
+        VertexConsumer vertices=BUFFERS.getBuffer(material.renderer().equals(SlashTrail.SHADER)?SlashTrailRenderType.shader(writeDepth):SlashTrailRenderType.texture(material.texture(), writeDepth));
         int color=material.color();float r=((color>>16)&255)/255F,g=((color>>8)&255)/255F,b=(color&255)/255F,opacity=(color>>>24)/255F*state.effect.opacity();
         if(material.renderer().equals(SlashTrail.TEXTURE)){r=Math.min(1,r*state.effect.brightness());g=Math.min(1,g*state.effect.brightness());b=Math.min(1,b*state.effect.brightness());}
         double oldest=state.cutStart,span=Math.max(.001,state.cutEnd-oldest);
@@ -248,6 +275,6 @@ public final class TrackedSlashTrails {
         }
     }
     private static void vertex(VertexConsumer v,PoseStack poses,TrailHistory.Point p,float r,float g,float b,float a,float u,float w) {
-        v.vertex(poses.last().pose(),(float)p.x(),(float)p.y(),(float)p.z()).color(r,g,b,a).uv(u,w).endVertex();
+        v.addVertex(poses.last().pose(),(float)p.x(),(float)p.y(),(float)p.z()).setColor(r,g,b,a).setUv(u,w);
     }
 }

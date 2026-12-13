@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 import java.util.UUID;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 public class HitboxCubeRenderer extends AbstractStaticEffectRenderer<HitboxCubeRenderer.CubeInstance> {
 
@@ -38,13 +39,12 @@ public class HitboxCubeRenderer extends AbstractStaticEffectRenderer<HitboxCubeR
     @Override
     protected void doRender(PoseStack poseStack, CubeInstance inst, float partialTick) {
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
         RenderSystem.disableCull();
         RenderSystem.depthMask(true);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 
         AABB box = inst.box;
         float r = 1.0f, g = 1.0f, b = 1.0f, a = 1.0f;
@@ -72,7 +72,7 @@ public class HitboxCubeRenderer extends AbstractStaticEffectRenderer<HitboxCubeR
         // X+ right
         addQuad(buffer, matrix, v100, v110, v111, v101, r, g, b, a);
 
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
 
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
@@ -81,10 +81,10 @@ public class HitboxCubeRenderer extends AbstractStaticEffectRenderer<HitboxCubeR
     private static void addQuad(BufferBuilder buffer, Matrix4f matrix,
                                 Vec3 v1, Vec3 v2, Vec3 v3, Vec3 v4,
                                 float r, float g, float b, float a) {
-        buffer.vertex(matrix, (float) v1.x, (float) v1.y, (float) v1.z).color(r, g, b, a).endVertex();
-        buffer.vertex(matrix, (float) v2.x, (float) v2.y, (float) v2.z).color(r, g, b, a).endVertex();
-        buffer.vertex(matrix, (float) v3.x, (float) v3.y, (float) v3.z).color(r, g, b, a).endVertex();
-        buffer.vertex(matrix, (float) v4.x, (float) v4.y, (float) v4.z).color(r, g, b, a).endVertex();
+        buffer.addVertex(matrix, (float) v1.x, (float) v1.y, (float) v1.z).setColor(r, g, b, a);
+        buffer.addVertex(matrix, (float) v2.x, (float) v2.y, (float) v2.z).setColor(r, g, b, a);
+        buffer.addVertex(matrix, (float) v3.x, (float) v3.y, (float) v3.z).setColor(r, g, b, a);
+        buffer.addVertex(matrix, (float) v4.x, (float) v4.y, (float) v4.z).setColor(r, g, b, a);
     }
 
     public static class CubeInstance extends EffectInstance {

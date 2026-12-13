@@ -5,8 +5,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.api.infection.event.BlockSpreadEvent;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.manager.CorruptionSpreadHelper;
@@ -16,6 +16,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import org.bytechen.rottenruins.utils.ModUtils;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 腐化方块扩散 → 腐化群系扩散。
@@ -24,13 +25,14 @@ import org.bytechen.rottenruins.utils.ModUtils;
  * 把该方块位置入队给 {@link HallBiomeProcessor}，由 infcore 的
  * {@code BiomeSpreadHelper} 把整个方块柱的群系改成腐化群系。</p>
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class CorruptionBiomeSpreadHandler {
 
     /** 与 {@code CorruptionBlockSpreadDataProvider} 对应的扩散类型 */
     private static final ResourceLocation CORRUPTION_SPREAD_TYPE = CorruptionSpreadHelper.SPREAD_TYPE;
 
     /** 腐土被感染时顶部长出腐化草的概率（只在转换瞬间判定一次） */
+    private static final float GRASS_ON_CONVERT_CHANCE = 0.10F;
 
     private CorruptionBiomeSpreadHandler() {}
 
@@ -48,7 +50,7 @@ public final class CorruptionBiomeSpreadHandler {
         // （密度由 GRASS_ON_CONVERT_CHANCE 控制）
         if (event.getNewState().is(CorruptionBlocks.SPREAD_DIRT.get())
                 && serverLevel.getBlockState(event.getPos().above()).isAir()
-                && serverLevel.random.nextFloat() < 0.10F) {
+                && serverLevel.random.nextFloat() < GRASS_ON_CONVERT_CHANCE) {
             serverLevel.setBlockAndUpdate(event.getPos().above(),
                     CorruptionBlocks.CORRUPTION_GRASS.get().defaultBlockState());
         }

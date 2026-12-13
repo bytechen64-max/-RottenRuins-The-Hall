@@ -34,7 +34,7 @@ public class DeathCoreBlock extends Block implements EntityBlock {
                     .build());
 
     public DeathCoreBlock() {
-        super(BlockBehaviour.Properties.copy(Blocks.OBSIDIAN)
+        super(BlockBehaviour.Properties.ofFullCopy(Blocks.OBSIDIAN)
                 // 比黑曜石软一点：能挖，但依然需要正确的工具（copy(OBSIDIAN) 自带 requiresCorrectToolForDrops）。
                 .strength(3.0F, 1200.0F)
                 .lightLevel(state -> 10)

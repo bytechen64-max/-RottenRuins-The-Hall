@@ -9,9 +9,10 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 /**
- * 自定义效果的<b>注册表</b> —— 对应原版 {@code ForgeRegistries.MOB_EFFECTS}，
+ * 自定义效果的<b>注册表</b> —— 对应原版 {@code BuiltInRegistries.MOB_EFFECT}，
  * 但只是一个普通 Map，不占 Forge 注册表、不需要 datapack、不需要图标贴图。
  *
  * <p>为什么用 {@link LinkedHashMap}：注册顺序就是 HUD 里的显示顺序，

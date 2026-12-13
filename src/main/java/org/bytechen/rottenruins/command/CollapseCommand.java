@@ -10,7 +10,7 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.bytechen.rottenruins.api.text.TextEffectText;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseEntity.CollapseType;

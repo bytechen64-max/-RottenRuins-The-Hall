@@ -21,6 +21,8 @@ import java.util.UUID;
  */
 public final class WitheredBladeVolley {
     private static final Map<UUID, Integer> SWINGS = new HashMap<>();
+    private static final double SPAWN_FORWARD = 0.9D;
+    private static final double SPAWN_DROP = 0.2D;
 
     private WitheredBladeVolley() {}
 
@@ -50,16 +52,15 @@ public final class WitheredBladeVolley {
     public static void launch(ServerPlayer player, double power) {
         if (!(player.level() instanceof ServerLevel level)) return;
         Vec3 look = player.getViewVector(1.0F).normalize();
-        WitherSkull skull = new WitherSkull(level, player, look.x, look.y, look.z);
-        skull.setPos(player.getX() + look.x * 0.9D,
-                player.getEyeY() - 0.2D,
-                player.getZ() + look.z * 0.9D);
+        // 1.21.1：WitherSkull 的 5 参构造已删除，改为 (Level, LivingEntity owner, Vec3 movement)，
+        // 三轴 power 由构造器按 movement 归一写入（xPower/yPower/zPower 字段不再公开可写）。
+        double perTick = Math.max(0.05D, power);
+        WitherSkull skull = new WitherSkull(level, player, look.scale(perTick));
+        skull.setPos(player.getX() + look.x * SPAWN_FORWARD,
+                player.getEyeY() - SPAWN_DROP,
+                player.getZ() + look.z * SPAWN_FORWARD);
         // dangerous = 原版渲染器取 wither_invulnerable 贴图，也就是那颗蓝色头颅。
         skull.setDangerous(true);
-        double perTick = Math.max(0.05D, power);
-        skull.xPower = look.x * perTick;
-        skull.yPower = look.y * perTick;
-        skull.zPower = look.z * perTick;
         // 原版从 0 起步再慢慢加到稳态；给一点初速，出手那一帧就有冲刺感。
         skull.setDeltaMovement(look.scale(perTick * 1.2D));
         level.addFreshEntity(skull);

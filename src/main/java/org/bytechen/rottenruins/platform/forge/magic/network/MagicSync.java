@@ -1,7 +1,7 @@
 package org.bytechen.rottenruins.platform.forge.magic.network;
 
 import net.minecraft.server.level.ServerPlayer;
-import org.bytechen.rottenruins.network.NetworkHelper;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.bytechen.rottenruins.platform.forge.magic.network.s2c.MagicPoolSyncPacket;
 import org.bytechen.rottenruins.platform.forge.magic.network.s2c.ManaSyncPacket;
 import org.bytechen.rottenruins.gameplay.magic.inventory.SpellInventory;
@@ -60,7 +60,7 @@ public final class MagicSync {
         if (!force && !mana.isDirty()) {
             return;
         }
-        NetworkHelper.sendToPlayer(player,
+        PacketDistributor.sendToPlayer(player,
                 new ManaSyncPacket(player.getId(), mana.networkState()));
         mana.clearDirty();
     }
@@ -74,7 +74,7 @@ public final class MagicSync {
         if (!force && !pool.isDirty()) {
             return;
         }
-        NetworkHelper.sendToPlayer(player,
+        PacketDistributor.sendToPlayer(player,
                 new MagicPoolSyncPacket(player.getId(), pool.snapshot(), pool.getSlots()));
         pool.clearDirty();
     }

@@ -1,0 +1,21 @@
+{
+  "description": {
+    "translate": "enchantment.rotten_ruins.mana_efficiency"
+  },
+  "supported_items": "#rotten_ruins:enchantable/wand",
+  "weight": 5,
+  "max_level": 5,
+  "min_cost": {
+    "base": 8,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 33,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 1,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {}
+}

@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.overworld.registry.entities.population.corruption.linked;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffects;
@@ -20,7 +22,6 @@ import org.bytechen.rottenruins.overworld.registry.entities.population.corruptio
 import org.bytechen.rottenruins.overworld.registry.entities.population.corruption.skill.CorruptionSkillFx;
 import org.bytechen.rottenruins.overworld.registry.entities.population.corruption.skill.CorruptionSkillUtil;
 
-import javax.annotation.Nullable;
 import java.util.function.Consumer;
 
 /**
@@ -34,6 +35,10 @@ public class SummoningPillarEntity extends BaseLinkedEntity {
 
     // C12 群体召唤参数
     private static final int SUMMON_COOLDOWN = 240;
+    private static final int SUMMON_COUNT = 2;
+    private static final int LOCAL_POPULATION_CAP = 10;
+    private static final double POPULATION_RADIUS = 20.0;
+    private static final double SPAWN_SPREAD = 2.5;
 
     /** 首轮召唤的延迟，避免刚加载就刷 */
     private int summonCooldown = 100;
@@ -107,14 +112,14 @@ public class SummoningPillarEntity extends BaseLinkedEntity {
         if (this.getTarget() == null || !this.getTarget().isAlive()) return;
 
         int population = countLocalPopulation();
-        if (population >= 10) {
+        if (population >= LOCAL_POPULATION_CAP) {
             // 人口已满：改为给现有部队上增益，仍然有战术价值
-            CorruptionSkillUtil.buffAllies(this, 20.0, MobEffects.DAMAGE_RESISTANCE, 200, 0);
+            CorruptionSkillUtil.buffAllies(this, POPULATION_RADIUS, MobEffects.DAMAGE_RESISTANCE, 200, 0);
             summonCooldown = SUMMON_COOLDOWN / 2;
             return;
         }
 
-        performSummon(Math.min(2, 10 - population));
+        performSummon(Math.min(SUMMON_COUNT, LOCAL_POPULATION_CAP - population));
         summonCooldown = SUMMON_COOLDOWN;
     }
 
@@ -157,7 +162,7 @@ public class SummoningPillarEntity extends BaseLinkedEntity {
 
     /** 统计半径内的同族数量（含自己）。 */
     private int countLocalPopulation() {
-        AABB area = this.getBoundingBox().inflate(20.0);
+        AABB area = this.getBoundingBox().inflate(POPULATION_RADIUS);
         int allies = 0;
         for (LivingEntity e : this.level().getEntitiesOfClass(LivingEntity.class, area)) {
             if (CorruptionSkillUtil.isCorruptionAlly(e)) allies++;
@@ -185,7 +190,7 @@ public class SummoningPillarEntity extends BaseLinkedEntity {
             if (spawn == null) continue;
 
             double angle = this.random.nextDouble() * Math.PI * 2;
-            double r = 1.5 + this.random.nextDouble() * 2.5;
+            double r = 1.5 + this.random.nextDouble() * SPAWN_SPREAD;
             double sx = this.getX() + Math.cos(angle) * r;
             double sz = this.getZ() + Math.sin(angle) * r;
 

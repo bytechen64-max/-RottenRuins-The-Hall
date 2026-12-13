@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 import java.util.UUID;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 public class LightningEffectRenderer extends AbstractStaticEffectRenderer<LightningEffectRenderer.LightningInstance> {
 
@@ -34,7 +35,7 @@ public class LightningEffectRenderer extends AbstractStaticEffectRenderer<Lightn
     @Override
     protected void doRender(PoseStack poseStack, LightningInstance inst, float partialTick) {
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -42,7 +43,6 @@ public class LightningEffectRenderer extends AbstractStaticEffectRenderer<Lightn
         RenderSystem.depthMask(false);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         Vec3 start = inst.start;
         Vec3 end = inst.end;
@@ -103,7 +103,7 @@ public class LightningEffectRenderer extends AbstractStaticEffectRenderer<Lightn
             addQuad(buffer, matrix, v2, v3, v7, v6, r, g, b, a);
         }
 
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
 
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
@@ -113,13 +113,13 @@ public class LightningEffectRenderer extends AbstractStaticEffectRenderer<Lightn
     private static void addQuad(BufferBuilder buffer, Matrix4f matrix, Vec3 v1, Vec3 v2, Vec3 v3, Vec3 v4,
                                 float r, float g, float b, float a) {
         // 拆分为两个三角形
-        buffer.vertex(matrix, (float)v1.x, (float)v1.y, (float)v1.z).color(r, g, b, a).endVertex();
-        buffer.vertex(matrix, (float)v2.x, (float)v2.y, (float)v2.z).color(r, g, b, a).endVertex();
-        buffer.vertex(matrix, (float)v3.x, (float)v3.y, (float)v3.z).color(r, g, b, a).endVertex();
+        buffer.addVertex(matrix, (float)v1.x, (float)v1.y, (float)v1.z).setColor(r, g, b, a);
+        buffer.addVertex(matrix, (float)v2.x, (float)v2.y, (float)v2.z).setColor(r, g, b, a);
+        buffer.addVertex(matrix, (float)v3.x, (float)v3.y, (float)v3.z).setColor(r, g, b, a);
 
-        buffer.vertex(matrix, (float)v1.x, (float)v1.y, (float)v1.z).color(r, g, b, a).endVertex();
-        buffer.vertex(matrix, (float)v3.x, (float)v3.y, (float)v3.z).color(r, g, b, a).endVertex();
-        buffer.vertex(matrix, (float)v4.x, (float)v4.y, (float)v4.z).color(r, g, b, a).endVertex();
+        buffer.addVertex(matrix, (float)v1.x, (float)v1.y, (float)v1.z).setColor(r, g, b, a);
+        buffer.addVertex(matrix, (float)v3.x, (float)v3.y, (float)v3.z).setColor(r, g, b, a);
+        buffer.addVertex(matrix, (float)v4.x, (float)v4.y, (float)v4.z).setColor(r, g, b, a);
     }
 
     private Vec3[] generateLightningPath(Vec3 start, Vec3 end, int segments, float jitter) {

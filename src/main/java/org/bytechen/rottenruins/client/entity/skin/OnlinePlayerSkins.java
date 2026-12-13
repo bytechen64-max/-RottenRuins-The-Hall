@@ -5,7 +5,7 @@ import com.google.common.cache.CacheBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
-import com.mojang.authlib.minecraft.MinecraftProfileTexture;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -72,12 +72,13 @@ public final class OnlinePlayerSkins {
                         request.result.completeExceptionally(error);
                         return;
                     }
-                    minecraft.getSkinManager().registerSkins(profile, (type, location, texture) -> {
-                        if (type == MinecraftProfileTexture.Type.SKIN) {
-                            minecraft.execute(() -> request.result.complete(
-                                    new Skin(location, "slim".equals(texture.getMetadata("model")))));
+                    minecraft.getSkinManager().getOrLoad(profile).whenComplete((skin, failure) -> {
+                        if (failure != null) {
+                            request.result.completeExceptionally(failure);
+                        } else {
+                            request.result.complete(new Skin(skin.texture(), skin.model() == PlayerSkin.Model.SLIM));
                         }
-                    }, false);
+                    });
                 }));
     }
 
@@ -91,7 +92,9 @@ public final class OnlinePlayerSkins {
             UUID uuid = UUID.fromString(id.replaceFirst(
                     "([a-fA-F0-9]{8})([a-fA-F0-9]{4})([a-fA-F0-9]{4})([a-fA-F0-9]{4})([a-fA-F0-9]{12})",
                     "$1-$2-$3-$4-$5"));
-            return new GameProfile(uuid, key);
+            var result = Minecraft.getInstance().getMinecraftSessionService().fetchProfile(uuid, false);
+            if (result == null) throw new IOException("Profile not found: " + key);
+            return result.profile();
         } catch (Exception error) {
             throw new java.util.concurrent.CompletionException(error);
         }

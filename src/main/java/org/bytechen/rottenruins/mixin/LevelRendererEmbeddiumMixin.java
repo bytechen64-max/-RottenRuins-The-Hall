@@ -19,10 +19,13 @@ public abstract class LevelRendererEmbeddiumMixin {
     @Inject(method = "renderLevel",
             at = @At(value = "CONSTANT", args = "stringValue=translucent"),
             require = 0)
-    private void itemglint$runEmbeddiumOculusSolidCompatPass(PoseStack poseStack, float tickDelta, long finishTimeNano,
+    private void itemglint$runEmbeddiumOculusSolidCompatPass(net.minecraft.client.DeltaTracker deltaTracker,
                                                               boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer,
-                                                              LightTexture lightTexture, Matrix4f projectionMatrix,
-                                                              CallbackInfo ci) {
+                                                              LightTexture lightTexture, Matrix4f frustumMatrix,
+                                                              Matrix4f projectionMatrix, CallbackInfo ci) {
+        // 1.21.1：renderLevel 的 PoseStack 是方法内局部变量，取不到，用恒等栈兜底。
+        PoseStack poseStack = new PoseStack();
+        float tickDelta = deltaTracker.getGameTimeDeltaPartialTick(false);
         Minecraft minecraft = Minecraft.getInstance();
         if (HeldItemOutlineCompat.shouldUseEmbeddiumOculusPipeline(minecraft)) {
             HeldItemOutlineRenderer.renderOculusShaderpackCompatPass(
@@ -40,10 +43,12 @@ public abstract class LevelRendererEmbeddiumMixin {
     }
 
     @Inject(method = "renderLevel", at = @At("RETURN"), require = 0)
-    private void itemglint$markEmbeddiumCompatFrameReady(PoseStack poseStack, float tickDelta, long finishTimeNano,
+    private void itemglint$markEmbeddiumCompatFrameReady(net.minecraft.client.DeltaTracker deltaTracker,
                                                           boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer,
-                                                          LightTexture lightTexture, Matrix4f projectionMatrix,
-                                                          CallbackInfo ci) {
+                                                          LightTexture lightTexture, Matrix4f frustumMatrix,
+                                                          Matrix4f projectionMatrix, CallbackInfo ci) {
+        PoseStack poseStack = new PoseStack();
+        float tickDelta = deltaTracker.getGameTimeDeltaPartialTick(false);
         Minecraft minecraft = Minecraft.getInstance();
         if (HeldItemOutlineCompat.shouldUseEmbeddiumOculusPipeline(minecraft)) {
             HeldItemOutlineRenderer.renderOculusShaderpackCompatPass(

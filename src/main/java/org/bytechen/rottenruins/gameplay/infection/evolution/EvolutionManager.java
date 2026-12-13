@@ -328,7 +328,7 @@ public final class EvolutionManager {
     private static boolean replaceEntity(ServerLevel level, LivingEntity entity, EntityType<?> targetType, int count,
                                          boolean keepNbt, boolean keepEquipment) {
         if (count < 1) count = 1;
-        double splitRadius = Math.max(0.75D, targetType.getDimensions().width * 0.8D);
+        double splitRadius = Math.max(0.75D, targetType.getDimensions().width() * 0.8D);
 
         List<Entity> spawned = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {

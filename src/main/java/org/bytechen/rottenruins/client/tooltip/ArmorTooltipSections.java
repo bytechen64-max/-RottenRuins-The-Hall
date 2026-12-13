@@ -14,9 +14,9 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 import java.util.Locale;
 
@@ -76,7 +76,7 @@ public final class ArmorTooltipSections {
             event.getToolTip().add(MagicTooltips.detail(keyword(raw)));
         }
         // 如梦套的闪避率是实时算的，没法写死在语言文件里
-        if (armor.getMaterial() == ModArmorMaterial.DREAMLIKE) {
+        if (ModArmorMaterial.DREAMLIKE.is(armor.getMaterial())) {
             event.getToolTip().add(MagicTooltips.detail(dodgeLine(set + ".dodge")));
         }
     }
@@ -106,7 +106,7 @@ public final class ArmorTooltipSections {
         if (text == null) {
             return null;
         }
-        if (armor.getMaterial() == ModArmorMaterial.DREAMLIKE) {
+        if (ModArmorMaterial.DREAMLIKE.is(armor.getMaterial())) {
             return Component.literal("§[rrs:grad:" + GRADIENT_FROM + ":" + GRADIENT_TO + "]"
                     + text + "§[/]");
         }

@@ -1,5 +1,6 @@
 package org.bytechen.rottenruins.utils.entity;
 
+import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
@@ -9,8 +10,10 @@ public class EntityBuffUtils {
 
     /**
      * 叠加效果：如果已存在同类型效果，则等级相加、时长相加；否则新增。
+     * <p>1.21.1：{@code MobEffect} 一律以 {@link Holder}{@code <MobEffect>} 传递
+     * （{@code MobEffects.X} 本身就是 Holder；自定义效果用 {@code RegisterEffect.X}，不要再 {@code .get()}）。</p>
      */
-    public static void addOrStackEffect(LivingEntity entity, MobEffect effect, int level, int durationTicks) {
+    public static void addOrStackEffect(LivingEntity entity, Holder<MobEffect> effect, int level, int durationTicks) {
         if (entity == null || effect == null || level <= 0 || durationTicks <= 0) return;
 
         MobEffectInstance existing = entity.getEffect(effect);
@@ -28,7 +31,7 @@ public class EntityBuffUtils {
     /**
      * 仅叠加等级（时长不变）
      */
-    public static void stackEffectLevel(LivingEntity entity, MobEffect effect, int additionalLevel) {
+    public static void stackEffectLevel(LivingEntity entity, Holder<MobEffect> effect, int additionalLevel) {
         if (entity == null || effect == null || additionalLevel <= 0) return;
         MobEffectInstance existing = entity.getEffect(effect);
         if (existing != null) {
@@ -43,7 +46,7 @@ public class EntityBuffUtils {
     /**
      * 仅叠加时长（等级不变）
      */
-    public static void stackEffectDuration(LivingEntity entity, MobEffect effect, int additionalDuration) {
+    public static void stackEffectDuration(LivingEntity entity, Holder<MobEffect> effect, int additionalDuration) {
         if (entity == null || effect == null || additionalDuration <= 0) return;
         MobEffectInstance existing = entity.getEffect(effect);
         if (existing != null) {

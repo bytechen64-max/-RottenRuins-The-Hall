@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.bytechen.rottenruins.network.NetworkHelper;
-import org.bytechen.rottenruins.network.all.UniversalPacket;
+import org.bytechen.rottenruins.network.all.UniversalPayload;
 import org.bytechen.rottenruins.network.all.tools.UniversalPacketData;
 
 import java.util.Collection;
@@ -38,6 +38,6 @@ public final class OlympiadImpactPacket {
         tag.put("hits", entries);
         tag.putString("dimension", level.dimension().location().toString());
         NetworkHelper.sendToNear(level, origin.x, origin.y, origin.z, 64.0d,
-                new UniversalPacket(ACTION, UniversalPacketData.ofNbt(tag)));
+                new UniversalPayload(ACTION, UniversalPacketData.ofNbt(tag)));
     }
 }

@@ -1,0 +1,33 @@
+{
+  "parent": "rotten_ruins:magic/high_potential",
+  "criteria": {
+    "obtain": {
+      "conditions": {
+        "items": [
+          {
+            "items": "rotten_ruins:grounding_stake"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.rotten_ruins.magic/grounding_stake.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "rotten_ruins:grounding_stake"
+    },
+    "title": {
+      "translate": "advancements.rotten_ruins.magic/grounding_stake.title"
+    }
+  },
+  "requirements": [
+    [
+      "obtain"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

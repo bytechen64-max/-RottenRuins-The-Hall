@@ -24,10 +24,17 @@ import java.util.function.Consumer;
 public class AttackerEntity extends BaseRefactoredEntity {
 
     // 跳跃参数常量（跳得远但不高）
+    private static final double JUMP_HORIZONTAL_BOOST = 2.2;
+    private static final double JUMP_VERTICAL_SPEED = 0.3;
     private static final double MAX_HORIZONTAL_SPEED = 3;
 
     // C8 扑击后撤参数
+    private static final double DASH_MIN_RANGE = 3.5;
+    private static final double DASH_MAX_RANGE = 12.0;
+    private static final int DASH_WINDUP = 16;
     private static final int DASH_COOLDOWN = 110;
+    private static final int RETREAT_COOLDOWN = 60;
+    private static final float DASH_DAMAGE = 7.0F;
 
     private int dashCooldown = 80;
     private int dashWindup = -1;
@@ -78,7 +85,7 @@ public class AttackerEntity extends BaseRefactoredEntity {
         if (dashWindup >= 0) {
             dashWindup--;
 
-            float progress = 1.0F - (float) dashWindup / 16;
+            float progress = 1.0F - (float) dashWindup / DASH_WINDUP;
             CorruptionSkillUtil.chargeIn(this, 1.8, 4, progress);
 
             LivingEntity target = this.getTarget();
@@ -105,10 +112,10 @@ public class AttackerEntity extends BaseRefactoredEntity {
         if (target == null || !target.isAlive()) return;
 
         double dist = Math.sqrt(this.distanceToSqr(target));
-        if (dist < 3.5 || dist > 12.0) return;
+        if (dist < DASH_MIN_RANGE || dist > DASH_MAX_RANGE) return;
         if (!this.onGround()) return;
 
-        dashWindup = 16;
+        dashWindup = DASH_WINDUP;
     }
 
     /** 扑击接触判定：撞到就结算伤害并立刻后跳脱战。 */
@@ -117,7 +124,7 @@ public class AttackerEntity extends BaseRefactoredEntity {
         if (this.getDeltaMovement().horizontalDistanceSqr() < 0.05) return;
 
         for (LivingEntity target : CorruptionSkillUtil.findTargets(this, 1.6)) {
-            if (CorruptionSkillUtil.strike(this, target, 7.0F, 0.5)) {
+            if (CorruptionSkillUtil.strike(this, target, DASH_DAMAGE, 0.5)) {
                 dashLanded = true;
                 CorruptionSkillFx.impact(this.level(), target.position(),
                         CorruptionSkillUtil.CORRUPTION_RED, 0.6F);
@@ -149,7 +156,7 @@ public class AttackerEntity extends BaseRefactoredEntity {
         CorruptionSkillUtil.playSoundPitched(this, SoundEvents.RAVAGER_STEP, 1.0F, 1.3F, 0.1F);
 
         dashCooldown = DASH_COOLDOWN;
-        retreatCooldown = 60;
+        retreatCooldown = RETREAT_COOLDOWN;
     }
 
     /** 执行"跳得远但不高"的跳跃。 */
@@ -157,8 +164,8 @@ public class AttackerEntity extends BaseRefactoredEntity {
         Vec3 motion = this.getDeltaMovement();
         Vec3 forward = Vec3.directionFromRotation(0, this.getYRot());
 
-        double newMotionX = motion.x + forward.x * 2.2;
-        double newMotionZ = motion.z + forward.z * 2.2;
+        double newMotionX = motion.x + forward.x * JUMP_HORIZONTAL_BOOST;
+        double newMotionZ = motion.z + forward.z * JUMP_HORIZONTAL_BOOST;
 
         double horSpeed = Math.sqrt(newMotionX * newMotionX + newMotionZ * newMotionZ);
         if (horSpeed > MAX_HORIZONTAL_SPEED) {
@@ -166,7 +173,7 @@ public class AttackerEntity extends BaseRefactoredEntity {
             newMotionZ = newMotionZ / horSpeed * MAX_HORIZONTAL_SPEED;
         }
 
-        this.setDeltaMovement(newMotionX, 0.3, newMotionZ);
+        this.setDeltaMovement(newMotionX, JUMP_VERTICAL_SPEED, newMotionZ);
         this.hasImpulse = true;
     }
 }

@@ -1,8 +1,9 @@
 package org.bytechen.rottenruins.overworld.registry.items;
 
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Multimap;
+import net.minecraft.world.entity.LivingEntity;
+import net.neoforged.neoforge.common.ItemAbility;
 import net.minecraft.ChatFormatting;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -10,6 +11,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
@@ -19,11 +21,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.ForgeMod;
 import org.bytechen.rottenruins.api.IBlockingWeapon;
 import org.bytechen.rottenruins.api.ICustomOutline;
 import org.bytechen.rottenruins.api.ItemFxParams;
@@ -56,7 +58,7 @@ public class CrimsonVow extends SwordItem implements ICustomOutline, ItemFxProvi
         IBlockingWeapon, IFlowingName, ITooltipStyle {
 
     public CrimsonVow() {
-        super(Tiers.NETHERITE, 8, -2.4f, new Item.Properties().fireResistant());
+        super(Tiers.NETHERITE, new Item.Properties().fireResistant().attributes(SwordItem.createAttributes(Tiers.NETHERITE, 8, -2.4f)).component(net.minecraft.core.component.DataComponents.UNBREAKABLE, new net.minecraft.world.item.component.Unbreakable(false)));
     }
 
     //  用 *For(ItemStack) 覆写的原因：不带 stack 的老方法拿不到物品实例，表达不了"改名才变样子"。
@@ -152,25 +154,19 @@ public class CrimsonVow extends SwordItem implements ICustomOutline, ItemFxProvi
     public static final double ATTACK_REACH_BONUS = 7;
 
     /** 固定字面量而非随机：同一修饰符在不同存档 / 不同端必须同 id，否则会被当成两个叠加。 */
-    private static final UUID REACH_MODIFIER_UUID =
-            UUID.nameUUIDFromBytes(
-                    (CrimsonVow.class.getName() + ":reach")
-                            .getBytes(StandardCharsets.UTF_8));
+    private static final ResourceLocation REACH_MODIFIER_ID =
+            ResourceLocation.fromNamespaceAndPath("rotten_ruins", "crimson_vow/reach");
 
     /** 只改主手：这把剑是主手武器，放副手不该给玩家额外的攻击距离。 */
     @Override
-    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
-        Multimap<Attribute, AttributeModifier> original = super.getDefaultAttributeModifiers(slot);
-        if (slot != EquipmentSlot.MAINHAND) return original;
-
-        HashMultimap<Attribute, AttributeModifier> dynamic = HashMultimap.create();
-        for (Map.Entry<Attribute, AttributeModifier> entry : original.entries()) {
-            dynamic.put(entry.getKey(), entry.getValue());
+    public ItemAttributeModifiers getDefaultAttributeModifiers(ItemStack stack) {
+        ItemAttributeModifiers original = super.getDefaultAttributeModifiers(stack);
+        ItemAttributeModifiers.Builder builder = ItemAttributeModifiers.builder();
+        for (ItemAttributeModifiers.Entry entry : original.modifiers()) {
+            builder.add(entry.attribute(), entry.modifier(), entry.slot());
         }
-        dynamic.put(ForgeMod.ENTITY_REACH.get(), new AttributeModifier(
-                REACH_MODIFIER_UUID, "reached", ATTACK_REACH_BONUS,
-                AttributeModifier.Operation.ADDITION));
-        return dynamic;
+        builder.add(net.minecraft.world.entity.ai.attributes.Attributes.ENTITY_INTERACTION_RANGE , new AttributeModifier(REACH_MODIFIER_ID, ATTACK_REACH_BONUS, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+        return builder.build();
     }
 
     //  刻意不用原版 ItemCooldowns：它是"整件物品不可用"，而格挡必须一直可用；这里只锁起誓。
@@ -222,7 +218,7 @@ public class CrimsonVow extends SwordItem implements ICustomOutline, ItemFxProvi
     }
 
     @Override
-    public int getUseDuration(ItemStack stack) {
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
         return IBlockingWeapon.BLOCK_USE_DURATION;
     }
 
@@ -289,8 +285,9 @@ public class CrimsonVow extends SwordItem implements ICustomOutline, ItemFxProvi
      * 流动判断收在 {@link FlowingNameColors#line}：本类服务端也会加载，取 Minecraft 实例只能在那儿做。
      */
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip,
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip,
                                TooltipFlag flag) {
+        Level level = context.level();
         tooltip.add(FlowingNameColors.line(
                 Component.translatable(TranslateUtils.CRIMSON_VOW_TOOLTIP_LORE)
                         .withStyle(ChatFormatting.ITALIC),
@@ -358,7 +355,7 @@ public class CrimsonVow extends SwordItem implements ICustomOutline, ItemFxProvi
 
     /** 只在服务端返回 true：客户端 true 会让第一人称走盾牌渲染分支，与自写的举剑姿态冲突。 */
     @Override
-    public boolean canPerformAction(ItemStack stack, net.minecraftforge.common.ToolAction action) {
+    public boolean canPerformAction(ItemStack stack, net.neoforged.neoforge.common.ItemAbility action) {
         return IBlockingWeapon.handlesShieldBlockAction(stack, action)
                 || super.canPerformAction(stack, action);
     }
@@ -467,7 +464,6 @@ public class CrimsonVow extends SwordItem implements ICustomOutline, ItemFxProvi
     }
 
     @Override public boolean isDamageable(ItemStack stack) { return false; }
-    @Override public boolean canBeDepleted() { return false; }
     @Override public boolean hasCraftingRemainingItem(ItemStack stack) { return true; }
     @Override public ItemStack getCraftingRemainingItem(ItemStack itemStack) {
         ItemStack r = itemStack.copy(); r.setCount(1); return r;

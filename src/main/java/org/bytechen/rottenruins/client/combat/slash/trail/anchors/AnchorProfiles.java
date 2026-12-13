@@ -5,21 +5,22 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.*;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.loading.FMLPaths;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLPaths;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.bytechen.rottenruins.HallMod;
 import java.nio.file.*;
 import java.util.*;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid="rotten_ruins",value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid="rotten_ruins",value=Dist.CLIENT,bus=EventBusSubscriber.Bus.MOD)
 public final class AnchorProfiles extends SimpleJsonResourceReloadListener {
     private static final Map<ResourceLocation,AnchorProfile> PROFILES=new HashMap<>();
     private AnchorProfiles(){super(new Gson(),"slash_anchors");}
-    public static AnchorProfile get(ItemStack stack){return PROFILES.get(ForgeRegistries.ITEMS.getKey(stack.getItem()));}
+    public static AnchorProfile get(ItemStack stack){return PROFILES.get(BuiltInRegistries.ITEM.getKey(stack.getItem()));}
     public static float lifetime(ItemStack stack){var p=get(stack);return p==null?0:Math.max(p.firstPerson().lifetimeTicks(),p.thirdPerson().lifetimeTicks());}
     @SubscribeEvent public static void register(RegisterClientReloadListenersEvent event){event.registerReloadListener(new AnchorProfiles());}
     @Override protected void apply(Map<ResourceLocation,JsonElement> resources,ResourceManager manager,ProfilerFiller profiler){

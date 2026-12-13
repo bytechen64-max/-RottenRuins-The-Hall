@@ -12,9 +12,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.entity.living.LivingDamageEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.bytechen.rottenruins.api.magic.MagicDamageEvent;
 import org.bytechen.rottenruins.utils.entity.DirectHealth;
 import org.jetbrains.annotations.NotNull;
@@ -47,7 +48,7 @@ public final class SpellDamageUtil {
     /** 寂寒白日的专属冰伤类型（{@code data/rotten_ruins/damage_type/silent_daylight_ice.json}）。 */
     private static final ResourceKey<DamageType> SILENT_DAYLIGHT_ICE = ResourceKey.create(
             Registries.DAMAGE_TYPE,
-            new ResourceLocation(org.bytechen.rottenruins.HallMod.MODID, "silent_daylight_ice"));
+            ResourceLocation.fromNamespaceAndPath(org.bytechen.rottenruins.HallMod.MODID, "silent_daylight_ice"));
 
     /**
      * 造一个<b>冰系</b>伤害来源：类型是专属冰伤，攻击者是施法者。不用 {@code freeze()}（没有攻击者，掉落 killer
@@ -129,7 +130,7 @@ public final class SpellDamageUtil {
         applyKillCredit(caster, target);
 
         MagicDamageEvent magic = new MagicDamageEvent(caster, spell, target, source, amount);
-        if (MinecraftForge.EVENT_BUS.post(magic) || magic.isCanceled()) {
+        if (NeoForge.EVENT_BUS.post(magic).isCanceled()) {
             return false;
         }
         amount = magic.getAmount();
@@ -137,17 +138,20 @@ public final class SpellDamageUtil {
             return false;
         }
 
-        LivingHurtEvent hurtEvent = new LivingHurtEvent(target, source, amount);
-        if (MinecraftForge.EVENT_BUS.post(hurtEvent) || hurtEvent.isCanceled()) {
+        // 1.21.1：LivingHurtEvent 已并入 LivingIncomingDamageEvent（同一阶段：无敌帧检查后、减伤前，可取消），
+        // 且带伤害的构造函数改收 DamageContainer；LivingDamageEvent 已是抽象类，具体阶段用 .Pre。
+        DamageContainer container = new DamageContainer(source, amount);
+        LivingIncomingDamageEvent hurtEvent = new LivingIncomingDamageEvent(target, container);
+        if (NeoForge.EVENT_BUS.post(hurtEvent).isCanceled()) {
             return false;
         }
         amount = hurtEvent.getAmount();
         if (amount <= 0f) {
             return false;
         }
-        LivingDamageEvent damageEvent = new LivingDamageEvent(target, source, amount);
-        MinecraftForge.EVENT_BUS.post(damageEvent);
-        amount = damageEvent.getAmount();
+        LivingDamageEvent.Pre damageEvent = new LivingDamageEvent.Pre(target, container);
+        NeoForge.EVENT_BUS.post(damageEvent);
+        amount = damageEvent.getNewDamage();
         if (amount <= 0f) {
             return false;
         }
@@ -168,7 +172,7 @@ public final class SpellDamageUtil {
             return false;
         }
 
-        MinecraftForge.EVENT_BUS.post(new MagicDamageEvent.Post(caster, spell, target, source, applied));
+        NeoForge.EVENT_BUS.post(new MagicDamageEvent.Post(caster, spell, target, source, applied));
         return true;
     }
 

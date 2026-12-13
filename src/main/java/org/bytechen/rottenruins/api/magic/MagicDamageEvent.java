@@ -1,10 +1,11 @@
 package org.bytechen.rottenruins.api.magic;
 
+import net.neoforged.bus.api.ICancellableEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.eventbus.api.Event;
+import net.neoforged.bus.api.Event;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,7 +14,8 @@ import org.jetbrains.annotations.Nullable;
  * 法术伤害走 SpellDamageUtil → DirectHealth 改血路径而非原版 hurt，
  * 所以只有这里能同时拿到施法者、法术、目标与数值；之后仍会照常抛出 LivingHurtEvent。
  */
-public class MagicDamageEvent extends Event {
+// 1.21.1 迁移说明：现存调用点把 post(...) 的返回值当取消判据（KillCountCapability、GlobalDifficultyData、SpellDamageUtil），在不可取消时该分支恒不成立 —— 与 1.20.1 行为一致，属既有死分支，非本次迁移引入。
+public class MagicDamageEvent extends Event implements ICancellableEvent {
 
     private final ServerPlayer caster;
     private final ItemStack spell;
@@ -62,10 +64,6 @@ public class MagicDamageEvent extends Event {
         this.amount = Math.max(0f, amount);
     }
 
-    @Override
-    public boolean isCancelable() {
-        return true;
-    }
 
     /** 伤害已结算之后抛出，不可取消；用于实伤统计、吸血、连击数。 */
     public static class Post extends Event {

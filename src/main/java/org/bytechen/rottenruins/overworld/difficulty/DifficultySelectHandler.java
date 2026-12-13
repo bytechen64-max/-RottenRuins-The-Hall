@@ -2,28 +2,29 @@ package org.bytechen.rottenruins.overworld.difficulty;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.network.NetworkHelper;
-import org.bytechen.rottenruins.network.s2c.S2COpenDifficultySelectPacket;
+import org.bytechen.rottenruins.network.s2c.S2COpenDifficultySelectPayload;
 import org.bytechen.rottenruins.gameplay.infection.difficulty.DifficultyHelper;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 难度选择流程的服务器端处理。
  *
  * <h3>触发时机</h3>
  * 首个玩家首次加入世界时，检查 {@link HallWorldData}：
- * 如果尚未选择难度，则向该玩家发送 {@link S2COpenDifficultySelectPacket}，
+ * 如果尚未选择难度，则向该玩家发送 {@link S2COpenDifficultySelectPayload}，
  * 客户端收到后打开 {@code DifficultySelectScreen}。
  *
  * <h3>选择确认</h3>
- * 玩家在界面上选择后，客户端发送 {@code C2SDifficultySelectPacket}，
+ * 玩家在界面上选择后，客户端发送 {@code C2SDifficultySelectPayload}，
  * 由 {@link #handleDifficultySelection(ServerPlayer, ResourceLocation)} 处理：
  * 调用 {@link DifficultyHelper#setDifficulty}，标记 {@link HallWorldData}，广播难度变更。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID)
+@EventBusSubscriber(modid = HallMod.MODID)
 public final class DifficultySelectHandler {
 
     private DifficultySelectHandler() {}
@@ -40,13 +41,12 @@ public final class DifficultySelectHandler {
         if (server == null) return;
 
         var overworld = server.overworld();
-        HallWorldData data = overworld.getDataStorage()
-                .computeIfAbsent(HallWorldData::load, HallWorldData::create, HallWorldData.dataName());
+        HallWorldData data = HallWorldData.get(overworld);
 
         if (!data.isDifficultySelected()) {
             // 仅向首个玩家弹出选择界面
             if (server.getPlayerList().getPlayerCount() <= 1) {
-                NetworkHelper.sendToPlayer(player, new S2COpenDifficultySelectPacket());
+                NetworkHelper.sendToPlayer(player, new S2COpenDifficultySelectPayload());
                 HallMod.LOGGER.info("Sent difficulty select screen to first player: {}",
                         player.getGameProfile().getName());
             }
@@ -64,8 +64,7 @@ public final class DifficultySelectHandler {
         if (server == null) return;
 
         var overworld = server.overworld();
-        HallWorldData data = overworld.getDataStorage()
-                .computeIfAbsent(HallWorldData::load, HallWorldData::create, HallWorldData.dataName());
+        HallWorldData data = HallWorldData.get(overworld);
 
         // 防止重复选择
         if (data.isDifficultySelected()) {

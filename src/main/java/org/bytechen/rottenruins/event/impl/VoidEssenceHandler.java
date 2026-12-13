@@ -6,19 +6,21 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.RegisterItem;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 虚空精粹的获取方式：末地 y&lt;0 处用玻璃瓶采集。
  * 无论成功与否都会消耗一个玻璃瓶。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class VoidEssenceHandler {
 
+    private static final float SUCCESS_CHANCE = 0.10F;
     private static final int COOLDOWN_TICKS = 10;
 
     private VoidEssenceHandler() {
@@ -43,7 +45,7 @@ public final class VoidEssenceHandler {
         }
         player.getCooldowns().addCooldown(Items.GLASS_BOTTLE, COOLDOWN_TICKS);
         stack.shrink(1);
-        if (level.random.nextFloat() < 0.10F) {
+        if (level.random.nextFloat() < SUCCESS_CHANCE) {
             ItemStack essence = new ItemStack(RegisterItem.VOID_ESSENCE.get());
             if (!player.getInventory().add(essence)) {
                 player.drop(essence, false);

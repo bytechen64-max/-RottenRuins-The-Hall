@@ -52,6 +52,12 @@ public final class ItemSlashAnimation {
                 .translate(left ? -0.56F : 0.56F, -0.52F - equipProgress * 0.6F, -0.72F)
                 : new Matrix4f(idleHand);
         idleModel.mul(display);
+        // Hand vertices are also transformed by the global model view before projection.
+        // Solve the whole first-person animation in view space, including its idle and recovery poses.
+        Matrix4f handModelView = firstPerson ? new Matrix4f(RenderSystem.getModelViewMatrix()) : null;
+        if (handModelView != null) {
+            idleModel.mulLocal(handModelView);
+        }
         Vector3f scale = idleModel.getScale(new Vector3f());
         var detected = BladeModelGeometry.profile(model, stack, scale);
         if (detected.isEmpty()) return null;
@@ -93,7 +99,11 @@ public final class ItemSlashAnimation {
             rotation.slerp(cutRotation, motion.weight());
         }
         SlashPoseFrame solved = SlashPoseFrame.of(grip, rotation, scale, rawGrip);
-        return new Frame(solved.itemPose(display), display, grip, idleGrip);
+        Matrix4f itemPose = solved.itemPose(display);
+        if (handModelView != null) {
+            itemPose.mulLocal(handModelView.invert());
+        }
+        return new Frame(itemPose, display, grip, idleGrip);
     }
 
     public static boolean apply(PoseStack poses, LivingEntity entity, ItemStack stack,
@@ -107,7 +117,7 @@ public final class ItemSlashAnimation {
             var active = org.bytechen.rottenruins.client.combat.slash.SlashClient.active(player);
             if (active != null) org.bytechen.rottenruins.client.combat.slash.SlashVisuals.get(stack.getItem()).transform(
                     org.bytechen.rottenruins.client.combat.slash.SlashClient.context(player, active,
-                            Minecraft.getInstance().getFrameTime(), context.firstPerson()), poses);
+                            Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false), context.firstPerson()), poses);
         }
         org.bytechen.rottenruins.client.combat.slash.trail.anchors.TrackedSlashTrails.publishFrame(entity,stack,context,
                 SlashPoseFrame.modelPose(poses.last().pose(), solved.display()));

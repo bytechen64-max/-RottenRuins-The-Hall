@@ -1,7 +1,7 @@
 package org.bytechen.rottenruins.client.rend.text.effect;
 
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 一个可视字符的<b>位移参数</b>（不可变）。

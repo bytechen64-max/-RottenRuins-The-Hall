@@ -3,21 +3,22 @@ package org.bytechen.rottenruins.event.impl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
- * 王庭炉石的光环结算器：减伤 / 强化 / 削弱三条效果线统一在 {@link LivingHurtEvent} 落到伤害上。
+ * 王庭炉石的光环结算器：减伤 / 强化 / 削弱三条效果线统一在 {@link LivingIncomingDamageEvent} 落到伤害上。
  * 光环作用于别的生物，实体拿不到他人受伤事件，所以效果必须由本监听器兑现，实体只负责每 tick 登记。
  * 登记带 TTL，过期即失效，无需清理回调；所有数值都是 0~1 的比例/倍率，不是百分比。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class HearthstoneAuraEvents {
 
     /** 登记的存活时长（tick）。炉石每 tick 刷新，2 秒足够宽松又不会残留太久。 */
@@ -89,7 +90,7 @@ public final class HearthstoneAuraEvents {
 
     /** 唯一的结算点：先乘攻击方输出倍率，再乘受击方减伤，两个乘子都夹到合法范围。 */
     @SubscribeEvent
-    public static void onLivingHurt(LivingHurtEvent event) {
+    public static void onLivingHurt(LivingIncomingDamageEvent event) {
         if (event.isCanceled()) {
             return;
         }

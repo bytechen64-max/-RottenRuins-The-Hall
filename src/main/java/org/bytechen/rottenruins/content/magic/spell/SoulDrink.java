@@ -9,6 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.WitherSkull;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.bytechen.rottenruins.event.impl.PersistentItemData;
 import org.bytechen.rottenruins.gameplay.magic.stats.MagicStats;
 import org.bytechen.rottenruins.content.magic.base.CMagicBaseItem;
 import org.bytechen.rottenruins.gameplay.magic.spell.MagicCastContext;
@@ -16,6 +17,7 @@ import org.bytechen.rottenruins.core.magic.model.MagicType;
 import org.bytechen.rottenruins.core.magic.model.UsingType;
 import org.bytechen.rottenruins.core.magic.model.SpellDefinition;
 import org.bytechen.rottenruins.utils.EntityChooseUtil;
+import org.bytechen.rottenruins.utils.ItemData;
 import org.bytechen.rottenruins.utils.SpellDamageUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -78,7 +80,7 @@ public class SoulDrink extends CMagicBaseItem {
     @Override
     public boolean cast(@NotNull ServerPlayer caster, @NotNull ItemStack stack,
                         @NotNull MagicCastContext ctx) {
-        stack.getOrCreateTag().putInt(COUNT_TAG, 0);
+        ItemData.setInt(stack, COUNT_TAG, 0);
         caster.level().playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                 SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 0.9f, 0.7f);
         return true;
@@ -107,8 +109,8 @@ public class SoulDrink extends CMagicBaseItem {
         if (hits > 0) {
             // 吸取：每个命中回一点血，并把 count 继续攒起来
             caster.heal(caster.getMaxHealth() * HEAL_PERCENT_PER_HIT * hits);
-            int count = stack.getOrCreateTag().getInt(COUNT_TAG) + hits;
-            stack.getOrCreateTag().putInt(COUNT_TAG, count);
+            int count = ItemData.getInt(stack, COUNT_TAG, 0) + hits;
+            ItemData.setInt(stack, COUNT_TAG, count);
 
             level.sendParticles(ParticleTypes.SOUL,
                     center.x, center.y + 0.4d, center.z, 4 + hits,
@@ -129,10 +131,8 @@ public class SoulDrink extends CMagicBaseItem {
         if (!(caster.level() instanceof ServerLevel level)) {
             return;
         }
-        int count = stack.hasTag() ? stack.getTag().getInt(COUNT_TAG) : 0;
-        if (stack.hasTag()) {
-            stack.getTag().remove(COUNT_TAG);
-        }
+        int count = ItemData.getInt(stack, COUNT_TAG, 0);
+        ItemData.remove(stack, COUNT_TAG);
         if (count <= 0) {
             return;
         }
@@ -143,11 +143,19 @@ public class SoulDrink extends CMagicBaseItem {
         float damage = base * (float) MagicStats.powerScale(caster, stack);
 
         Vec3 look = caster.getViewVector(1.0f);
-        WitherSkull skull = new WitherSkull(level, caster, look.x, look.y, look.z);
+        // 1.21.1：WitherSkull 的 5 参构造已删除，改为 (Level, LivingEntity owner, Vec3 movement)。
+        // 本处原来传的就是单位视向量（look 由 getViewVector 归一），没有 perTick 换算、
+        // 也没有 xPower/yPower/zPower 覆写、也没有初速倍率 setDeltaMovement，所以直接传 look，
+        // 稳态速度与出手初速都与 1.20.1 一致（本文件不存在 WitheredBladeVolley 那种 *1.2 初速）。
+        WitherSkull skull = new WitherSkull(level, caster, look);
         skull.setPos(caster.getX() + look.x * 0.6d, caster.getEyeY() - 0.15d,
                 caster.getZ() + look.z * 0.6d);
-        skull.getPersistentData().putBoolean(SKULL_TAG, true);
-        skull.getPersistentData().putFloat(SKULL_DAMAGE_TAG, damage);
+        // 1.21.1：实体持久数据走 PersistentItemData（Attachments.PERSISTENT_NBT + syncData）
+        // 注意：读取方（SoulDrinkSkullHandler）必须同样改用 PersistentItemData.get(skull)，否则读不到
+        PersistentItemData.update(skull, tag -> {
+            tag.putBoolean(SKULL_TAG, true);
+            tag.putFloat(SKULL_DAMAGE_TAG, damage);
+        });
         level.addFreshEntity(skull);
 
         level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),

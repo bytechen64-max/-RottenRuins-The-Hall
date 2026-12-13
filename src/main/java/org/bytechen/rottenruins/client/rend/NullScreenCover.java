@@ -20,10 +20,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.client.rend.glint.ShaderPackDetector;
 import org.bytechen.rottenruins.overworld.registry.entities.population.misc.NullEntity;
@@ -41,6 +41,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * <b>null 的屏幕黑块</b> —— 只要屏幕上出现了 {@link NullEntity} 的渲染像素，
@@ -70,7 +71,7 @@ import java.util.Map;
  * 绘制时把投影矩阵临时换成 {@code [0,1]²} 的正交投影，
  * 四边形直接给归一化屏幕坐标，和帧缓冲分辨率 / GUI 缩放都无关。</p>
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class NullScreenCover {
 
     private NullScreenCover() {}
@@ -81,12 +82,15 @@ public final class NullScreenCover {
      * <p>改模型 / 贴图的时候总得看得见它长什么样：把这里改成 {@code false}
      * 重新编译即可，其它逻辑全部原样保留。</p>
      */
+    private static final boolean COVER_ENABLED = true;
 
     /** 矩形四周额外外扩的像素数：把抗锯齿产生的半透明边缘也盖干净。 */
     private static final float PADDING_PIXELS = 2.0F;
 
     /** 一条遮挡采样射线最多穿透几层透明方块（玻璃 / 树叶 / 冰）。 */
+    private static final int MAX_TRANSPARENT_HITS = 4;
     /** 兜底扫描半径（格）：渲染器没登记时，在这个范围内找附近的 null 本体。 */
+    private static final double SCAN_RADIUS = 96.0D;
     /** 遮挡采样：3×3×3 网格（取 0.25 / 0.5 / 0.75 的内插位置，不贴边）。 */
     private static final int OCCLUSION_GRID = 3;
 
@@ -113,7 +117,7 @@ public final class NullScreenCover {
     /** 渲染器开始画这个实体前调用。 */
     public static void beginCapture(NullEntity entity) {
         CAPTURE = null;
-        if (!(true)) return;
+        if (!COVER_ENABLED) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.gameRenderer == null) return;
         // 光影的 shadow pass 也会调实体渲染器，但那个相机 / 帧缓冲不是玩家看到的画面。
@@ -122,7 +126,7 @@ public final class NullScreenCover {
         if (entity.isInvisibleTo(mc.player) && !mc.shouldEntityAppearGlowing(entity)) return;
         CAPTURE = new Capture(
                 new Matrix4f(RenderSystem.getProjectionMatrix()),
-                new Matrix3f(RenderSystem.getInverseViewRotationMatrix()),
+                new Matrix3f().rotation(mc.gameRenderer.getMainCamera().rotation()),
                 mc.gameRenderer.getMainCamera().getPosition());
     }
 
@@ -187,7 +191,7 @@ public final class NullScreenCover {
         // 如果模型/渲染器这一侧出了问题，至少在玩家附近的 null 本体还在时，
         // 黑块也要出现（这种登记没有顶点数据，矩形退回碰撞箱投影）。
         if (mc.level != null && mc.player != null) {
-            AABB search = mc.player.getBoundingBox().inflate(96.0D);
+            AABB search = mc.player.getBoundingBox().inflate(SCAN_RADIUS);
             for (NullEntity entity : mc.level.getEntitiesOfClass(NullEntity.class, search)) {
                 if (PENDING.containsKey(entity.getId())) continue;
                 if (entity.isInvisibleTo(mc.player) && !mc.shouldEntityAppearGlowing(entity)) continue;
@@ -469,9 +473,9 @@ public final class NullScreenCover {
         Vec3 unit = direction.scale(1.0D / length);
 
         Vec3 from = eye;
-        for (int pass = 0; pass < 4; pass++) {
+        for (int pass = 0; pass < MAX_TRANSPARENT_HITS; pass++) {
             BlockHitResult hit = level.clip(new ClipContext(
-                    from, sample, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+                    from, sample, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
             if (hit.getType() == HitResult.Type.MISS) {
                 return true;
             }
@@ -568,23 +572,23 @@ public final class NullScreenCover {
             Matrix4f identity = new Matrix4f();
             for (Rect rect : rects) {
                 if (!isFinite(rect)) continue;
-                BufferBuilder buffer = Tesselator.getInstance().getBuilder();
+                BufferBuilder buffer;
                 if (fallback) {
                     // 退路：原版 position_color，纯黑。
-                    buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-                    buffer.vertex(identity, rect.u0(), rect.v0(), 0.0F).color(0, 0, 0, 255).endVertex();
-                    buffer.vertex(identity, rect.u0(), rect.v1(), 0.0F).color(0, 0, 0, 255).endVertex();
-                    buffer.vertex(identity, rect.u1(), rect.v1(), 0.0F).color(0, 0, 0, 255).endVertex();
-                    buffer.vertex(identity, rect.u1(), rect.v0(), 0.0F).color(0, 0, 0, 255).endVertex();
+                    buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+                    buffer.addVertex(identity, rect.u0(), rect.v0(), 0.0F).setColor(0, 0, 0, 255);
+                    buffer.addVertex(identity, rect.u0(), rect.v1(), 0.0F).setColor(0, 0, 0, 255);
+                    buffer.addVertex(identity, rect.u1(), rect.v1(), 0.0F).setColor(0, 0, 0, 255);
+                    buffer.addVertex(identity, rect.u1(), rect.v0(), 0.0F).setColor(0, 0, 0, 255);
                 } else {
                     // 自定义着色器：纯黑、不采样、不需要任何 uniform（ProjMat 由管线自动写入）。
-                    buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-                    buffer.vertex(identity, rect.u0(), rect.v0(), 0.0F).uv(0.0F, 0.0F).endVertex();
-                    buffer.vertex(identity, rect.u0(), rect.v1(), 0.0F).uv(0.0F, 1.0F).endVertex();
-                    buffer.vertex(identity, rect.u1(), rect.v1(), 0.0F).uv(1.0F, 1.0F).endVertex();
-                    buffer.vertex(identity, rect.u1(), rect.v0(), 0.0F).uv(1.0F, 0.0F).endVertex();
+                    buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+                    buffer.addVertex(identity, rect.u0(), rect.v0(), 0.0F).setUv(0.0F, 0.0F);
+                    buffer.addVertex(identity, rect.u0(), rect.v1(), 0.0F).setUv(0.0F, 1.0F);
+                    buffer.addVertex(identity, rect.u1(), rect.v1(), 0.0F).setUv(1.0F, 1.0F);
+                    buffer.addVertex(identity, rect.u1(), rect.v0(), 0.0F).setUv(1.0F, 0.0F);
                 }
-                BufferUploader.drawWithShader(buffer.end());
+                BufferUploader.drawWithShader(buffer.build());
             }
         } catch (Throwable t) {
             HallMod.LOGGER.error("[Null] 屏幕黑块绘制失败", t);

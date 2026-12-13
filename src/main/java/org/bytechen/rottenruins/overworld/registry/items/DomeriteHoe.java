@@ -1,13 +1,14 @@
 package org.bytechen.rottenruins.overworld.registry.items;
 
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Multimap;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.level.block.state.BlockState;
@@ -18,9 +19,10 @@ import java.util.Map;
 public class DomeriteHoe extends HoeItem {
 
     /** Netherite hoe uses -4 to cancel the 4.0 tier bonus → 0 net attack. */
+    private static final float BASE_OFFSET = -4.0F;
 
     public DomeriteHoe(Properties properties) {
-        super(Tiers.NETHERITE, (int) -4.0F, 0.0f, properties);
+        super(Tiers.NETHERITE, properties.attributes(net.minecraft.world.item.DiggerItem.createAttributes(Tiers.NETHERITE, (int) BASE_OFFSET, 0.0f)));
     }
 
     @Override
@@ -36,29 +38,23 @@ public class DomeriteHoe extends HoeItem {
     }
 
     @Override
-    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
-        Multimap<Attribute, AttributeModifier> original = super.getDefaultAttributeModifiers(slot);
-        if (slot != EquipmentSlot.MAINHAND) return original;
-
+    public ItemAttributeModifiers getDefaultAttributeModifiers(ItemStack stack) {
+        ItemAttributeModifiers original = super.getDefaultAttributeModifiers(stack);
+        ItemAttributeModifiers.Builder builder = ItemAttributeModifiers.builder();
         float scaledBonus = DomeriteStatsHelper.getScaledAttackBonus(stack);
-        float total = Math.max(0.0F, -4.0F + scaledBonus);
+        float total = Math.max(0.0F, BASE_OFFSET + scaledBonus);
 
-        HashMultimap<Attribute, AttributeModifier> dynamic = HashMultimap.create();
-        for (Map.Entry<Attribute, AttributeModifier> entry : original.entries()) {
-            Attribute attr = entry.getKey();
-            AttributeModifier mod = entry.getValue();
-            if (attr == Attributes.ATTACK_DAMAGE) {
-                dynamic.put(attr, new AttributeModifier(
-                        Item.BASE_ATTACK_DAMAGE_UUID, "Domerite damage", total,
-                        AttributeModifier.Operation.ADDITION));
-            } else if (attr == Attributes.ATTACK_SPEED) {
-                dynamic.put(attr, new AttributeModifier(
-                        Item.BASE_ATTACK_SPEED_UUID, "Domerite speed", 0.0f,
-                        AttributeModifier.Operation.ADDITION));
+        for (ItemAttributeModifiers.Entry entry : original.modifiers()) {
+            Holder<Attribute> attr = entry.attribute();
+            AttributeModifier mod = entry.modifier();
+            if (attr.is(Attributes.ATTACK_DAMAGE)) {
+                builder.add(attr , new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, total, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
+            } else if (attr.is(Attributes.ATTACK_SPEED)) {
+                builder.add(attr , new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, 0.0f, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
             } else {
-                dynamic.put(attr, mod);
+                builder.add(attr, mod, entry.slot());
             }
         }
-        return dynamic;
+        return builder.build();
     }
 }

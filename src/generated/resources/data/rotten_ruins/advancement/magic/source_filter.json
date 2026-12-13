@@ -1,0 +1,33 @@
+{
+  "parent": "rotten_ruins:magic/source_wire",
+  "criteria": {
+    "obtain": {
+      "conditions": {
+        "items": [
+          {
+            "items": "rotten_ruins:source_filter"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.rotten_ruins.magic/source_filter.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "rotten_ruins:source_filter"
+    },
+    "title": {
+      "translate": "advancements.rotten_ruins.magic/source_filter.title"
+    }
+  },
+  "requirements": [
+    [
+      "obtain"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

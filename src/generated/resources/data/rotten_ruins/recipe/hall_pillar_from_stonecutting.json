@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "rotten_ruins:hall_stone"
+  },
+  "result": {
+    "id": "rotten_ruins:hall_pillar",
+    "count": 1
+  }
+}

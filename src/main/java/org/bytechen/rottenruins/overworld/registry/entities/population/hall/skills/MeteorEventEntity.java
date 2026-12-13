@@ -19,7 +19,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.overworld.registry.items.verdict.VerdictFeedback;
 import org.jetbrains.annotations.Nullable;
 
@@ -65,8 +64,8 @@ public class MeteorEventEntity extends Entity {
     }
 
     @Override
-    public void defineSynchedData() {
-        entityData.define(DATA_SEED, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_SEED, 0);
     }
 
     public int getAge() { return age; }
@@ -210,7 +209,7 @@ public class MeteorEventEntity extends Entity {
         VerdictFeedback.burst(level(), c, ParticleTypes.CRIMSON_SPORE, 800, 3.0);
 
         boom(c, SoundEvents.WARDEN_SONIC_BOOM, 0.35f, 420.0);
-        boom(c, SoundEvents.GENERIC_EXPLODE, 0.40f, 380.0);
+        boom(c, SoundEvents.GENERIC_EXPLODE.value(), 0.40f, 380.0);
         boom(c, SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), 0.35f, 320.0);
         boom(c, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.50f, 480.0);
 
@@ -268,7 +267,7 @@ public class MeteorEventEntity extends Entity {
             VerdictFeedback.burst(level(), p, ParticleTypes.LAVA, 50, 1.4);
             VerdictFeedback.burst(level(), p, ParticleTypes.SOUL_FIRE_FLAME, 60, 1.2);
             VerdictFeedback.impactRing(level(), p, 26f, 46f, 1.1f);
-            boom(p, SoundEvents.GENERIC_EXPLODE,
+            boom(p, SoundEvents.GENERIC_EXPLODE.value(),
                     0.55f + level().random.nextFloat() * 0.3f, 160.0);
             AABB box = new AABB(p, p).inflate(64.0);
             for (Player pl : level().getEntitiesOfClass(Player.class, box)) {
@@ -340,11 +339,9 @@ public class MeteorEventEntity extends Entity {
         tag.putInt("Seed", getSeed());
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
     /** 在 {@code ground}（落点，y 已是地表高度）触发一次陨石事件；owner 只用于镜头反馈与存档归属，可以为空。 */
     public static MeteorEventEntity spawn(Level level, @Nullable Player owner, Vec3 ground) {
         MeteorEventEntity e = new MeteorEventEntity(

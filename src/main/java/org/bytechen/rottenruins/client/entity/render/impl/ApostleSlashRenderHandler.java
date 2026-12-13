@@ -3,16 +3,16 @@ package org.bytechen.rottenruins.client.entity.render.impl;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 使徒斩击外层空间扭曲的渲染入口。
@@ -25,7 +25,7 @@ import java.util.List;
  * <p>只挑 {@link SwordAuraEntity#STYLE_APOSTLE} 的剑气：默认样式的剑气
  * （虚空剑/碎骨/畸骸玩家）不加扭曲，行为与改动前完全一致。</p>
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public class ApostleSlashRenderHandler {
 
     private ApostleSlashRenderHandler() {}
@@ -40,13 +40,9 @@ public class ApostleSlashRenderHandler {
         List<SwordAuraEntity> slashes = collectApostleSlashes(mc);
         if (slashes.isEmpty()) return;
 
-        PoseStack ps = event.getPoseStack();
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+        PoseStack ps = WorldEffectMatrices.worldToView(event);
 
-        ps.pushPose();
-        ps.translate(-camera.x, -camera.y, -camera.z);
-        ApostleSlashWarp.renderAll(slashes, event.getPartialTick(), ps);
-        ps.popPose();
+        ApostleSlashWarp.renderAll(slashes, event.getPartialTick().getGameTimeDeltaPartialTick(false), ps);
     }
 
     /** 收集本帧需要画扭曲的斩击。数量很少（单次技能最多约 3 道同时在世），直接用列表。 */

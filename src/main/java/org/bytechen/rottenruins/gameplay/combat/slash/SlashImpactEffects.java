@@ -1,12 +1,17 @@
 package org.bytechen.rottenruins.gameplay.combat.slash;
 
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import org.bytechen.rottenruins.api.IBlockingWeapon;
 
 /**
@@ -29,7 +34,7 @@ public final class SlashImpactEffects {
     public record FireAspect(int level, boolean litByUs) {
         /** 命中成功：补足 {@code level * 4} 秒，与原版 1 级 4 秒一致。 */
         public void afterDealt(Entity target) {
-            if (level > 0) target.setSecondsOnFire(level * 4);
+            if (level > 0) target.igniteForSeconds(level * 4.0F);
         }
 
         /** 命中失败：撤销命中前的 1 秒占位点燃。 */
@@ -40,19 +45,31 @@ public final class SlashImpactEffects {
 
     /** 命中判定之前的占位点燃，必须在实际 {@code hurt} 调用之前执行。 */
     public static FireAspect beforeHit(Player attacker, LivingEntity target) {
-        int level = EnchantmentHelper.getFireAspect(attacker);
+        int level = mainHandEnchantLevel(attacker, Enchantments.FIRE_ASPECT);
         if (level <= 0) return new FireAspect(0, false);
         if (target.isOnFire()) return new FireAspect(level, false);
-        target.setSecondsOnFire(1);
+        target.igniteForSeconds(1.0F);
         return new FireAspect(level, true);
     }
 
     /** 击退附魔折算到 {@code LivingEntity#knockback} 的强度：每级 0.5，与原版一致。 */
     public static float knockbackBonus(Player attacker) {
-        return EnchantmentHelper.getKnockbackBonus(attacker) * 0.5F;
+        return mainHandEnchantLevel(attacker, Enchantments.KNOCKBACK) * 0.5F;
     }
 
     /** 击退附魔命中时补上原版的挥击音效。 */
+    /**
+     * 1.21.1 等价物：{@code EnchantmentHelper.getFireAspect(LivingEntity)} / {@code getKnockbackBonus(LivingEntity)}
+     * 在 1.21.1 已被删除（nf212 逐个核过现存 30 个静态方法）。它们在 1.20.1 的实现本来就是
+     * 「主手物品上该附魔的等级」，这里按同一数据源重写，<b>只读等级、不改任何结算顺序</b>。
+     * TODO(1.21.1): 与 1.20.1 逐 tick 行为对比确认（尤其击退：每级 0.5 的折算仍由调用方 {@code * 0.5F} 承担）。
+     */
+    private static int mainHandEnchantLevel(Player attacker, ResourceKey<Enchantment> key) {
+        Holder<Enchantment> enchantment = attacker.level().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
+        return EnchantmentHelper.getItemEnchantmentLevel(enchantment, attacker.getMainHandItem());
+    }
+
     public static void playKnockbackSound(Player attacker) {
         attacker.level().playSound(null, attacker.blockPosition(), SoundEvents.PLAYER_ATTACK_KNOCKBACK,
                 SoundSource.PLAYERS, 1.0F, 1.0F);

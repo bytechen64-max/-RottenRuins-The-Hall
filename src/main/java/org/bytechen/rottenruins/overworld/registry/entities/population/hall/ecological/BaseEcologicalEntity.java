@@ -16,13 +16,4 @@ public class BaseEcologicalEntity extends AbstractRottenEntity {
         super(entityType, level);
     }
 
-    @Override
-    public void setHealth(float f){
-        float co = getHealth() - f;
-        if (co>getMaxHealth()/5){
-            float la = getHealth() - getMaxHealth()/5;
-            super.setHealth(la);
-        }
-        super.setHealth(f);
-    }
 }

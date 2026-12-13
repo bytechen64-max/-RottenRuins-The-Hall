@@ -3,7 +3,7 @@ package org.bytechen.rottenruins.datagen.gen.corruption;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.worldgen.BootstapContext;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.biome.AmbientParticleSettings;
@@ -28,7 +28,7 @@ public class CorruptionBiomeData {
     public static final ResourceKey<Biome> CORRUPTION_WASTELAND = ResourceKey.create(
             Registries.BIOME, ModUtils.modLoc("corruption_wasteland"));
 
-    public static void bootstrap(BootstapContext<Biome> context) {
+    public static void bootstrap(BootstrapContext<Biome> context) {
         HolderGetter<PlacedFeature> placedFeatures = context.lookup(Registries.PLACED_FEATURE);
         HolderGetter<ConfiguredWorldCarver<?>> configuredCarvers = context.lookup(Registries.CONFIGURED_CARVER);
         context.register(CORRUPTION_WASTELAND, createBiome(placedFeatures, configuredCarvers));

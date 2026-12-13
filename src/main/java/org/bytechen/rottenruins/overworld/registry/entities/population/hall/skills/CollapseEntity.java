@@ -14,7 +14,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.overworld.registry.SoundEventRegistry;
 
 import java.util.ArrayList;
@@ -88,7 +87,8 @@ public class CollapseEntity extends Entity {
 
     private static final int DEF_SPAWN_DURATION = 20;
     private static final int DEF_END_DURATION = 20;
-    private static final int DEF_MAX_LIVE_TIME = DEF_SPAWN_DURATION + 60 + DEF_END_DURATION;
+    private static final int DEF_MAINTAIN_DURATION = 60;
+    private static final int DEF_MAX_LIVE_TIME = DEF_SPAWN_DURATION + DEF_MAINTAIN_DURATION + DEF_END_DURATION;
     private static final int DEF_COLOR1 = 0xFFFFFF;
     private static final int DEF_COLOR2 = 0x8888FF;
     private static final float DEF_CALLBACK_RADIUS = 16.0f;
@@ -97,10 +97,17 @@ public class CollapseEntity extends Entity {
     /** {@link CollapseType#WHITE_NOVA} 出场时末地烛粒子的汇聚半径（格）。 */
     public static final float NOVA_GATHER_RADIUS = 8.0f;
     /** 出场阶段每 tick 的末地烛基础数量（会随进度加密）。 */
+    private static final int NOVA_GATHER_PARTICLES = 6;
     /** 出场→持续那一帧的爆散粒子数量。 */
+    private static final int NOVA_BURST_PARTICLES = 56;
 
     /** 爆发冲击波：从坍缩中心炸开，比 6 格伤害球略快略大（视觉先到，判定仍留在 6 格）。 */
+    private static final float NOVA_BURST_WAVE_SPEED = 26.0f;
+    private static final float NOVA_BURST_WAVE_RADIUS = 10.0f;
+    private static final int NOVA_BURST_WAVE_LIFE = 14;
     /** 爆发音效的响度 / 音高。 */
+    private static final float NOVA_BURST_SOUND_VOLUME = 1.6f;
+    private static final float NOVA_BURST_SOUND_PITCH = 1.0f;
 
     private Entity owner;
     private final List<ICollapseCallback> callbacks = new ArrayList<>();
@@ -321,11 +328,11 @@ public class CollapseEntity extends Entity {
         if (to != CollapsePhase.MAINTAIN) return;
 
         ShockwaveEntity.spawn(level(), position(),
-                26.0f, 10.0f, 14, 1.0f);
+                NOVA_BURST_WAVE_SPEED, NOVA_BURST_WAVE_RADIUS, NOVA_BURST_WAVE_LIFE, 1.0f);
         // 坍缩中心广播：附近所有玩家听到同一声爆炸 crunch（不跟着某个玩家走，所以传 null）
         level().playSound(null, getX(), getY(), getZ(),
                 SoundEventRegistry.COLLAPSE_BURST.get(), SoundSource.HOSTILE,
-                1.6f, 1.0f);
+                NOVA_BURST_SOUND_VOLUME, NOVA_BURST_SOUND_PITCH);
     }
 
     private void tickClientEffects(CollapsePhase phase) {
@@ -349,7 +356,7 @@ public class CollapseEntity extends Entity {
     private void spawnGatherParticles() {
         int spawnDur = Math.max(1, getSpawnDuration());
         float progress = Mth.clamp((float) getElapsedTicks() / spawnDur, 0.0f, 1.0f);
-        int count = 6 + Math.round(progress * 6);
+        int count = NOVA_GATHER_PARTICLES + Math.round(progress * NOVA_GATHER_PARTICLES);
         double ring = NOVA_GATHER_RADIUS * (1.0 - progress) * (1.0 - progress);
         double centerY = getY() + 0.9;
 
@@ -371,8 +378,8 @@ public class CollapseEntity extends Entity {
 
     /** 爆发那一帧：一圈末地烛沿径向炸开，接住之后的白色星核。 */
     private void spawnBurstParticles() {
-        for (int i = 0; i < 56; i++) {
-            double angle = Math.PI * 2.0 * i / 56 + this.random.nextDouble() * 0.2;
+        for (int i = 0; i < NOVA_BURST_PARTICLES; i++) {
+            double angle = Math.PI * 2.0 * i / NOVA_BURST_PARTICLES + this.random.nextDouble() * 0.2;
             double speed = 0.45 + this.random.nextDouble() * 0.75;
             double px = getX() + Math.cos(angle) * 0.6;
             double pz = getZ() + Math.sin(angle) * 0.6;
@@ -403,16 +410,16 @@ public class CollapseEntity extends Entity {
     // 同步数据定义
 
     @Override
-    public void defineSynchedData() {
-        this.entityData.define(DATA_LIVE_TIME, DEF_MAX_LIVE_TIME);
-        this.entityData.define(DATA_MAX_LIVE_TIME, DEF_MAX_LIVE_TIME);
-        this.entityData.define(DATA_COLLAPSE_TYPE, 0);
-        this.entityData.define(DATA_SPAWN_DURATION, DEF_SPAWN_DURATION);
-        this.entityData.define(DATA_END_DURATION, DEF_END_DURATION);
-        this.entityData.define(DATA_COLOR1, DEF_COLOR1);
-        this.entityData.define(DATA_COLOR2, DEF_COLOR2);
-        this.entityData.define(DATA_CALLBACK_RADIUS, DEF_CALLBACK_RADIUS);
-        this.entityData.define(DATA_RADIUS, DEF_RADIUS);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_LIVE_TIME, DEF_MAX_LIVE_TIME);
+        builder.define(DATA_MAX_LIVE_TIME, DEF_MAX_LIVE_TIME);
+        builder.define(DATA_COLLAPSE_TYPE, 0);
+        builder.define(DATA_SPAWN_DURATION, DEF_SPAWN_DURATION);
+        builder.define(DATA_END_DURATION, DEF_END_DURATION);
+        builder.define(DATA_COLOR1, DEF_COLOR1);
+        builder.define(DATA_COLOR2, DEF_COLOR2);
+        builder.define(DATA_CALLBACK_RADIUS, DEF_CALLBACK_RADIUS);
+        builder.define(DATA_RADIUS, DEF_RADIUS);
     }
 
     // NBT 持久化
@@ -448,11 +455,9 @@ public class CollapseEntity extends Entity {
 
     // 网络
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
     @Override
     public boolean shouldRenderAtSqrDistance(double distance) {
         return true;

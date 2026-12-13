@@ -67,7 +67,7 @@ public final class SlashElementInfusion {
         target.hurt(attacker.damageSources().playerAttack(attacker), BURST_DAMAGE);
         if (!target.isAlive()) return;
         switch (element) {
-            case HEAT -> target.setSecondsOnFire(4);
+            case HEAT -> target.igniteForSeconds(4.0F);
             case COLD -> {
                 target.setTicksFrozen(target.getTicksRequiredToFreeze() + 80);
                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));

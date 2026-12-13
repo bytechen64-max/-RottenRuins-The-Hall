@@ -5,24 +5,25 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.api.combat.slash.*;
 import org.bytechen.rottenruins.client.combat.slash.*;
 import org.bytechen.rottenruins.client.rend.slash.*;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /** Client extension registry: each weapon may select any registered renderer key. */
-@Mod.EventBusSubscriber(modid = "rotten_ruins", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = "rotten_ruins", value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class SlashTrailRenderers {
     public record Frame(AbstractClientPlayer player, SlashClient.Active active, float partialTick,
                         float front, float tail, float alpha) {}
     @FunctionalInterface public interface Drawer { void draw(Frame frame, PoseStack poses, MultiBufferSource buffers); }
     private static final Map<ResourceLocation, Drawer> DRAWERS = new ConcurrentHashMap<>();
-    private static final MultiBufferSource.BufferSource BUFFERS = MultiBufferSource.immediate(new BufferBuilder(8192));
+    private static final MultiBufferSource.BufferSource BUFFERS = MultiBufferSource.immediate(new com.mojang.blaze3d.vertex.ByteBufferBuilder(8192));
     private SlashTrailRenderers() {}
     public static void register(ResourceLocation key, Drawer drawer) { DRAWERS.put(key, drawer); }
     public static boolean hasRenderer(ResourceLocation key) { return DRAWERS.containsKey(key); }
@@ -35,7 +36,7 @@ public final class SlashTrailRenderers {
         try {
             for (var entry : SlashClient.activeEntries()) {
                 if (entry.getKey().level() != mc.level) continue;
-                draw(entry.getKey(), entry.getValue(), event.getPartialTick(), poses);
+                draw(entry.getKey(), entry.getValue(), event.getPartialTick().getGameTimeDeltaPartialTick(false), poses);
             }
         } finally { poses.popPose(); }
     }

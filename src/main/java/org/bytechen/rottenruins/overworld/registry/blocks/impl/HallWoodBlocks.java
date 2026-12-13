@@ -64,7 +64,7 @@ public final class HallWoodBlocks {
     public static class Stairs extends StairBlock {
 
         public Stairs(Supplier<BlockState> baseState, Properties properties) {
-            super(baseState, properties);
+            super(baseState.get(), properties);
         }
 
         @Override
@@ -118,7 +118,7 @@ public final class HallWoodBlocks {
     public static class FenceGate extends FenceGateBlock {
 
         public FenceGate(Properties properties, WoodType woodType) {
-            super(properties, woodType);
+            super(woodType, properties);
         }
 
         @Override

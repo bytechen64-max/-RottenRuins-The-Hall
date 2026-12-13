@@ -1,7 +1,7 @@
 package org.bytechen.rottenruins.client.rend.text.effect;
 
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.bytechen.rottenruins.config.ConfigHelper;
 import org.bytechen.rottenruins.config.data.SplendidingConfig;
 import net.minecraft.util.Mth;

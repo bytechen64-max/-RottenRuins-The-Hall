@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.datagen.gen;
 
+import net.minecraft.core.Holder;
+
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.data.loot.EntityLootSubProvider;
@@ -13,12 +15,12 @@ import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
-import net.minecraft.world.level.storage.loot.functions.LootingEnchantFunction;
-import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceWithLootingCondition;
+import net.minecraft.world.level.storage.loot.functions.EnchantedCountIncreaseFunction;
+import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceWithEnchantedBonusCondition;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
@@ -33,16 +35,16 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class LootTableData extends LootTableProvider {
-    public LootTableData(PackOutput output) {
+    public LootTableData(PackOutput output, java.util.concurrent.CompletableFuture<net.minecraft.core.HolderLookup.Provider> registries) {
         super(output, Set.of(), List.of(
                 new SubProviderEntry(ModBlockLoot::new, LootContextParamSets.BLOCK),
                 new SubProviderEntry(ModEntityLoot::new, LootContextParamSets.ENTITY)
-        ));
+        ), registries);
     }
 
     public static class ModEntityLoot extends EntityLootSubProvider {
-        protected ModEntityLoot() {
-            super(FeatureFlags.REGISTRY.allFlags());
+        protected ModEntityLoot(net.minecraft.core.HolderLookup.Provider registries) {
+            super(FeatureFlags.REGISTRY.allFlags(), registries);
         }
 
         @Override
@@ -142,23 +144,30 @@ public class LootTableData extends LootTableProvider {
         }
 
         // Each material has its own pool, so one material never replaces another.
-        private static LootPool.Builder materialDrop(ItemLike item, int min, int max) {
+        private LootPool.Builder materialDrop(ItemLike item, int min, int max) {
             return LootPool.lootPool().setRolls(ConstantValue.exactly(1))
                     .add(LootItem.lootTableItem(item)
                             .apply(SetItemCountFunction.setCount(UniformGenerator.between(min, max)))
-                            .apply(LootingEnchantFunction.lootingMultiplier(UniformGenerator.between(0, 1))));
+                            .apply(EnchantedCountIncreaseFunction.lootingMultiplier(this.registries, UniformGenerator.between(0, 1))));
         }
 
-        private static LootPool.Builder rareDrop(ItemLike item) {
+        private LootPool.Builder rareDrop(ItemLike item) {
+            // 1.21.1 等价推导（旧 LootItemRandomChanceWithLootingCondition：base + perLevel * level）：
+            //   randomChanceAndLootingBoost(registries, base, perLevel) 构造的是
+            //       unenchantedChance = base                                     // level == 0 用
+            //       enchantedChance   = LevelBasedValue.Linear(base + perLevel, perLevel)
+            //   而 Linear.calculate(level) = base + perLevelAboveFirst * (level - 1)，代入得
+            //       (base + perLevel) + perLevel * (level - 1) = base + perLevel * level   ← 与旧式逐值相同
+            //   故 base / perLevel 两个参数原样透传即可，不需要手写自定义 LootItemCondition。
             return LootPool.lootPool().setRolls(ConstantValue.exactly(1))
-                    .when(LootItemRandomChanceWithLootingCondition.randomChanceAndLootingBoost(0.25F, 0.05F))
+                    .when(LootItemRandomChanceWithEnchantedBonusCondition.randomChanceAndLootingBoost(this.registries, 0.25F, 0.05F))
                     .add(LootItem.lootTableItem(item));
         }
 
         /** 指定概率的稀有掉落（抢夺每级再加一点）。 */
-        private static LootPool.Builder rareDrop(ItemLike item, float chance, float lootingBoost) {
+        private LootPool.Builder rareDrop(ItemLike item, float chance, float lootingBoost) {
             return LootPool.lootPool().setRolls(ConstantValue.exactly(1))
-                    .when(LootItemRandomChanceWithLootingCondition.randomChanceAndLootingBoost(chance, lootingBoost))
+                    .when(LootItemRandomChanceWithEnchantedBonusCondition.randomChanceAndLootingBoost(this.registries, chance, lootingBoost))
                     .add(LootItem.lootTableItem(item));
         }
 
@@ -166,35 +175,35 @@ public class LootTableData extends LootTableProvider {
         // 按该单位施加的异常分配：热 → 王庭虚火、冷 → 王庭冰晶、纳酸 → 王庭酸腐甲。
         // 与心脏 / 头颅同一档：基础 25%，抢夺每级 +5 个百分点，一次最多 1 个。
         /** 热异常单位的素材。 */
-        private static LootPool.Builder heatMaterialDrop() {
+        private LootPool.Builder heatMaterialDrop() {
             return rareDrop(RegisterItem.HALL_HOLLOW_FLAME.get());
         }
 
         /** 冷异常单位的素材。 */
-        private static LootPool.Builder coldMaterialDrop() {
+        private LootPool.Builder coldMaterialDrop() {
             return rareDrop(RegisterItem.HALL_ICE_CRYSTAL.get());
         }
 
         /** 纳酸异常单位的素材。 */
-        private static LootPool.Builder acidMaterialDrop() {
+        private LootPool.Builder acidMaterialDrop() {
             return rareDrop(RegisterItem.HALL_ACID_CARAPACE.get());
         }
 
         /** 王庭阵营的通用底子：王庭骨 + 王庭肌腱。 */
-        private static LootTable.Builder hallDrops() {
+        private LootTable.Builder hallDrops() {
             return LootTable.lootTable()
                     .withPool(materialDrop(RegisterItem.HALL_BONE_FRAGMENTS.get(), 1, 2))
                     .withPool(materialDrop(RegisterItem.HALL_TENDON.get(), 0, 1));
         }
 
         /** 溃烂种的通用底子：感染骨 + 活体肉块。 */
-        private static LootTable.Builder ulceratedDrops() {
+        private LootTable.Builder ulceratedDrops() {
             return LootTable.lootTable()
                     .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 1, 2))
                     .withPool(materialDrop(CorruptionItems.LIVE_MEAT.get(), 0, 2));
         }
 
-        private static LootTable.Builder hostDrops() {
+        private LootTable.Builder hostDrops() {
             return LootTable.lootTable()
                     .withPool(materialDrop(CorruptionItems.HOST_MEAT.get(), 1, 2))
                     .withPool(materialDrop(CorruptionItems.LIVE_MEAT.get(), 0, 1))
@@ -202,14 +211,14 @@ public class LootTableData extends LootTableProvider {
                     .withPool(materialDrop(CorruptionItems.INFECTION_BONE.get(), 0, 2));
         }
 
-        private static LootTable.Builder degenerateDrops() {
+        private LootTable.Builder degenerateDrops() {
             return hostDrops()
                     .withPool(rareDrop(CorruptionItems.DEGENERATE_HEART.get()))
                     .withPool(materialDrop(CorruptionItems.ACID_SAC.get(), 0, 1))
                     .withPool(materialDrop(CorruptionItems.ACID_BALL.get(), 0, 2));
         }
 
-        private static LootTable.Builder refactoredDrops() {
+        private LootTable.Builder refactoredDrops() {
             return degenerateDrops()
                     .withPool(materialDrop(CorruptionItems.CHITIN_POLYMER.get(), 0, 2))
                     .withPool(materialDrop(CorruptionItems.HARD_FRAGMENTS.get(), 1, 3));
@@ -269,13 +278,13 @@ public class LootTableData extends LootTableProvider {
     }
 
     public static class ModBlockLoot extends BlockLootSubProvider {
-        protected ModBlockLoot() {
-            super(Set.of(), FeatureFlags.REGISTRY.allFlags());
+        protected ModBlockLoot(net.minecraft.core.HolderLookup.Provider registries) {
+            super(Set.of(), FeatureFlags.REGISTRY.allFlags(), registries);
         }
 
         @Override
         protected void generate() {
-            ForgeRegistries.BLOCKS.getEntries().stream()
+            BuiltInRegistries.BLOCK.entrySet().stream()
                     .filter(e -> e.getKey().location().getNamespace().equals(HallMod.MODID))
                     .forEach(e -> {
                         Block block = e.getValue();
@@ -299,7 +308,7 @@ public class LootTableData extends LootTableProvider {
 
         @Override
         protected Iterable<Block> getKnownBlocks() {
-            return ForgeRegistries.BLOCKS.getEntries().stream()
+            return BuiltInRegistries.BLOCK.entrySet().stream()
                     .filter(e -> e.getKey().location().getNamespace().equals(HallMod.MODID))
                     .map(java.util.Map.Entry::getValue)
                     .collect(Collectors.toList());

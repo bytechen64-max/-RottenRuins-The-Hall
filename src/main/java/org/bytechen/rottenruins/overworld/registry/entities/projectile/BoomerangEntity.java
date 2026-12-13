@@ -16,8 +16,7 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.network.NetworkHooks;
+import net.neoforged.neoforge.event.EventHooks;
 import org.bytechen.rottenruins.api.boomerang.IBoomerangItem;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 
@@ -49,9 +48,9 @@ public class BoomerangEntity extends Projectile implements ItemSupplier, org.byt
         return projectile;
     }
 
-    @Override public void defineSynchedData() {
-        entityData.define(ITEM, ItemStack.EMPTY);
-        entityData.define(RETURNING, false);
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(ITEM, ItemStack.EMPTY);
+        builder.define(RETURNING, false);
     }
     @Override public ItemStack getItem() { return entityData.get(ITEM); }
     @Override public Projectile projectile() { return this; }
@@ -99,7 +98,7 @@ public class BoomerangEntity extends Projectile implements ItemSupplier, org.byt
                 : ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
         boolean blocked = false;
         if (hit != null && hit.getType() != HitResult.Type.MISS
-                && !ForgeEventFactory.onProjectileImpact(this, hit)) {
+                && !EventHooks.onProjectileImpact(this, hit)) {
             onHit(hit);
             blocked = hit.getType() == HitResult.Type.BLOCK;
         }
@@ -151,7 +150,7 @@ public class BoomerangEntity extends Projectile implements ItemSupplier, org.byt
 
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.put("BoomerangItem", getItem().save(new CompoundTag()));
+        tag.put("BoomerangItem", getItem().saveOptional(registryAccess()));
         tag.putBoolean("Returning", isReturning());
         tag.putInt("FlightAge", flightAge);
         net.minecraft.nbt.ListTag targets = new net.minecraft.nbt.ListTag();
@@ -161,7 +160,7 @@ public class BoomerangEntity extends Projectile implements ItemSupplier, org.byt
 
     @Override public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        entityData.set(ITEM, ItemStack.of(tag.getCompound("BoomerangItem")));
+        entityData.set(ITEM, ItemStack.parseOptional(registryAccess(), tag.getCompound("BoomerangItem")));
         entityData.set(RETURNING, tag.getBoolean("Returning"));
         flightAge = tag.getInt("FlightAge");
         hitTargets.clear();
@@ -170,5 +169,7 @@ public class BoomerangEntity extends Projectile implements ItemSupplier, org.byt
         }
     }
 
-    @Override public Packet<ClientGamePacketListener> getAddEntityPacket() { return NetworkHooks.getEntitySpawningPacket(this); }
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
 }

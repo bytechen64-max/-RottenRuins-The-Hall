@@ -2,12 +2,13 @@ package org.bytechen.rottenruins.event.impl;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.content.item.KnowledgeTome;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 学识加成（+1 法强 / +1 法术槽）的补结算。
@@ -20,10 +21,11 @@ import org.bytechen.rottenruins.content.item.KnowledgeTome;
  * 因此 {@code Clone} 优先从旧玩家 {@code getOriginal()} 取次数；另外每 100 tick
  * 做一次"缺了才补"的兜底，任何时序差异都能自愈。</p>
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class KnowledgePersistenceHandler {
 
     /** 兜底检查间隔（tick）。 */
+    private static final int VERIFY_INTERVAL = 100;
 
     private KnowledgePersistenceHandler() {
     }
@@ -60,14 +62,11 @@ public final class KnowledgePersistenceHandler {
 
     /** 周期自愈：只在该有的修饰器真的丢了时才补，正常情况下开销可以忽略。 */
     @SubscribeEvent
-    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+                if (event.getEntity().tickCount % VERIFY_INTERVAL != 0) {
             return;
         }
-        if (event.player.tickCount % 100 != 0) {
-            return;
-        }
-        if (event.player instanceof ServerPlayer player && KnowledgeTome.bonusMissing(player)) {
+        if (event.getEntity() instanceof ServerPlayer player && KnowledgeTome.bonusMissing(player)) {
             KnowledgeTome.reapply(player);
         }
     }

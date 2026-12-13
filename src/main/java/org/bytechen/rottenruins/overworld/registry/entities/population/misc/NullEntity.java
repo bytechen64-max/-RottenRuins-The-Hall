@@ -1,5 +1,6 @@
 package org.bytechen.rottenruins.overworld.registry.entities.population.misc;
 
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
@@ -17,10 +18,10 @@ import org.bytechen.rottenruins.api.render.IAutoRenderableEntity;
 import org.bytechen.rottenruins.utils.ModUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
@@ -62,6 +63,7 @@ public class NullEntity extends Monster implements IAutoRenderableEntity {
     /** 生命值：能被打死，但打死没有任何收益。 */
     public static final double MAX_HEALTH = 20.0D;
     /** 眼睛高度（从脚底算）：比模型头部中心略低一点，避免注视点飘在头顶。 */
+    private static final float EYE_HEIGHT = 2.15F;
 
     /** 唯一的循环动画。模型方只要保证 {@code null.animation.json} 里有 {@code idle} 即可。 */
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("idle");
@@ -109,8 +111,8 @@ public class NullEntity extends Monster implements IAutoRenderableEntity {
      * 这里没有字段要加，也就只留一个空实现。删掉它之前先重新编译验证一遍。</p>
      */
     @Override
-    public void defineSynchedData() {
-        super.defineSynchedData();
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
     }
 
     /**
@@ -185,8 +187,17 @@ public class NullEntity extends Monster implements IAutoRenderableEntity {
     }
 
     @Override
-    public float getStandingEyeHeight(@NotNull Pose pose, @NotNull net.minecraft.world.entity.EntityDimensions dimensions) {
-        return Math.min(2.15F, dimensions.height - 0.1F);
+    protected net.minecraft.world.entity.EntityDimensions getDefaultDimensions(net.minecraft.world.entity.Pose pose) {
+        net.minecraft.world.entity.EntityDimensions base = super.getDefaultDimensions(pose);
+        // 1.21.1：getEyeHeight(Pose)/getEyeHeight() 都是 final，不能覆写；眼高改由 getDimensions 的
+        // EntityDimensions#withEyeHeight 表达。原 getStandingEyeHeight 只覆盖"其余"pose
+        // （1.20.1 LivingEntity#getEyeHeight：sleeping 特殊值、swimming/fall_flying 为 height-0.11、
+        // 其余走 standing），所以这里必须同样把这三类排除，其余 pose 才套原值，逐值等价。
+        // withEyeHeight 只改 eyeHeight 字段、不动 width/height ⇒ 碰撞箱不变。
+        return switch (pose) {
+            case SLEEPING, SWIMMING, FALL_FLYING -> base;
+            default -> base.withEyeHeight(Math.min(EYE_HEIGHT, base.height() - 0.1F));
+        };
     }
 
     /**

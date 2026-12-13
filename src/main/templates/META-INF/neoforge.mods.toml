@@ -1,0 +1,69 @@
+# Rotten Ruins — NeoForge 1.21.1 模组元数据模板
+# 本文件由 generateModMetadata (ProcessResources) 展开 Gradle 占位符后
+# 落到 build/generated/sources/modMetadata/META-INF/neoforge.mods.toml。
+# 占位符来源：gradle.properties + build.gradle 的 replaceProperties。
+# 对齐 RottenRuins1.20.1forge/src/main/resources/META-INF/mods.toml 的语义。
+
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+#issueTrackerURL="[TODO: issue tracker URL]"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${mod_version}"
+displayName = "${mod_name}"
+authors = "${mod_authors}"
+description = '''${mod_description}'''
+#logoFile="rotten_ruins.png"
+
+# Mixin 配置：由 FML 在 1.21.1 下直接加载（不需要 refmap）
+[[mixins]]
+config = "${mod_id}.mixins.json"
+
+# Access Transformer：1.21.1 下 MDG 已在 build.gradle 里显式 add，
+# 这里保留注释形式作为备选声明方式（两者不要同时启用同一文件）。
+#[[accessTransformers]]
+#file="META-INF/accesstransformer.cfg"
+
+# ── 依赖 ──────────────────────────────────────────────────────────
+# 依赖键必须写死成 modId，不能用 ${mod_id} 展开成带引号的表名以外的东西；
+# 这里沿用 ${mod_id} 展开为 rotten_ruins，语义等价。
+
+[[dependencies."${mod_id}"]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neo_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+# Cloth Config：硬前置（1.20.1 mods.toml 亦为 mandatory）
+[[dependencies."${mod_id}"]]
+modId = "cloth_config"
+type = "required"
+versionRange = "[15,)"
+ordering = "NONE"
+side = "BOTH"
+
+# GeckoLib：硬前置（动画/模型）
+[[dependencies."${mod_id}"]]
+modId = "geckolib"
+type = "required"
+versionRange = "[4.8,)"
+ordering = "NONE"
+side = "BOTH"
+
+# Curios：饰品栏，硬前置（1.20.1 mods.toml 亦为 mandatory = true）
+[[dependencies."${mod_id}"]]
+modId = "curios"
+type = "required"
+versionRange = "[9,)"
+ordering = "NONE"
+side = "BOTH"

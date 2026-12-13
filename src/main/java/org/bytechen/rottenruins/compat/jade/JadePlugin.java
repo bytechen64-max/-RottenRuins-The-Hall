@@ -1,5 +1,9 @@
 package org.bytechen.rottenruins.compat.jade;
 
+// TODO(待 jar 就绪后验证)：本机 libs/ 里还没有 jade-1.21.1 的 jar。本文件按
+// docs/port/06-third-party.md 6.4 改：Jade 7 的 IWailaPlugin 客户端入口是 register(IWailaClientRegistration)，
+// 旧名 registerClient 已不存在。待复核：@WailaPlugin 注解是否仍需、ITooltip#add(Component) 是否稳定。
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;

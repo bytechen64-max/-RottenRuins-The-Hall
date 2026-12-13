@@ -88,7 +88,7 @@ public class CorruptionDamageUtil {
         }
         if (!shield.isEmpty()) {
             int cost = Math.max(1, (int) damage);
-            shield.hurtAndBreak(cost, target, entity -> entity.broadcastBreakEvent(entity.getUsedItemHand()));
+            shield.hurtAndBreak(cost, target, target.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
         }
         playShieldBlockSound(target);
     }

@@ -25,10 +25,10 @@ import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
 import org.bytechen.rottenruins.overworld.registry.entities.population.corruption.skill.CorruptionSkillFx;
 import org.bytechen.rottenruins.overworld.registry.entities.population.corruption.skill.CorruptionSkillUtil;
 
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
 import java.util.function.Consumer;
 import java.util.EnumSet;
@@ -42,6 +42,9 @@ import java.util.EnumSet;
 public class CorruptionBatEntity extends BaseHostEntity {
 
     private static final int AMBUSH_COOLDOWN = 110;
+    private static final double AMBUSH_MIN_RANGE = 4.0;
+    private static final double AMBUSH_MAX_RANGE = 22.0;
+    private static final float AMBUSH_DAMAGE = 3.5F;
 
     private int ambushCooldown = 60;
     private int nextFlightRepathTick;
@@ -188,7 +191,7 @@ public class CorruptionBatEntity extends BaseHostEntity {
         if (target == null || !target.isAlive()) return;
 
         double dist = Math.sqrt(this.distanceToSqr(target));
-        if (dist < 4.0 || dist > 22.0) return;
+        if (dist < AMBUSH_MIN_RANGE || dist > AMBUSH_MAX_RANGE) return;
 
         performAmbush(target);
         ambushCooldown = AMBUSH_COOLDOWN;
@@ -207,8 +210,8 @@ public class CorruptionBatEntity extends BaseHostEntity {
         CorruptionSkillFx.impact(this.level(), this.position(), 0xFF201030, 0.6F);
         this.teleportTo(destination.x, destination.y, destination.z);
 
-        if (CorruptionSkillUtil.strike(this, target, 3.5F, 0.15)) {
-            CorruptionSkillUtil.lifesteal(this, 3.5F, 0.6F);
+        if (CorruptionSkillUtil.strike(this, target, AMBUSH_DAMAGE, 0.15)) {
+            CorruptionSkillUtil.lifesteal(this, AMBUSH_DAMAGE, 0.6F);
             CorruptionSkillUtil.fear(target, 80, 0);
         }
         CorruptionSkillFx.impact(this.level(), target.position(), 0xFF5A0A2A, 0.6F);

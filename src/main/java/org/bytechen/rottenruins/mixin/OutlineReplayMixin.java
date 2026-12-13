@@ -16,17 +16,15 @@ public abstract class OutlineReplayMixin {
     @Inject(method = "renderLevel",
             at = @At(value = "FIELD",
                     target = "Lnet/minecraft/client/renderer/GameRenderer;renderHand:Z",
-                    ordinal = 0))
-    private void live$captureSceneSilhouettes(float partialTick, long finishTimeNano,
-                                              com.mojang.blaze3d.vertex.PoseStack poseStack,
-                                              CallbackInfo ci) {
+                    shift = At.Shift.BEFORE))
+    private void live$captureSceneSilhouettes(net.minecraft.client.DeltaTracker deltaTracker,
+                                               CallbackInfo ci) {
         if (ShaderPackDetector.isShadowPass()) return;
         ItemOutlinePipeline.captureSceneSilhouettes();
     }
 
     @Inject(method = "renderLevel", at = @At("TAIL"))
-    private void live$compositeOutline(float partialTick, long finishTimeNano,
-                                       com.mojang.blaze3d.vertex.PoseStack poseStack,
+    private void live$compositeOutline(net.minecraft.client.DeltaTracker deltaTracker,
                                        CallbackInfo ci) {
         if (ShaderPackDetector.isShadowPass()) return;
         ItemOutlinePipeline.composite();

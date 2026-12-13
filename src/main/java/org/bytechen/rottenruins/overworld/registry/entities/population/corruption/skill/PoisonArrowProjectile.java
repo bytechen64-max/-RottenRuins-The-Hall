@@ -37,7 +37,7 @@ public class PoisonArrowProjectile extends AbstractCorruptionProjectile {
             if (!CorruptionSkillUtil.isCorruptionAlly(target)) {
                 boolean hurtSuccessful = target.hurt(target.damageSources().mobAttack(livingOwner), 6.0F);
                 if (hurtSuccessful && target.isAlive()) {
-                    target.addEffect(new MobEffectInstance(CorruptionEffects.CORRUPTION.get(), 100, 1));
+                    target.addEffect(new MobEffectInstance(CorruptionEffects.CORRUPTION, 100, 1));
                 }
             }
         }

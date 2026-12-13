@@ -3,21 +3,25 @@ package org.bytechen.rottenruins.client.entity.render.impl;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ViewportEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.items.verdict.VerdictFeedback;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 天穹裁决的相机反馈：抖动 + FOV 冲击。服务端只往按 UUID 索引的表里写强度，这里每帧读取、应用并衰减；
  * 抖动用三个互质频率正弦叠加（纯正弦像节拍器）+ smoothstep 包络，幅度 1.35 度（>2 度干扰瞄准、>4 度致晕）。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class VerdictCameraEffects {
 
     private static final float SHAKE_ANGLE = 1.35f;
+    private static final float ROLL_SCALE = 0.6f;
+    private static final float SHAKE_DECAY = 0.80f;
+    private static final float FOV_DECAY = 0.86f;
 
     private VerdictCameraEffects() {}
 
@@ -33,11 +37,11 @@ public final class VerdictCameraEffects {
         if (player == null) return;
         if (event.getCamera().getEntity() != player) return;
 
-        float partial = (float) event.getPartialTick();
+        float partial = (float) event.getPartialTick();  // 该事件的 getPartialTick() 本身是 float，不是 DeltaTracker
         if (partial == lastShakePartial) return;
         lastShakePartial = partial;
 
-        float strength = VerdictFeedback.consumeShake(player.getUUID(), 0.80f);
+        float strength = VerdictFeedback.consumeShake(player.getUUID(), SHAKE_DECAY);
         if (strength <= 0.004f) return;
 
         // 全局时间推进：不依赖玩家实体 tick（相机事件本身每帧一次，是更稳的驱动源）
@@ -51,7 +55,7 @@ public final class VerdictCameraEffects {
 
         event.setPitch(event.getPitch() + ny * SHAKE_ANGLE * env);
         event.setYaw(event.getYaw() + nx * SHAKE_ANGLE * env);
-        event.setRoll(event.getRoll() + nx * SHAKE_ANGLE * 0.6f * env);
+        event.setRoll(event.getRoll() + nx * SHAKE_ANGLE * ROLL_SCALE * env);
     }
 
     /** FOV 用 += 而非 =：原版此前已算好基础 FOV（疾跑/速度效果），覆盖会全吃掉；usedConfiguredFov() 为 false 的趟既不加也不消耗。 */
@@ -62,11 +66,11 @@ public final class VerdictCameraEffects {
         if (event.getCamera().getEntity() != player) return;
         if (!event.usedConfiguredFov()) return;
 
-        float partial = (float) event.getPartialTick();
+        float partial = (float) event.getPartialTick();  // 该事件的 getPartialTick() 本身是 float，不是 DeltaTracker
         if (partial == lastFovPartial) return;
         lastFovPartial = partial;
 
-        float kick = VerdictFeedback.consumeFovKick(player.getUUID(), 0.86f);
+        float kick = VerdictFeedback.consumeFovKick(player.getUUID(), FOV_DECAY);
         if (Math.abs(kick) <= 0.02f) return;
 
         event.setFOV(event.getFOV() + kick);

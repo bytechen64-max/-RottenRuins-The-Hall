@@ -3,11 +3,11 @@ package org.bytechen.rottenruins.client.tooltip;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RenderTooltipEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.RenderTooltipEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
 import org.bytechen.rottenruins.api.ITooltipStyle;
 import org.bytechen.rottenruins.api.TooltipShaderSpec;
 
@@ -84,6 +84,6 @@ public final class TooltipStyleHook {
     private static float timeSeconds() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return 0.0F;
-        return (mc.level.getGameTime() + mc.getFrameTime()) / 20.0F;
+        return (mc.level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(false)) / 20.0F;
     }
 }

@@ -5,8 +5,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.bytechen.rottenruins.overworld.registry.items.BlockBarTooltip;
 
 /** 「格挡减伤条」的绘制端（绯红誓约 / 寂寒白日共用）：布局由这里定，文案与配色全随 {@link BlockBarTooltip} 数据过来。 */
@@ -24,13 +24,16 @@ public final class ClientBlockBarTooltip implements ClientTooltipComponent {
 
     private static final int TEXT_INSET = 4;
 
+    private static final int LABEL_H = 10;
 
+    private static final int LABEL_GAP = 2;
 
     private static final int BAR_H = 5;
 
+    private static final int LABEL_VALUE_GAP = 24;
 
     /** 整块面板高度：外面 2 + 上边框 1 + 内边距 2 + 标题 10 + 间隙 2 + 条 5 + 内边距 2 + 下边框 1 + 外面 2。 */
-    private static final int HEIGHT = MARGIN * 2 + 1 + INNER_PAD + 10 + 2 + BAR_H + INNER_PAD + 1;
+    private static final int HEIGHT = MARGIN * 2 + 1 + INNER_PAD + LABEL_H + LABEL_GAP + BAR_H + INNER_PAD + 1;
 
     /** 自己那圈 1px 边框的透明度：底板已有彩色边框，压到 0x78 才不形成"框里套框"。 */
     private static final int INNER_FRAME_ALPHA = 0x78;
@@ -67,7 +70,7 @@ public final class ClientBlockBarTooltip implements ClientTooltipComponent {
 
     @Override
     public int getWidth(Font font) {
-        int text = font.width(this.label) + 24 + font.width(this.value)
+        int text = font.width(this.label) + LABEL_VALUE_GAP + font.width(this.value)
                 + (TEXT_INSET + 1) * 2;
         return Math.max(MIN_WIDTH, text);
     }
@@ -98,7 +101,7 @@ public final class ClientBlockBarTooltip implements ClientTooltipComponent {
                 this.accentFrom, false);
 
         // 轨道必须用不透明暗部色：底板是渐变，半透明轨道会被底色吃掉，"空着的部分"就看不出来了。
-        final int barTop = contentTop + 10 + 2;
+        final int barTop = contentTop + LABEL_H + LABEL_GAP;
         final int barBottom = barTop + BAR_H;
         gui.fill(contentLeft, barTop, contentRight, barBottom, this.shadow);
 

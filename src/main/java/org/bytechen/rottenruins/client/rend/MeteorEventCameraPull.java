@@ -5,12 +5,13 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ViewportEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.MeteorEventEntity;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 陨石出现时把玩家的视线"拉"向天空里的十字星。
@@ -26,16 +27,20 @@ import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skil
  * 与 {@code VerdictCameraEffects} 的抖动走的是同一条路。区别只在于：
  * 那边加的是噪声，这边加的是"指向目标的偏差量"。</p>
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class MeteorEventCameraPull {
 
     private MeteorEventCameraPull() {}
 
     /** 只拉前 50 tick（2.5 秒）。 */
+    private static final float PULL_TICKS = 50f;
     /** 超过这个距离就不拉了。 */
+    private static final double RANGE = 320.0;
     /** 每帧收敛比例（60fps 下约 0.35 秒走完大半）。 */
     private static final float K = 0.075f;
     /** 单帧最大转角（度）：60fps 下约 180°/s。 */
+    private static final float MAX_YAW_STEP = 3.0f;
+    private static final float MAX_PITCH_STEP = 2.2f;
 
     @SubscribeEvent
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
@@ -50,8 +55,8 @@ public final class MeteorEventCameraPull {
         for (Entity e : mc.level.entitiesForRendering()) {
             if (!(e instanceof MeteorEventEntity meteor)) continue;
             float age = meteor.getAge() + pt;
-            if (age > 50f) continue;
-            if (meteor.position().distanceTo(player.position()) > 320.0) continue;
+            if (age > PULL_TICKS) continue;
+            if (meteor.position().distanceTo(player.position()) > RANGE) continue;
             if (target == null || age < targetAge) {
                 target = meteor;
                 targetAge = age;
@@ -60,7 +65,7 @@ public final class MeteorEventCameraPull {
         if (target == null) return;
 
         // 越到后面越轻：最后 1 秒基本放手，交还给玩家
-        float fade = 1f - Mth.clamp(targetAge / 50f, 0f, 1f);
+        float fade = 1f - Mth.clamp(targetAge / PULL_TICKS, 0f, 1f);
         float k = K * fade * fade;
 
         Vec3 eye = player.getEyePosition();
@@ -79,8 +84,8 @@ public final class MeteorEventCameraPull {
         // ⚠️ 单帧转角必须限速：十字星现在在**斜上方**，方位可能差到 180°，
         //    纯插值在第一帧就会甩出去（实机反馈"开始视角移动不对"）。
         //    限成 3°/帧（60fps ≈ 180°/s），最远的方位也只要 1 秒转过去。
-        float stepYaw = Mth.clamp(dYaw * k, -3.0f, 3.0f);
-        float stepPitch = Mth.clamp(dPitch * k, -2.2f, 2.2f);
+        float stepYaw = Mth.clamp(dYaw * k, -MAX_YAW_STEP, MAX_YAW_STEP);
+        float stepPitch = Mth.clamp(dPitch * k, -MAX_PITCH_STEP, MAX_PITCH_STEP);
         event.setYaw(event.getYaw() + stepYaw);
         event.setPitch(Mth.clamp(event.getPitch() + stepPitch, -90f, 90f));
     }

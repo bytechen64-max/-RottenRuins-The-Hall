@@ -12,6 +12,6 @@ public abstract class PlayerNaturalHealingMixin {
     @Redirect(method = "aiStep", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/player/Player;heal(F)V"))
     private void rottenRuins$naturalHealing(Player player, float amount) {
-        if (!player.hasEffect(RegisterEffect.APOPTOSIS.get())) player.heal(amount);
+        if (!player.hasEffect(RegisterEffect.APOPTOSIS)) player.heal(amount);
     }
 }

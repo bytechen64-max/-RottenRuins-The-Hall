@@ -11,7 +11,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 
 /**
@@ -80,15 +79,15 @@ public class SwordAuraEntity extends Entity {
     }
 
     @Override
-    public void defineSynchedData() {
-        entityData.define(DATA_SCALE, DEFAULT_SCALE);
-        entityData.define(DATA_ALPHA, DEFAULT_ALPHA);
-        entityData.define(DATA_MAX_AGE, DEFAULT_MAX_AGE);
-        entityData.define(DATA_HEIGHT, DEFAULT_HEIGHT);
-        entityData.define(DATA_RADIUS, DEFAULT_RADIUS);
-        entityData.define(DATA_SHRINK_SPEED, DEFAULT_SHRINK_SPEED);
-        entityData.define(DATA_STYLE, STYLE_DEFAULT);
-        entityData.define(DATA_OUTER_SCALE, DEFAULT_OUTER_SCALE);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_SCALE, DEFAULT_SCALE);
+        builder.define(DATA_ALPHA, DEFAULT_ALPHA);
+        builder.define(DATA_MAX_AGE, DEFAULT_MAX_AGE);
+        builder.define(DATA_HEIGHT, DEFAULT_HEIGHT);
+        builder.define(DATA_RADIUS, DEFAULT_RADIUS);
+        builder.define(DATA_SHRINK_SPEED, DEFAULT_SHRINK_SPEED);
+        builder.define(DATA_STYLE, STYLE_DEFAULT);
+        builder.define(DATA_OUTER_SCALE, DEFAULT_OUTER_SCALE);
     }
 
     public float getScale()        { return entityData.get(DATA_SCALE); }
@@ -226,11 +225,9 @@ public class SwordAuraEntity extends Entity {
         tag.putFloat("OuterScale", getOuterScale());
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
     /**
      * 在指定位置生成剑气实体。maxAge 是存活 tick 数，shrinkSpeed 是缩小速率（1.0 正常，>1 更快）。
      */

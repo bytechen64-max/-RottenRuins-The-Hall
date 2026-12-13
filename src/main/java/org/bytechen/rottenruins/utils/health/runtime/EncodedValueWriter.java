@@ -35,6 +35,7 @@ public final class EncodedValueWriter {
 
     private static final double EPS = 0.005;
     private static final int MAX_PROBES = 60_000;
+    private static final int MAX_ADDITIVE_SLOTS = 8;
     private static final long MAX_SEARCH_NODES = 200_000;
 
     private EncodedValueWriter() {}
@@ -183,7 +184,7 @@ public final class EncodedValueWriter {
                                           char[] work, char[] orig,
                                           Map<Integer, Map<Character, Double>> effects,
                                           List<Integer> sensitive, Consumer<String> log) {
-        int k = Math.min(sensitive.size(), 8);
+        int k = Math.min(sensitive.size(), MAX_ADDITIVE_SLOTS);
         List<Integer> slots = sensitive.subList(0, k);
 
         List<char[]> candChars = new ArrayList<>();

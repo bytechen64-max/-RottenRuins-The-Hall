@@ -3,7 +3,7 @@ package org.bytechen.rottenruins.overworld.registry.entities.base;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
-import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;

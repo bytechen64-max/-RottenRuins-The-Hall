@@ -42,9 +42,10 @@ public final class HeavyBombDeathEffect {
     public static void trigger(HeavyBombEntity bomb) {
         if (bomb.level().isClientSide()) return;
 
-        CompoundTag data = bomb.getPersistentData();
-        if (data.getBoolean(FX_DONE_KEY)) return;
-        data.putBoolean(FX_DONE_KEY, true);
+        // 1.21.1：entity.getPersistentData() 已不存在，走附件（PersistentItemData 统一封装）。
+        // 语义与 1.20.1 一致：先读后写，同一个炸弹只触发一次。
+        if (PersistentItemData.get(bomb).getBoolean(FX_DONE_KEY)) return;
+        PersistentItemData.update(bomb, tag -> tag.putBoolean(FX_DONE_KEY, true));
 
         Vec3 center = bomb.position();
         HallMod.LOGGER.debug("[HeavyBomb] death effect at {} {} {}", center.x, center.y, center.z);

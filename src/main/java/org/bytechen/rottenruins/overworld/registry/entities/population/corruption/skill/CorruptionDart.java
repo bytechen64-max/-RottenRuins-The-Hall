@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.overworld.registry.entities.population.corruption.skill;
 
+import org.jetbrains.annotations.Nullable;
+
 import org.bytechen.rottenruins.utils.combat.CorruptionDamageUtil;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
@@ -10,6 +12,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffect;
+import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -21,10 +24,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.joml.Vector3f;
 
-import javax.annotation.Nullable;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -46,7 +48,7 @@ import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionEntityTy
  *         0.28F,                 // 视觉半径
  *         true);                 // 是否受重力
  * dart.setDamage(6.0F);
- * dart.setHitEffect(CorruptionEffects.CORRUPTION.get(), 100, 0);
+ * dart.setHitEffect(CorruptionEffects.CORRUPTION, 100, 0);
  * level.addFreshEntity(dart);
  * }</pre>
  */
@@ -74,7 +76,7 @@ public class CorruptionDart extends ThrowableProjectile {
     private int poolLifetime = 100;
     private float poolDamage = 3.0F;
 
-    @Nullable private MobEffect hitEffect;
+    @Nullable private Holder<MobEffect> hitEffect;
     private int hitEffectDuration = 100;
     private int hitEffectAmplifier = 0;
 
@@ -193,7 +195,7 @@ public class CorruptionDart extends ThrowableProjectile {
         return this;
     }
 
-    public CorruptionDart setHitEffect(MobEffect effect, int duration, int amplifier) {
+    public CorruptionDart setHitEffect(Holder<MobEffect> effect, int duration, int amplifier) {
         this.hitEffect = effect;
         this.hitEffectDuration = duration;
         this.hitEffectAmplifier = amplifier;
@@ -327,10 +329,10 @@ public class CorruptionDart extends ThrowableProjectile {
     // 同步数据 / 存档
 
     @Override
-    public void defineSynchedData() {
-        this.entityData.define(COLOR, RED);
-        this.entityData.define(VISUAL_RADIUS, 0.3F);
-        this.entityData.define(USE_GRAVITY, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(COLOR, RED);
+        builder.define(VISUAL_RADIUS, 0.3F);
+        builder.define(USE_GRAVITY, false);
     }
 
     @Override
@@ -347,7 +349,7 @@ public class CorruptionDart extends ThrowableProjectile {
         tag.putInt("DartPoolLifetime", poolLifetime);
         tag.putFloat("DartPoolDamage", poolDamage);
         if (hitEffect != null) {
-            var key = ForgeRegistries.MOB_EFFECTS.getKey(hitEffect);
+            var key = BuiltInRegistries.MOB_EFFECT.getKey(hitEffect.value());
             if (key != null) {
                 tag.putString("DartEffect", key.toString());
                 tag.putInt("DartEffectDuration", hitEffectDuration);
@@ -370,8 +372,8 @@ public class CorruptionDart extends ThrowableProjectile {
         if (tag.contains("DartPoolLifetime")) poolLifetime = tag.getInt("DartPoolLifetime");
         if (tag.contains("DartPoolDamage")) poolDamage = tag.getFloat("DartPoolDamage");
         if (tag.contains("DartEffect")) {
-            var effect = ForgeRegistries.MOB_EFFECTS.getValue(
-                    net.minecraft.resources.ResourceLocation.tryParse(tag.getString("DartEffect")));
+            var id = net.minecraft.resources.ResourceLocation.tryParse(tag.getString("DartEffect"));
+            var effect = id == null ? null : BuiltInRegistries.MOB_EFFECT.getHolder(id).orElse(null);
             if (effect != null) {
                 hitEffect = effect;
                 hitEffectDuration = tag.getInt("DartEffectDuration");

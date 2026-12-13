@@ -14,11 +14,11 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
 import org.bytechen.rottenruins.overworld.registry.blocks.impl.HallVineBlock;
@@ -28,17 +28,19 @@ import org.bytechen.rottenruins.gameplay.infection.blockspread.BlockSpreadManage
 
 import java.util.*;
 import org.bytechen.rottenruins.utils.ModUtils;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * Hall 感染群戏扩散事件处理器。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID)
+@EventBusSubscriber(modid = HallMod.MODID)
 public class HallSpreadEventHandler {
 
     /** 扩散后生成藤蔓的概率 */
     private static final float VINE_CHANCE = 0.3F;
 
     /** 树叶连锁扩散：每次扫描最大数量 */
+    private static final int MAX_LEAF_CASCADE = 20;
 
     /** 树叶连锁扩散：总时间（tick） */
     private static final int LEAF_CASCADE_TICKS = 60;
@@ -106,7 +108,7 @@ public class HallSpreadEventHandler {
 
             List<BlockPos> found = new ArrayList<>();
 
-            while (!queue.isEmpty() && found.size() < 20) {
+            while (!queue.isEmpty() && found.size() < MAX_LEAF_CASCADE) {
                 BlockPos pos = queue.poll();
                 for (Direction dir : Direction.values()) {
                     BlockPos neighbor = pos.relative(dir);
@@ -202,6 +204,7 @@ public class HallSpreadEventHandler {
     }
 
     /** 扩散后生成植物的概率 */
+    private static final float PLANT_CHANCE = 0.15F;
 
     private static void tryGrowVines(ServerLevel level, BlockPos pos, RandomSource random) {
         BlockState state = level.getBlockState(pos);
@@ -226,7 +229,7 @@ public class HallSpreadEventHandler {
                         .setValue(HallVineBlock.GROWTH_DIR, HallVineBlock.GrowthDirection.UP)
                         .setValue(HallVineBlock.SECTION, HallVineBlock.VineSection.TOP)
                         .setValue(HallVineBlock.AGE, 0));
-            } else if (r < VINE_CHANCE + 0.15F) {
+            } else if (r < VINE_CHANCE + PLANT_CHANCE) {
                 // 王庭草植物
                 level.setBlockAndUpdate(abovePos, RegisterBlock.HALL_GRASS.get().defaultBlockState());
             }
@@ -242,9 +245,9 @@ public class HallSpreadEventHandler {
     }
 
     @SubscribeEvent
-    public static void onLevelTick(TickEvent.LevelTickEvent event) {
-        if (event.side.isServer() && event.phase == TickEvent.Phase.END) {
-            if (event.level instanceof ServerLevel serverLevel) {
+    public static void onLevelTick(LevelTickEvent.Post event) {
+        if (!event.getLevel().isClientSide()) {
+            if (event.getLevel() instanceof ServerLevel serverLevel) {
                 HallBiomeProcessor.processBatch(serverLevel);
                 tickLeafCascades(serverLevel);
             }

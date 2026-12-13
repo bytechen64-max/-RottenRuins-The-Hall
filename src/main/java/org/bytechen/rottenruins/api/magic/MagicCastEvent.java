@@ -5,8 +5,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.Event;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.ICancellableEvent;
 import org.bytechen.rottenruins.core.magic.model.UsingType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -19,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
  * 根本不抛、直接返回 {@link CastResult#NO_TARGET}。取消后 {@code MagicHandle} 返回
  * {@link CastResult#CANCELLED}。想"释放之后"做事请用 {@link Post}。</p>
  */
-public class MagicCastEvent extends Event {
+public class MagicCastEvent extends Event implements ICancellableEvent {
 
     private final ServerPlayer caster;
     private final ItemStack spell;
@@ -103,10 +104,7 @@ public class MagicCastEvent extends Event {
         this.manaCost = Math.max(0, manaCost);
     }
 
-    @Override
-    public boolean isCancelable() {
-        return true;
-    }
+    // 1.20.1: isCancelable()=false（本意不可取消）；21.1 无取消 API，语义一致
 
     /**
      * 释放<b>已成功</b>之后抛出，用来挂"后续逻辑"。
@@ -181,7 +179,7 @@ public class MagicCastEvent extends Event {
         }
 
         public void post() {
-            MinecraftForge.EVENT_BUS.post(this);
+            NeoForge.EVENT_BUS.post(this);
         }
     }
 }

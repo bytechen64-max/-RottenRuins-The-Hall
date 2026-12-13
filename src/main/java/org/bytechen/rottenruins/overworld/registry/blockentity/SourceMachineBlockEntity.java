@@ -131,16 +131,16 @@ public final class SourceMachineBlockEntity extends BlockEntity implements World
     @Override public void clearContent() { items.clear(); progress=0; setChanged(); }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
+    protected void saveAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
         tag.putInt("Frequency",fc); tag.putInt("Bandwidth",bandwidth); tag.putInt("Gain",gain); tag.putBoolean("Negative",negative);
         tag.putInt("Progress",progress); tag.putInt("Target",target==null?0:target.ordinal()+1);
-        ContainerHelper.saveAllItems(tag,items);
+        ContainerHelper.saveAllItems(tag, items, registries);
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    public void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         if (tag.contains("Frequency")) {
             fc=Math.max(0,Math.min(100,tag.getInt("Frequency")));
             bandwidth=Math.max(0,Math.min(100,tag.getInt("Bandwidth")));
@@ -151,6 +151,6 @@ public final class SourceMachineBlockEntity extends BlockEntity implements World
         int stored=tag.getInt("Target"); target=stored>0 && stored<=ElementBand.values().length?ElementBand.values()[stored-1]:null;
         // 载入后必须重新验证线路，不能沿用存档中的工作状态。
         filterStatus=0;
-        ContainerHelper.loadAllItems(tag,items);
+        ContainerHelper.loadAllItems(tag, items, registries);
     }
 }

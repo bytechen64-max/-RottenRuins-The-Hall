@@ -1,6 +1,7 @@
 package org.bytechen.rottenruins.overworld.crafting;
 
 import com.google.gson.JsonObject;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -8,7 +9,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -57,8 +59,12 @@ public record CraftIngredient(@Nullable Item item, @Nullable TagKey<Item> tag, @
         if (nbt == null || nbt.isEmpty()) {
             return true;
         }
-        CompoundTag actual = stack.getTag();
-        return actual != null && contains(actual, nbt);
+        // 1.21.1：ItemStack#getTag() 已删。CUSTOM_DATA 组件持有的 CompoundTag 就是
+        // 旧 getTag() 的等价物（原版自身数据已迁入强类型组件，CUSTOM_DATA 是"自定义 NBT"的归宿）。
+        // 语义不变：仍交给下面的 contains(actual, wanted) 做**逐键子集匹配**；
+        // 不换成 CustomData.matches/contains（那是整棵标签的等价比较，会破坏子集语义）。
+        CompoundTag actual = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        return contains(actual, nbt);
     }
 
     /** 仅用于展示（标签取注册表里第一个符合的物品）。 */
@@ -67,12 +73,12 @@ public record CraftIngredient(@Nullable Item item, @Nullable TagKey<Item> tag, @
         if (item != null) {
             ItemStack stack = new ItemStack(item);
             if (nbt != null && !nbt.isEmpty()) {
-                stack.setTag(nbt.copy());
+                CustomData.set(DataComponents.CUSTOM_DATA, stack, nbt.copy());
             }
             return stack;
         }
         if (tag != null) {
-            for (Item candidate : ForgeRegistries.ITEMS.getValues()) {
+            for (Item candidate : BuiltInRegistries.ITEM) {
                 ItemStack stack = new ItemStack(candidate);
                 if (stack.is(tag)) {
                     return stack;
@@ -86,7 +92,7 @@ public record CraftIngredient(@Nullable Item item, @Nullable TagKey<Item> tag, @
     public JsonObject toJson() {
         JsonObject json = new JsonObject();
         if (item != null) {
-            json.addProperty("item", String.valueOf(ForgeRegistries.ITEMS.getKey(item)));
+            json.addProperty("item", String.valueOf(BuiltInRegistries.ITEM.getKey(item)));
         } else {
             json.addProperty("tag", Objects.requireNonNull(tag).location().toString());
         }
@@ -107,12 +113,12 @@ public record CraftIngredient(@Nullable Item item, @Nullable TagKey<Item> tag, @
             }
         }
         if (json.has("tag")) {
-            ResourceLocation id = new ResourceLocation(json.get("tag").getAsString());
+            ResourceLocation id = ResourceLocation.parse(json.get("tag").getAsString());
             return new CraftIngredient(null, TagKey.create(Registries.ITEM, id), nbt);
         }
         if (json.has("item")) {
-            ResourceLocation id = new ResourceLocation(json.get("item").getAsString());
-            Item found = ForgeRegistries.ITEMS.getValue(id);
+            ResourceLocation id = ResourceLocation.parse(json.get("item").getAsString());
+            Item found = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
             if (found == null) {
                 throw new com.google.gson.JsonParseException("未知物品：" + id);
             }
@@ -135,7 +141,7 @@ public record CraftIngredient(@Nullable Item item, @Nullable TagKey<Item> tag, @
     @Override
     public String toString() {
         String base = item != null
-                ? String.valueOf(ForgeRegistries.ITEMS.getKey(item))
+                ? String.valueOf(BuiltInRegistries.ITEM.getKey(item))
                 : "#" + Objects.requireNonNull(tag).location();
         return nbt == null || nbt.isEmpty() ? base : base + nbt;
     }

@@ -22,7 +22,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -43,8 +43,10 @@ public final class BlockMaskOverlayRenderer {
     private static final int VERTEX_STRIDE = 8;
 
     /** BLOCK 顶点格式里 UV0 的起始 int 下标：position(3) + color(1) = 4。 */
+    private static final int UV_OFFSET = 4;
 
     /** 探测模型 quad 用的固定种子，避免每帧随机数导致 quad 顺序不稳定。 */
+    private static final long QUAD_SEED = 42L;
 
     /** 已提示过的问题，避免每帧刷屏。资源重载时由 {@link #resetWarnings()} 清空。 */
     private static final Set<String> WARNED = new HashSet<>();
@@ -95,9 +97,9 @@ public final class BlockMaskOverlayRenderer {
     private static List<BakedQuad> collectQuads(BakedModel model, @Nullable BlockState state) {
         List<BakedQuad> quads = new ArrayList<>(7);
         for (Direction direction : Direction.values()) {
-            quads.addAll(model.getQuads(state, direction, RandomSource.create(42L)));
+            quads.addAll(model.getQuads(state, direction, RandomSource.create(QUAD_SEED)));
         }
-        quads.addAll(model.getQuads(state, null, RandomSource.create(42L)));
+        quads.addAll(model.getQuads(state, null, RandomSource.create(QUAD_SEED)));
         // putBulkData 需要方向来算法线；无方向的 unculled quad 留到后续版本再支持。
         quads.removeIf(quad -> quad.getDirection() == null);
         return quads;
@@ -157,7 +159,7 @@ public final class BlockMaskOverlayRenderer {
             for (BakedQuad quad : quads) {
                 // 7 参数版 putBulkData：rgb 固定白，alpha 恒 1；UV/位置/法线/光贴图取 quad 自身。
                 consumer.putBulkData(pose, remapUvToMask(quad, mask),
-                        1.0F, 1.0F, 1.0F, light, overlay);
+                        1.0F, 1.0F, 1.0F, 1.0F, light, overlay);
             }
 
             // 每层单独 flush：uniform 在 endBatch -> apply() 才真正上传，攒着会让后一层盖掉前一层。
@@ -184,7 +186,7 @@ public final class BlockMaskOverlayRenderer {
         int[] src = quad.getVertices();
         int[] dst = src.clone();
         for (int v = 0; v < 4; v++) {
-            int uv = v * VERTEX_STRIDE + 4;
+            int uv = v * VERTEX_STRIDE + UV_OFFSET;
             float u = Float.intBitsToFloat(dst[uv]);
             float w = Float.intBitsToFloat(dst[uv + 1]);
             float localU = (u - su0) / suSpan;
@@ -201,12 +203,12 @@ public final class BlockMaskOverlayRenderer {
     private static final Set<String> LOGGED = new HashSet<>();
 
     private static String blockId(BlockState state) {
-        ResourceLocation key = ForgeRegistries.BLOCKS.getKey(state.getBlock());
+        ResourceLocation key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         return key == null ? String.valueOf(state.getBlock()) : key.toString();
     }
 
     private static String itemId(ItemStack stack) {
-        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.getItem());
         return key == null ? String.valueOf(stack.getItem()) : key.toString();
     }
 

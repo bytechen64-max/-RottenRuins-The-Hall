@@ -3,18 +3,19 @@ package org.bytechen.rottenruins.platform.forge.magic;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.platform.forge.magic.network.MagicSync;
 import org.bytechen.rottenruins.gameplay.magic.inventory.SpellInventory;
 import org.bytechen.rottenruins.gameplay.magic.inventory.PlayerSpellInventories;
 import org.bytechen.rottenruins.gameplay.magic.state.ManaAccount;
-import org.bytechen.rottenruins.overworld.registry.CapabilityRegistry;
+import org.bytechen.rottenruins.platform.forge.infection.attachment.Attachments;
 import org.bytechen.rottenruins.overworld.registry.capability.anomaly.AnomalyCapability;
 import org.bytechen.rottenruins.overworld.registry.capability.threat.ThreatCapability;
 import org.bytechen.rottenruins.gameplay.magic.casting.MagicHandle;
@@ -36,7 +37,7 @@ import org.bytechen.rottenruins.gameplay.magic.casting.MagicHandle;
  * <p>只推进冷却倒计时用于显示。<b>不</b>回蓝、<b>不</b>驱逐物品、<b>不</b>标脏 ——
  * 客户端那份法力与槽位永远只是服务端推过来的镜像，一切判定以服务端为准。</p>
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class MagicEventHandlers {
 
     private MagicEventHandlers() {
@@ -46,7 +47,7 @@ public final class MagicEventHandlers {
      * 每 tick：服务端回蓝 + 冷却 + 推送；客户端只做冷却倒计时。
      */
     @SubscribeEvent
-    public static void onLivingTick(LivingEvent.LivingTickEvent event) {
+    public static void onLivingTick(EntityTickEvent.Post event) {
         if (!(event.getEntity() instanceof Player player)) {
             return;
         }
@@ -182,8 +183,7 @@ public final class MagicEventHandlers {
             return;
         }
         Player original = event.getOriginal();
-        original.reviveCaps();
-        try {
+        {
             SpellInventory oldPool = MagicHandle.getPool(original);
             SpellInventory newPool = MagicHandle.getPool(event.getEntity());
             if (oldPool != null && newPool != null) {
@@ -196,21 +196,21 @@ public final class MagicEventHandlers {
                 newMana.setMana(oldMana.getMana());
             }
 
-            AnomalyCapability oldAnomaly = original.getCapability(CapabilityRegistry.ANOMALY_CAP).orElse(null);
-            AnomalyCapability newAnomaly = event.getEntity().getCapability(CapabilityRegistry.ANOMALY_CAP).orElse(null);
-            if (oldAnomaly != null && newAnomaly != null) {
+            // 1.21.1：能力 → 附件（ANOMALY/THREAT 都带 copyOnDeath，这里再做一次幂等复制，
+            // 覆盖「换维度/Clone 生成新实体」与 1.20.1 存档迁移两种场景；存档字节不变）
+            AnomalyCapability oldAnomaly = original.getData(Attachments.ANOMALY);
+            AnomalyCapability newAnomaly = event.getEntity().getData(Attachments.ANOMALY);
+            if (oldAnomaly != newAnomaly) {
                 newAnomaly.deserializeNBT(oldAnomaly.serializeNBT());
             }
 
             if (!event.isWasDeath()) {
-                ThreatCapability oldThreat = original.getCapability(CapabilityRegistry.THREAT_CAP).orElse(null);
-                ThreatCapability newThreat = event.getEntity().getCapability(CapabilityRegistry.THREAT_CAP).orElse(null);
-                if (oldThreat != null && newThreat != null) {
+                ThreatCapability oldThreat = original.getData(Attachments.THREAT);
+                ThreatCapability newThreat = event.getEntity().getData(Attachments.THREAT);
+                if (oldThreat != newThreat) {
                     newThreat.setThreatPoints(oldThreat.getThreatPoints());
                 }
             }
-        } finally {
-            original.invalidateCaps();
         }
     }
 

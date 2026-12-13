@@ -12,6 +12,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 /**
  * 实现此接口的武器即可获得低版本（1.8 式）右键格挡：接口即能力，事件层只做 {@code instanceof}，无需注册。
@@ -59,8 +60,8 @@ public interface IBlockingWeapon {
      * 在 {@code renderArmWithItem} 的 HEAD 就 cancel 了；唯一副作用是 HUD 会显示原版盾牌图标。</p>
      */
     static boolean handlesShieldBlockAction(ItemStack stack,
-                                            net.minecraftforge.common.ToolAction action) {
-        if (action != net.minecraftforge.common.ToolActions.SHIELD_BLOCK) return false;
+                                            net.neoforged.neoforge.common.ItemAbility ability) {
+        if (ability != net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK) return false;
         return stack != null && !stack.isEmpty();
     }
 
@@ -118,14 +119,14 @@ public interface IBlockingWeapon {
                     "[IBlockingWeapon] {} 的 getUseAnimation() 返回 {}，不是 NONE。"
                             + "1.20 对 BLOCK 会走盾牌分支（隐藏手臂 + 画盾模型），武器会整个消失；"
                             + "请改成 UseAnim.NONE 再由客户端混入套格挡姿态。",
-                    net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(item), anim);
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item), anim);
         }
-        if (item.getUseDuration(stack) < 3600) {
+        if (item.getUseDuration(stack, player) < 3600) {
             org.slf4j.LoggerFactory.getLogger("org.bytechen.rottenruins").warn(
                     "[IBlockingWeapon] {} 的 getUseDuration() 只有 {}，格挡是"
                             + "\"按住直到松开\"，建议返回 IBlockingWeapon.BLOCK_USE_DURATION(72000)。",
-                    net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(item),
-                    item.getUseDuration(stack));
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item),
+                    item.getUseDuration(stack, player));
         }
     }
 

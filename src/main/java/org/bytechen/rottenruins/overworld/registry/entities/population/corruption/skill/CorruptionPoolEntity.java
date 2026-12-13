@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.overworld.registry.entities.population.corruption.skill;
 
+import org.jetbrains.annotations.Nullable;
+
 import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionEffects;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -22,7 +24,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -188,7 +189,7 @@ public class CorruptionPoolEntity extends Entity {
 
             if (hit) {
                 target.addEffect(new MobEffectInstance(
-                        CorruptionEffects.CORRUPTION.get(), 60, 0, false, true));
+                        CorruptionEffects.CORRUPTION, 60, 0, false, true));
             }
         }
     }
@@ -259,12 +260,12 @@ public class CorruptionPoolEntity extends Entity {
     // 同步数据 / 存档
 
     @Override
-    public void defineSynchedData() {
-        this.entityData.define(OWNER_UUID, Optional.empty());
-        this.entityData.define(RADIUS, 3.0F);
-        this.entityData.define(LIFETIME, 160);
-        this.entityData.define(DAMAGE, 4.0F);
-        this.entityData.define(INTERVAL, 20);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(OWNER_UUID, Optional.empty());
+        builder.define(RADIUS, 3.0F);
+        builder.define(LIFETIME, 160);
+        builder.define(DAMAGE, 4.0F);
+        builder.define(INTERVAL, 20);
     }
 
     @Override
@@ -292,8 +293,4 @@ public class CorruptionPoolEntity extends Entity {
         tag.putInt("DamageTimer", damageTimer);
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this);
-    }
 }

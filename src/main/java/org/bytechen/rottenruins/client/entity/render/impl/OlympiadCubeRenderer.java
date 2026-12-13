@@ -3,6 +3,7 @@ package org.bytechen.rottenruins.client.entity.render.impl;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
@@ -22,6 +23,7 @@ import org.lwjgl.opengl.GL11;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 /**
  * <b>奥数立方</b>的渲染器 —— 和寂寒白日那颗三棱锥同一套画法：<b>只画棱</b>、
@@ -50,6 +52,7 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
             ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
     /** 飞行阶段的外接球半径（格）—— 与寂寒白日那颗三棱锥同量级。 */
+    private static final float FLY_RADIUS = 0.25f;
 
     /** 辉光层棱宽（格，半宽）；展开后按比例放大。 */
     private static final float GLOW_HALF_WIDTH = 0.026f;
@@ -71,18 +74,24 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
     private static final float SPIN_DEG_PER_SECOND = 140.0f;
 
     /** 展开后每秒自转角度（度）—— 慢下来，读作"领域"而不是"陀螺"。 */
+    private static final float EXPANDED_SPIN_DEG_PER_SECOND = 18.0f;
 
     // ── 拖尾 ──
 
     /** 拖尾辉光层半宽（格）：比立方体的棱粗一截，形成"光晕尾巴"。 */
+    private static final float TRAIL_GLOW_HALF_WIDTH = 0.055f;
 
     /** 拖尾芯层半宽（格）。 */
+    private static final float TRAIL_CORE_HALF_WIDTH = 0.018f;
 
     /** 拖尾辉光层不透明度。 */
+    private static final float TRAIL_GLOW_ALPHA = 0.30f;
 
     /** 拖尾芯层不透明度。 */
+    private static final float TRAIL_CORE_ALPHA = 0.75f;
 
     /** 兜底直尾的长度（格）：只在刚发射、还没攒到轨迹采样的那 1~2 tick 用。 */
+    private static final float FALLBACK_TRAIL_LENGTH = 0.9f;
 
     // ── 正二十面体的顶点（必须声明在 ICO_EDGES 之前） ──
     //
@@ -142,7 +151,7 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
         float fieldAge = expanded ? entity.getExpandAge(partialTick) : 0.0f;
         float openness = expanded ? OlympiadFieldTimeline.openness(fieldAge) : 0.0f;
         float opacity = expanded ? OlympiadFieldTimeline.opacity(fieldAge) : 1.0f - burstT * burstT;
-        float radius = Mth.lerp(openness, 0.25f, (float) OlympiadCubeEntity.EXPAND_RADIUS) * burstScale;
+        float radius = Mth.lerp(openness, FLY_RADIUS, (float) OlympiadCubeEntity.EXPAND_RADIUS) * burstScale;
         // 棱宽<b>不随尺寸变化</b>：展开到 8 格时棱还是飞行时那么细。
         // 按比例放大的话 3 格→8 格的场会出现几十格长、几十厘米粗的光柱，糊满屏幕。
 
@@ -151,7 +160,7 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
         double startSeconds = entity.getExpandStartTime() / 20.0d;
         float spin = (float) Math.toRadians(expanded
                 ? startSeconds * SPIN_DEG_PER_SECOND + fieldRotation(fieldAge,
-                        SPIN_DEG_PER_SECOND, 18.0f)
+                        SPIN_DEG_PER_SECOND, EXPANDED_SPIN_DEG_PER_SECOND)
                 : seconds * SPIN_DEG_PER_SECOND);
         float tilt = (float) Math.toRadians(expanded
                 ? startSeconds * 37.0d + fieldRotation(fieldAge, 37.0f, 6.0f)
@@ -164,7 +173,6 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
                 ? unfoldingPanels(radius, spin, tilt, unfolding) : null;
 
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
 
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
@@ -175,54 +183,55 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
         poseStack.pushPose();
-        poseStack.translate(0.0d, entity.getBbHeight() * 0.5d, 0.0d);
-        Matrix4f matrix = poseStack.last().pose();
+        try {
+            poseStack.translate(0.0d, entity.getBbHeight() * 0.5d, 0.0d);
+            Matrix4f matrix = poseStack.last().pose();
 
-        float phase = expanded ? OlympiadFieldTimeline.pulsePhase(fieldAge) : -1.0f;
-        float beat = phase >= 0.0f ? (float) Math.pow(1.0f - phase, 3) : 0.0f;
-        float pulse = (expanded ? 0.7f + 0.3f * beat
-                : 0.75f + 0.25f * (float) Math.sin(seconds * 3.0d)) * opacity;
+            float phase = expanded ? OlympiadFieldTimeline.pulsePhase(fieldAge) : -1.0f;
+            float beat = phase >= 0.0f ? (float) Math.pow(1.0f - phase, 3) : 0.0f;
+            float pulse = (expanded ? 0.7f + 0.3f * beat
+                    : 0.75f + 0.25f * (float) Math.sin(seconds * 3.0d)) * opacity;
 
-        // ① 拖尾（画在棱线之前，让立方体压在拖尾上）
-        if (!expanded && !bursting) {
-            renderTrail(buffer, tesselator, poseStack, entity, partialTick);
-        }
-
-        // ② 辉光层
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        for (int[] edge : edges) {
-            emitEdge(buffer, matrix, vertices[edge[0]], vertices[edge[1]],
-                    GLOW_HALF_WIDTH, GLOW_R, GLOW_G, GLOW_B, 0.40f * pulse * (1.0f - unfolding));
-        }
-        emitPanels(buffer, matrix, panels, GLOW_HALF_WIDTH,
-                GLOW_R, GLOW_G, GLOW_B, 0.40f * pulse * unfolding);
-        if (expanded) {
-            // 展开态补三圈纬线：读作张开的领域，而不是一颗大石头
-            emitLatitudeRings(buffer, matrix, radius, 0.35f * pulse * openness);
-            if (phase >= 0.0f) {
-                // A readable sweep travels from the center to the field boundary each beat.
-                emitLatitudeRings(buffer, matrix, radius * (0.12f + 0.88f * phase),
-                        0.5f * (1.0f - phase) * opacity);
+            // ① 拖尾（画在棱线之前，让立方体压在拖尾上）
+            if (!expanded && !bursting) {
+                renderTrail(tesselator, poseStack, entity, partialTick);
             }
+
+            // ② 辉光层
+            BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            for (int[] edge : edges) {
+                emitEdge(buffer, matrix, vertices[edge[0]], vertices[edge[1]],
+                        GLOW_HALF_WIDTH, GLOW_R, GLOW_G, GLOW_B, 0.40f * pulse * (1.0f - unfolding));
+            }
+            emitPanels(buffer, matrix, panels, GLOW_HALF_WIDTH,
+                    GLOW_R, GLOW_G, GLOW_B, 0.40f * pulse * unfolding);
+            if (expanded) {
+                // 展开态补三圈纬线：读作张开的领域，而不是一颗大石头
+                emitLatitudeRings(buffer, matrix, radius, 0.35f * pulse * openness);
+                if (phase >= 0.0f) {
+                    // A readable sweep travels from the center to the field boundary each beat.
+                    emitLatitudeRings(buffer, matrix, radius * (0.12f + 0.88f * phase),
+                            0.5f * (1.0f - phase) * opacity);
+                }
+            }
+            BufferUploader.drawWithShader(buffer.build());
+
+            // ③ 芯层
+            buffer = tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            for (int[] edge : edges) {
+                emitEdge(buffer, matrix, vertices[edge[0]], vertices[edge[1]],
+                        CORE_HALF_WIDTH, CORE_R, CORE_G, CORE_B, 0.80f * pulse * (1.0f - unfolding));
+            }
+            emitPanels(buffer, matrix, panels, CORE_HALF_WIDTH,
+                    CORE_R, CORE_G, CORE_B, 0.80f * pulse * unfolding);
+            BufferUploader.drawWithShader(buffer.build());
+        } finally {
+            poseStack.popPose();
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableBlend();
         }
-        tesselator.end();
-
-        // ③ 芯层
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        for (int[] edge : edges) {
-            emitEdge(buffer, matrix, vertices[edge[0]], vertices[edge[1]],
-                    CORE_HALF_WIDTH, CORE_R, CORE_G, CORE_B, 0.80f * pulse * (1.0f - unfolding));
-        }
-        emitPanels(buffer, matrix, panels, CORE_HALF_WIDTH,
-                CORE_R, CORE_G, CORE_B, 0.80f * pulse * unfolding);
-        tesselator.end();
-
-        poseStack.popPose();
-
-        RenderSystem.depthMask(true);
-        RenderSystem.enableCull();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -451,7 +460,7 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
      * 不需要镜头方向的公告板计算。辉光层（粗、紫）+ 芯层（细、近白）两层相加
      * 就是"一道发光的细长尾"。</p>
      */
-    private void renderTrail(BufferBuilder buffer, Tesselator tesselator, PoseStack poseStack,
+    private void renderTrail(Tesselator tesselator, PoseStack poseStack,
                              OlympiadCubeEntity entity, float partialTick) {
         Deque<Vec3> trail = entity.getClientTrail();
 
@@ -475,25 +484,22 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
             if (dir.lengthSqr() < 1.0E-6d) {
                 return;
             }
-            points.add(0, dir.normalize().scale(-0.9f));
+            points.add(0, dir.normalize().scale(-FALLBACK_TRAIL_LENGTH));
         }
 
         Matrix4f matrix = poseStack.last().pose();
 
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        emitTrailLayer(buffer, matrix, points, 0.055f,
-                GLOW_R, GLOW_G, GLOW_B, 0.30f);
-        tesselator.end();
+        renderTrailLayer(tesselator, matrix, points, TRAIL_GLOW_HALF_WIDTH,
+                GLOW_R, GLOW_G, GLOW_B, TRAIL_GLOW_ALPHA);
 
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        emitTrailLayer(buffer, matrix, points, 0.018f,
-                CORE_R, CORE_G, CORE_B, 0.75f);
-        tesselator.end();
+        renderTrailLayer(tesselator, matrix, points, TRAIL_CORE_HALF_WIDTH,
+                CORE_R, CORE_G, CORE_B, TRAIL_CORE_ALPHA);
     }
 
     /** 把一条折线发出一层（宽度与亮度按"越新越粗越亮"的平方曲线渐变）。 */
-    private static void emitTrailLayer(BufferBuilder buffer, Matrix4f matrix, List<Vec3> points,
+    private static void renderTrailLayer(Tesselator tesselator, Matrix4f matrix, List<Vec3> points,
                                        float maxHalfWidth, float r, float g, float b, float maxAlpha) {
+        BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         int segments = points.size() - 1;
         for (int i = 0; i < segments; i++) {
             float t0 = i / (float) segments;
@@ -506,6 +512,8 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
             emitTaperedSegment(buffer, matrix, points.get(i), points.get(i + 1), w0, w1,
                     r, g, b, maxAlpha * t0 * t0, maxAlpha * t1 * t1);
         }
+        MeshData mesh = buffer.build();
+        if (mesh != null) BufferUploader.drawWithShader(mesh);
     }
 
     /** 一段拖尾：两片互相垂直的梯形（十字截面），宽度在两端分别是 {@code wa} / {@code wb}。 */
@@ -574,9 +582,9 @@ public class OlympiadCubeRenderer extends EntityRenderer<OlympiadCubeEntity> {
 
     private static void vertex(BufferBuilder buffer, Matrix4f matrix, Vec3 pos,
                                float r, float g, float b, float alpha) {
-        buffer.vertex(matrix, (float) pos.x, (float) pos.y, (float) pos.z)
-                .color(r, g, b, alpha)
-                .endVertex();
+        buffer.addVertex(matrix, (float) pos.x, (float) pos.y, (float) pos.z)
+                .setColor(r, g, b, alpha)
+                ;
     }
 
     @Override

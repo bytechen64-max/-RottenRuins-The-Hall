@@ -1,14 +1,42 @@
 package org.bytechen.rottenruins.platform.forge.story;
 
 import com.google.gson.*;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.bytechen.rottenruins.core.story.StoryRule;
 import org.bytechen.rottenruins.gameplay.story.*;
 import java.util.*;
 
-/** JSON schema validation lives entirely at the Forge resource boundary. */
+/**
+ * JSON schema validation lives entirely at the resource boundary.
+ *
+ * <h3>1.21.1：Component 序列化需要注册表视图</h3>
+ * <p>{@code Component.Serializer.toJson(Component)} / {@code fromJson(JsonElement)} 在 21.1 只剩
+ * <b>两参重载</b>（多一个 {@code HolderLookup.Provider}）—— 因为样式的 {@code font} 等是注册表项，
+ * 序列化必须查表。这里不把 provider 往调用链上一层层加参数（会扩散到 reload 监听器与所有调用点），
+ * 而是由 {@link StoryReloadListener#register} 在数据包重载登记时注入一次：
+ * {@code AddReloadListenerEvent#getRegistryAccess()} 正好是 {@link HolderLookup.Provider} 的实现，
+ * 服务端/客户端重载都有值。未注入前退回 {@link RegistryAccess#EMPTY}（只影响极端早调用，不崩）。</p>
+ */
 public final class StoryJsonLoader {
+
+    /** 数据包重载时注入的注册表视图；默认空视图（永不 null）。 */
+    private static HolderLookup.Provider registries = RegistryAccess.EMPTY;
+
+    /** 由 {@code StoryReloadListener} 在 {@code AddReloadListenerEvent} 里调一次。 */
+    public static void registries(HolderLookup.Provider provider) {
+        if (provider != null) {
+            registries = provider;
+        }
+    }
+
+    /** 当前注册表视图（永不 null）。 */
+    private static HolderLookup.Provider registries() {
+        return registries;
+    }
+
     private StoryJsonLoader() {}
     public static StoryDefinition story(ResourceLocation id, JsonObject json) {
         fields(json, "enabled", "font", "timing", "pause_when_unseen", "conflict", "priority", "placement",
@@ -27,14 +55,14 @@ public final class StoryJsonLoader {
                 JsonObject page = object(value, "page");
                 fields(page, "text", "font", "placement", "shadow", "entry_speed", "exit_speed", "hold_ticks", "duration_ticks", "recapture_anchor");
                 require(page.has("text"), "text: required Component");
-                Component text = Component.Serializer.fromJson(page.get("text"));
+                Component text = Component.Serializer.fromJson(page.get("text"), registries());
                 require(text != null && !text.getString().isBlank(), "text: expected nonempty Component");
-                String encoded = Component.Serializer.toJson(text);
+                String encoded = Component.Serializer.toJson(text, registries());
                 require(encoded.length() <= StoryText.MAX_TEXT_LENGTH, "text: exceeds 4096 characters of Component JSON");
                 JsonObject combined = json.deepCopy();
                 page.entrySet().forEach(entry -> combined.add(entry.getKey(), entry.getValue()));
                 ResourceLocation font = combined.has("font") ? font(string(combined, "font", "")) : null;
-                if (font != null) require(Component.Serializer.toJson(text.copy().withStyle(style -> style.withFont(font))).length()
+                if (font != null) require(Component.Serializer.toJson(text.copy().withStyle(style -> style.withFont(font)), registries()).length()
                         <= StoryText.MAX_TEXT_LENGTH, "text: Component with font exceeds 4096 characters");
                 JsonObject placement = json.has("placement") ? object(json.get("placement"), "placement").deepCopy() : new JsonObject();
                 if (page.has("placement")) object(page.get("placement"), "placement").entrySet()

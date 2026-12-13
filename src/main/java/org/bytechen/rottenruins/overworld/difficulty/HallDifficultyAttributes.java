@@ -6,36 +6,37 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.server.ServerStartedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.api.infection.IInfectedEntity;
 import org.bytechen.rottenruins.gameplay.infection.difficulty.DifficultyHelper;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.UUID;
 import org.bytechen.rottenruins.overworld.registry.entities.base.RottenFaction;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 难度倍率的施加点：按当前难度给王庭生物挂最大生命值 / 攻击伤害的 {@link AttributeModifier}。
- * 不烤进 {@code createAttributes}（属性表全服只有一份，难度按存档走 → 存档会互相污染）；固定 UUID 使重复施加
+ * 不烤进 {@code createAttributes}（属性表全服只有一份，难度按存档走 → 存档会互相污染）；固定 ResourceLocation 使重复施加
  * 只覆盖不叠加、切难度可精准摘除；改 MAX_HEALTH 前后按比例还原血量（原版只向上钳，满血怪会显示成被打残）。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class HallDifficultyAttributes {
 
-    public static final UUID HEALTH_MODIFIER_ID =
-            UUID.fromString("8f2a5c41-6d3e-4b97-a1c8-5e40f7b93d12");
-
-    public static final UUID DAMAGE_MODIFIER_ID =
-            UUID.fromString("1c7b9e04-3a52-4d8f-b6e1-72d9c4a05f38");
-
+    /** 修饰符 id（1.21.1 第一参由 UUID 改为 ResourceLocation，语义仍是稳定唯一标识）。 */
+    public static final ResourceLocation HEALTH_MODIFIER_ID =
+            ResourceLocation.fromNamespaceAndPath("rotten_ruins", "hall_difficulty/health");
+    /** 修饰符 id（同上）。 */
+    public static final ResourceLocation DAMAGE_MODIFIER_ID =
+            ResourceLocation.fromNamespaceAndPath("rotten_ruins", "hall_difficulty/damage");
     /**
      * 「本实体身上已施加的难度档案」持久化键，格式 {@code <档位>@<生命倍率>/<伤害倍率>}（如 {@code normal@1.5/1.5}）。
      * 倍率一起记：倍率是配置项，只存档位会让"改了配置只有新刷的怪生效"，存档不一致时进场自动重算。
@@ -62,7 +63,7 @@ public final class HallDifficultyAttributes {
         if (entity.level().isClientSide()) return;
         if (!isScaledCreature(entity)) return;
 
-        CompoundTag data = entity.getPersistentData();
+        CompoundTag data = org.bytechen.rottenruins.event.impl.PersistentItemData.get(entity);
 
         DifficultyScaleProfile.Tier currentTier = DifficultyScaleProfile.tierOf(
                 HallDifficultyEventHandler.getCurrentDifficulty());
@@ -132,7 +133,7 @@ public final class HallDifficultyAttributes {
         boolean hadHealth = oldMax > 0.0F && !Float.isNaN(oldMax);
         float ratio = hadHealth ? entity.getHealth() / oldMax : 1.0F;
 
-        setModifier(instance, HEALTH_MODIFIER_ID, "hall_difficulty_health", scale);
+        setModifier(instance, HEALTH_MODIFIER_ID, scale);
 
         float newMax = entity.getMaxHealth();
         if (!hadHealth || Float.isNaN(ratio)) return;
@@ -149,20 +150,20 @@ public final class HallDifficultyAttributes {
         AttributeInstance instance = entity.getAttribute(Attributes.ATTACK_DAMAGE);
         if (instance == null) return;
 
-        setModifier(instance, DAMAGE_MODIFIER_ID, "hall_difficulty_damage", scale);
+        setModifier(instance, DAMAGE_MODIFIER_ID, scale);
     }
 
     /**
-     * 把固定 UUID 的修饰符设成指定倍率：{@code MULTIPLY_BASE} 下 最终值 = 基础值 × (1 + amount)，
+     * 把固定 UUID 的修饰符设成指定倍率：{@code ADD_MULTIPLIED_BASE} 下 最终值 = 基础值 × (1 + amount)，
      * 所以取 {@code amount = scale - 1}。用乘法而非 ADDITION：倍率是相对该生物自身基础值定义的。
      */
-    private static void setModifier(AttributeInstance instance, UUID id, String name, float scale) {
+    private static void setModifier(AttributeInstance instance, ResourceLocation id, float scale) {
         AttributeModifier existing = instance.getModifier(id);
         if (existing != null) {
             instance.removeModifier(existing);
         }
         instance.addPermanentModifier(
-                new AttributeModifier(id, name, scale - 1.0D, AttributeModifier.Operation.MULTIPLY_BASE));
+                new AttributeModifier(id, scale - 1.0D, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
     }
 
     /**
@@ -174,7 +175,7 @@ public final class HallDifficultyAttributes {
                 || needsModifier(entity, Attributes.ATTACK_DAMAGE, DAMAGE_MODIFIER_ID);
     }
 
-    private static boolean needsModifier(LivingEntity entity, Attribute attribute, UUID id) {
+    private static boolean needsModifier(LivingEntity entity, Holder<Attribute> attribute, ResourceLocation id) {
         AttributeInstance instance = entity.getAttribute(attribute);
         return instance != null && instance.getModifier(id) == null;
     }
@@ -211,7 +212,7 @@ public final class HallDifficultyAttributes {
 
     private static void writeApplied(LivingEntity entity, DifficultyScaleProfile.Tier tier,
                                      DifficultyScaleProfile profile) {
-        entity.getPersistentData().putString(APPLIED_TIER_KEY,
+        org.bytechen.rottenruins.event.impl.PersistentItemData.get(entity).putString(APPLIED_TIER_KEY,
                 tier.wireName() + MARKER_SEPARATOR + profile.healthScale() + "/" + profile.damageScale());
     }
 

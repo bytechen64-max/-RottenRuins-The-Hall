@@ -13,7 +13,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -63,7 +63,7 @@ public final class MaskLayerLateRenderQueue {
         // 都回放会按错的投影盖回画面（一手变体是 NO_DEPTH_TEST，会直接压在最上层）。
         // 同一帧内只保留最后一条（Iris 帧序里手部那遍在后）；键含物品自身 pose，
         // 地上两把同款但位置不同的剑不会被误合并。
-        ResourceLocation item = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        ResourceLocation item = BuiltInRegistries.ITEM.getKey(stack.getItem());
         String key = RenderSystem.getShaderGameTime() + "|" + item + "|"
                 + context + "|" + pose.pose().hashCode();
         for (int i = ENTRIES.size() - 1; i >= 0; i--) {
@@ -109,8 +109,8 @@ public final class MaskLayerLateRenderQueue {
 
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         Matrix4f previousProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
-        PoseStack modelViewStack = RenderSystem.getModelViewStack();
-        modelViewStack.pushPose();
+        org.joml.Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
+        modelViewStack.pushMatrix();
 
         try {
             LateOutlineRenderState.prepareMainTargetPass();
@@ -124,7 +124,7 @@ public final class MaskLayerLateRenderQueue {
                 }
 
                 // 还原入队时的矩阵：此刻的 modelView/projection 与当初画该物品时毫无关系。
-                modelViewStack.last().pose().set(entry.modelView());
+                modelViewStack.set(entry.modelView());
                 RenderSystem.applyModelViewMatrix();
                 RenderSystem.setProjectionMatrix(new Matrix4f(entry.projection()),
                         VertexSorting.DISTANCE_TO_ORIGIN);
@@ -141,7 +141,7 @@ public final class MaskLayerLateRenderQueue {
             }
         } finally {
             RenderSystem.setProjectionMatrix(previousProjection, VertexSorting.DISTANCE_TO_ORIGIN);
-            modelViewStack.popPose();
+            modelViewStack.popMatrix();
             RenderSystem.applyModelViewMatrix();
             LateOutlineRenderState.finishMainTargetPass();
 

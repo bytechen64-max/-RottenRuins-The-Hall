@@ -2,7 +2,6 @@ package org.bytechen.rottenruins.content.magic;
 
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -13,6 +12,7 @@ import net.minecraft.world.level.Level;
 import org.bytechen.rottenruins.gameplay.magic.spell.IMagicBaseItem;
 import org.bytechen.rottenruins.core.magic.model.MagicType;
 import org.bytechen.rottenruins.content.magic.base.StaffBase;
+import org.bytechen.rottenruins.utils.ItemData;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,19 +47,18 @@ public class WandItem extends StaffBase implements org.bytechen.rottenruins.game
 
     @Override public void onCastComplete(net.minecraft.server.level.ServerPlayer player,
                                           InteractionHand hand, ItemStack stack) {
-        if (capacity > 0) stack.hurtAndBreak(1, player, holder -> holder.broadcastBreakEvent(hand));
+        if (capacity > 0) stack.hurtAndBreak(1, player, hand == InteractionHand.MAIN_HAND ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
     }
 
 
     public int mana(@NotNull ItemStack stack) {
         if (capacity == 0) return 0;
-        CompoundTag tag = stack.getTag();
-        return tag == null || !tag.contains(MANA_TAG)
-                ? capacity : Math.max(0, Math.min(capacity, tag.getInt(MANA_TAG)));
+        // 1.21.1：读 CUSTOM_DATA 后立刻转 int，缺省就是满魔能（与原 NBT 语义逐字对齐）
+        return Math.max(0, Math.min(capacity, ItemData.getInt(stack, MANA_TAG, capacity)));
     }
 
     public void setMana(@NotNull ItemStack stack, int amount) {
-        stack.getOrCreateTag().putInt(MANA_TAG, Math.max(0, Math.min(capacity, amount)));
+        ItemData.setInt(stack, MANA_TAG, Math.max(0, Math.min(capacity, amount)));
     }
 
     public boolean usesReserve(@NotNull IMagicBaseItem spell) {
@@ -80,9 +79,9 @@ public class WandItem extends StaffBase implements org.bytechen.rottenruins.game
     public int getEnchantmentValue() { return 15; }
 
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @Nullable Level level,
+    public void appendHoverText(@NotNull ItemStack stack, @NotNull Item.TooltipContext context,
                                 @NotNull List<Component> lines, @NotNull TooltipFlag flag) {
-        super.appendHoverText(stack, level, lines, flag);
+        super.appendHoverText(stack, context, lines, flag);
         if (capacity > 0) {
             lines.add(Component.translatable("tooltip.rotten_ruins.wand_mana", mana(stack), capacity)
                     .withStyle(ChatFormatting.AQUA));
@@ -93,11 +92,11 @@ public class WandItem extends StaffBase implements org.bytechen.rottenruins.game
     public static void empty(@NotNull Player player, @NotNull InteractionHand hand,
                              @NotNull ItemStack original, @NotNull Item emptyItem) {
         ItemStack blank = new ItemStack(emptyItem);
-        if (original.hasTag()) {
-            CompoundTag tag = original.getTag().copy();
-            tag.remove(MANA_TAG);
-            blank.setTag(tag);
-        }
+        // 1.21：附魔/名称/自定义数据都已组件化。用 ItemData.copyRetained 逐项搬显式组件
+        // （等价 1.20.1 的「拷整份 NBT」），不用 applyComponents —— 它会把源物品的默认
+        // TOOL / ATTRIBUTE_MODIFIERS 一并盖过来，让空杖继承法杖的攻击力与挖掘速度。
+        ItemData.copyRetained(original, blank);
+        ItemData.remove(blank, MANA_TAG);
         blank.setDamageValue(original.getDamageValue());
         player.setItemInHand(hand, blank);
     }

@@ -11,10 +11,10 @@ import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.util.Mth;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.joml.Matrix4f;
 import org.bytechen.rottenruins.client.entity.render.impl.ShockwaveRenderer;
@@ -23,16 +23,18 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 陨石砸中时的动漫冲击帧全屏屏效（rendertype_meteor_screen）：一整屏四边形，
  * 临时把投影换成 0..1 像素空间正交，挂在 AFTER_LEVEL 末尾绘制。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class MeteorScreenEffect {
 
     private MeteorScreenEffect() {}
 
+    private static final long DURATION_MS = 1900L;
     private static long startMillis = Long.MIN_VALUE;
     private static float seed;
     /** 爆炸点（世界坐标）：屏效的扩散中心由它投影得到。 */
@@ -49,7 +51,7 @@ public final class MeteorScreenEffect {
     public static float intensity() {
         if (startMillis == Long.MIN_VALUE) return 0f;
         long age = System.currentTimeMillis() - startMillis;
-        if (age < 0 || age > 1900L) {
+        if (age < 0 || age > DURATION_MS) {
             startMillis = Long.MIN_VALUE;
             return 0f;
         }
@@ -109,13 +111,12 @@ public final class MeteorScreenEffect {
             setUniform(sh, "uCenterValid", 1f);
 
             Matrix4f identity = new Matrix4f();
-            BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-            buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            buffer.vertex(identity, 0f, 0f, 0f).color(1f, 1f, 1f, 1f).endVertex();
-            buffer.vertex(identity, 0f, 1f, 0f).color(1f, 1f, 1f, 1f).endVertex();
-            buffer.vertex(identity, 1f, 1f, 0f).color(1f, 1f, 1f, 1f).endVertex();
-            buffer.vertex(identity, 1f, 0f, 0f).color(1f, 1f, 1f, 1f).endVertex();
-            BufferUploader.drawWithShader(buffer.end());
+            BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            buffer.addVertex(identity, 0f, 0f, 0f).setColor(1f, 1f, 1f, 1f);
+            buffer.addVertex(identity, 0f, 1f, 0f).setColor(1f, 1f, 1f, 1f);
+            buffer.addVertex(identity, 1f, 1f, 0f).setColor(1f, 1f, 1f, 1f);
+            buffer.addVertex(identity, 1f, 0f, 0f).setColor(1f, 1f, 1f, 1f);
+            BufferUploader.drawWithShader(buffer.build());
         } catch (Throwable t) {
             HallMod.LOGGER.error("[Meteor] 2bit 屏效绘制失败", t);
         } finally {

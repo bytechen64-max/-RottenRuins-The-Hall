@@ -8,8 +8,8 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.RegisterItem;
 
@@ -42,8 +42,9 @@ public final class StructureSpellLootGameTests {
     private static void checkTable(GameTestHelper helper, String chest, Item expected) {
         Set<Item> spells = Set.of(RegisterItem.FIRE_BALL.get(), RegisterItem.TIDAL_PULSE.get(),
                 RegisterItem.BRIAR_SNARE.get(), RegisterItem.SPRINT.get());
-        var table = helper.getLevel().getServer().getLootData()
-                .getLootTable(new ResourceLocation("minecraft", "chests/" + chest));
+        var table = helper.getLevel().getServer().reloadableRegistries()
+                .getLootTable(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,
+                        ResourceLocation.fromNamespaceAndPath("minecraft", "chests/" + chest)));
         var params = new LootParams.Builder(helper.getLevel())
                 .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
                 .create(LootContextParamSets.CHEST);

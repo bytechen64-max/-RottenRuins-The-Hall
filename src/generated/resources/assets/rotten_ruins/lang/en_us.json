@@ -153,7 +153,6 @@
   "entity.rotten_ruins.abnormal_squid": "Abnormal Squid",
   "entity.rotten_ruins.acid_ball": "Acid Ball",
   "entity.rotten_ruins.acid_bolt": "Acid Bolt",
-  "entity.rotten_ruins.anomaly_long_gun_projectile": "Anomaly Slug",
   "entity.rotten_ruins.attacker": "Attacker",
   "entity.rotten_ruins.bearer": "Gestaltomb",
   "entity.rotten_ruins.black_hole": "Black Hole",
@@ -294,7 +293,6 @@
   "item.rotten_ruins.acid_anomaly_extract": "Acid Anomaly Extract",
   "item.rotten_ruins.acid_ball": "Acid Ball",
   "item.rotten_ruins.acid_sac": "Acid Sac",
-  "item.rotten_ruins.anomaly_long_gun": "Anomaly Long Gun",
   "item.rotten_ruins.arcane_step": "Arcane Step",
   "item.rotten_ruins.arcane_step.desc": "Blink to solid ground near your crosshair and gain a short speed boost",
   "item.rotten_ruins.arcane_step.detail.1": "Blink! Young people don't play fair",
@@ -527,8 +525,6 @@
   "magic_type.rotten_ruins.nature": "Nature",
   "magic_type.rotten_ruins.void": "Void",
   "magic_type.rotten_ruins.water": "Water",
-  "message.rotten_ruins.anomaly_long_gun.empty": "Both chambers are empty",
-  "message.rotten_ruins.anomaly_long_gun.full": "Both chambers are full",
   "message.rotten_ruins.knowledge.gained.end": "You have grasped the knowledge of the End",
   "message.rotten_ruins.knowledge.gained.infernal": "You have grasped the knowledge of the Inferno",
   "message.rotten_ruins.knowledge.gained.mortal": "You have grasped the knowledge of the mortal realm",
@@ -740,6 +736,10 @@
   "tooltip.rotten_ruins.wand_mana": "Wand Mana: %s / %s",
   "tooltip.rotten_ruins.withered_blade": "30% chance on hit to inflict Wither I for 3 seconds",
   "tooltip.rotten_ruins.withered_blade.skulls": "Every 5th swing hurls a blue wither skull forward",
+  "entity.rotten_ruins.anomaly_long_gun_projectile": "Anomaly Slug",
+  "item.rotten_ruins.anomaly_long_gun": "Anomaly Long Gun",
+  "message.rotten_ruins.anomaly_long_gun.empty": "Both chambers are empty",
+  "message.rotten_ruins.anomaly_long_gun.full": "Both chambers are full",
   "tooltip.rotten_ruins.anomaly_long_gun.ammo.acid": "Acid anomaly",
   "tooltip.rotten_ruins.anomaly_long_gun.ammo.cold": "Cold anomaly",
   "tooltip.rotten_ruins.anomaly_long_gun.ammo.empty": "Empty",
@@ -775,5 +775,6 @@
   "item.rotten_ruins.corrupted_gold_ingot": "§[rrs:glitch:amp=2.0]Corrupted Gold Ingot§[/]",
   "entity.rotten_ruins.heavy_crystal_guardian": "Heavy Crystal Guardian",
   "entity.rotten_ruins.crystal_dome": "Crystal Dome",
-  "item.rotten_ruins.heavy_crystal_guardian_spawn_egg": "Heavy Crystal Guardian Spawn Egg"
+  "item.rotten_ruins.heavy_crystal_guardian_spawn_egg": "Heavy Crystal Guardian Spawn Egg",
+  "tooltip.rotten_ruins.anomaly_long_gun.ammo.collapse": "Collapse anomaly"
 }

@@ -10,6 +10,7 @@ import org.joml.Matrix4f;
 
 import java.util.Random;
 import java.util.UUID;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 /**
  * 陨石撞击地面 —— 垂直矩形光柱特效。
@@ -28,13 +29,16 @@ public class MeteoriteGroundEffectRenderer
     /** 生长动画持续 tick 数 */
     private static final int GROW_TICKS = 6;
     /** 完全可见持续 tick 数 */
+    private static final int VISIBLE_TICKS = 40;
     /** 淡出开始时刻 = GROW + VISIBLE */
-    private static final int FADE_START = GROW_TICKS + 40;
+    private static final int FADE_START = GROW_TICKS + VISIBLE_TICKS;
     /** 淡出持续 tick 数 */
+    private static final int FADE_TICKS = 30;
     /** 全生命周期 */
-    private static final int TOTAL_TICKS = GROW_TICKS + 40 + 30;
+    private static final int TOTAL_TICKS = GROW_TICKS + VISIBLE_TICKS + FADE_TICKS;
 
     /** 统一矩形尺寸 */
+    private static final float RECT_HALF_WIDTH = 1.95f;
     private static final float RECT_HALF_HEIGHT = 1.08f; // 离地高度 2.16 格 (2.4×)
 
     static {
@@ -57,7 +61,7 @@ public class MeteoriteGroundEffectRenderer
         if (inst.rectangles == null || inst.rectangles.length == 0) return;
 
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
@@ -65,7 +69,6 @@ public class MeteoriteGroundEffectRenderer
         RenderSystem.depthMask(false);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 
         Matrix4f matrix = poseStack.last().pose();
 
@@ -77,14 +80,14 @@ public class MeteoriteGroundEffectRenderer
         if (inst.age < FADE_START) {
             fadeAlpha = 1.0f;
         } else {
-            fadeAlpha = 1.0f - (float)(inst.age - FADE_START) / 30;
+            fadeAlpha = 1.0f - (float)(inst.age - FADE_START) / FADE_TICKS;
         }
 
         for (RectData rect : inst.rectangles) {
             renderRectangle(buffer, matrix, rect, growProgress, fadeAlpha);
         }
 
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
 
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
@@ -156,9 +159,9 @@ public class MeteoriteGroundEffectRenderer
 
     private static void tri(BufferBuilder b, Matrix4f m,
                             float[] p0, float[] p1, float[] p2) {
-        b.vertex(m, p0[0], p0[1], p0[2]).color(1f, 1f, 1f, p0[3]).endVertex();
-        b.vertex(m, p1[0], p1[1], p1[2]).color(1f, 1f, 1f, p1[3]).endVertex();
-        b.vertex(m, p2[0], p2[1], p2[2]).color(1f, 1f, 1f, p2[3]).endVertex();
+        b.addVertex(m, p0[0], p0[1], p0[2]).setColor(1f, 1f, 1f, p0[3]);
+        b.addVertex(m, p1[0], p1[1], p1[2]).setColor(1f, 1f, 1f, p1[3]);
+        b.addVertex(m, p2[0], p2[1], p2[2]).setColor(1f, 1f, 1f, p2[3]);
     }
 
     // 实例数据
@@ -207,7 +210,7 @@ public class MeteoriteGroundEffectRenderer
                 rect.centerZ = (float)(impactPos.z + Math.sin(angle) * dist);
                 rect.centerY = (float) impactPos.y;
 
-                rect.halfWidth = 1.95f;
+                rect.halfWidth = RECT_HALF_WIDTH;
                 rect.halfHeight = RECT_HALF_HEIGHT;
 
                 double faceAngle = random.nextDouble() * 2.0 * Math.PI;

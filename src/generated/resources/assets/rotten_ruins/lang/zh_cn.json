@@ -153,7 +153,6 @@
   "entity.rotten_ruins.abnormal_squid": "畸鱿",
   "entity.rotten_ruins.acid_ball": "酸液球",
   "entity.rotten_ruins.acid_bolt": "酸弹",
-  "entity.rotten_ruins.anomaly_long_gun_projectile": "异常弹丸",
   "entity.rotten_ruins.attacker": "袭击者",
   "entity.rotten_ruins.bearer": "孕育者",
   "entity.rotten_ruins.black_hole": "黑洞",
@@ -294,7 +293,6 @@
   "item.rotten_ruins.acid_anomaly_extract": "酸异常提取物",
   "item.rotten_ruins.acid_ball": "酸液球",
   "item.rotten_ruins.acid_sac": "酸囊",
-  "item.rotten_ruins.anomaly_long_gun": "异常长铳",
   "item.rotten_ruins.arcane_step": "奥术闪步",
   "item.rotten_ruins.arcane_step.desc": "闪现至准星附近可站立的位置，短暂获得速度提升",
   "item.rotten_ruins.arcane_step.detail.1": "我闪，年轻人不讲武德",
@@ -527,8 +525,6 @@
   "magic_type.rotten_ruins.nature": "自然",
   "magic_type.rotten_ruins.void": "虚空",
   "magic_type.rotten_ruins.water": "水",
-  "message.rotten_ruins.anomaly_long_gun.empty": "两个弹槽都是空的",
-  "message.rotten_ruins.anomaly_long_gun.full": "两个弹槽都满了",
   "message.rotten_ruins.knowledge.gained.end": "你已领悟终末的知识",
   "message.rotten_ruins.knowledge.gained.infernal": "你已领悟狱火的知识",
   "message.rotten_ruins.knowledge.gained.mortal": "你已领悟凡界的知识",
@@ -740,6 +736,10 @@
   "tooltip.rotten_ruins.wand_mana": "法杖魔能：%s / %s",
   "tooltip.rotten_ruins.withered_blade": "攻击有30%概率施加凋零 I，持续3秒",
   "tooltip.rotten_ruins.withered_blade.skulls": "每挥砍5次，朝面向方向甩出一颗蓝色凋零头颅",
+  "entity.rotten_ruins.anomaly_long_gun_projectile": "异常弹丸",
+  "item.rotten_ruins.anomaly_long_gun": "异常长铳",
+  "message.rotten_ruins.anomaly_long_gun.empty": "两个弹槽都是空的",
+  "message.rotten_ruins.anomaly_long_gun.full": "两个弹槽都满了",
   "tooltip.rotten_ruins.anomaly_long_gun.ammo.acid": "酸异常",
   "tooltip.rotten_ruins.anomaly_long_gun.ammo.cold": "冷异常",
   "tooltip.rotten_ruins.anomaly_long_gun.ammo.empty": "空",
@@ -775,5 +775,6 @@
   "item.rotten_ruins.corrupted_gold_ingot": "§[rrs:glitch:amp=2.0]腐质金锭§[/]",
   "entity.rotten_ruins.heavy_crystal_guardian": "重晶守护者",
   "entity.rotten_ruins.crystal_dome": "晶体穹顶",
-  "item.rotten_ruins.heavy_crystal_guardian_spawn_egg": "重晶守护者刷怪蛋"
+  "item.rotten_ruins.heavy_crystal_guardian_spawn_egg": "重晶守护者刷怪蛋",
+  "tooltip.rotten_ruins.anomaly_long_gun.ammo.collapse": "坍缩异常"
 }

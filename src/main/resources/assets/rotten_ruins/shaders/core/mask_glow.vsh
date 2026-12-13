@@ -18,7 +18,7 @@ void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
 
     // 距离只用来算雾衰减因子（见 fsh 里对 linear_fog_fade 的说明）。
-    vertexDistance = fog_distance(ModelViewMat, Position, FogShape);
+    vertexDistance = fog_distance(Position, FogShape);
 
     // 自发光层：只取物品的 color（亮度/染色），**不乘光照贴图**。
     // 泛光的语义就是「自己会亮」，如果乘了光照，夜里和洞穴里它会跟本体一起

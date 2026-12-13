@@ -1,12 +1,11 @@
 package org.bytechen.rottenruins.client.gun;
 
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.InputEvent;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.EventPriority;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.InputEvent;
 import org.bytechen.rottenruins.network.c2s.AnomalyLongGunFirePacket;
 import org.bytechen.rottenruins.overworld.registry.items.AnomalyLongGunItem;
 
@@ -19,18 +18,12 @@ import org.bytechen.rottenruins.overworld.registry.items.AnomalyLongGunItem;
  *
  * <p>刻意不改 {@code event.setSwingHand} 之外的表现：手摆保留，看起来才像"开了一枪"。</p>
  */
-@OnlyIn(Dist.CLIENT)
+@EventBusSubscriber(modid = "rotten_ruins", value = Dist.CLIENT)
 public final class AnomalyLongGunClientHandler {
 
     private AnomalyLongGunClientHandler() {}
 
-    public static void register() {
-        MinecraftForge.EVENT_BUS.addListener(
-                EventPriority.NORMAL, false, InputEvent.InteractionKeyMappingTriggered.class,
-                AnomalyLongGunClientHandler::onInteraction);
-    }
-
-    /** 左键入口。不加 {@code @SubscribeEvent}，register() 已经手动挂总线。 */
+    @SubscribeEvent
     public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
         if (!event.isAttack()) return;
         Minecraft minecraft = Minecraft.getInstance();

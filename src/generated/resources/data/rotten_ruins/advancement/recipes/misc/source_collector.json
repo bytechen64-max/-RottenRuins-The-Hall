@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chip_extract": {
+      "conditions": {
+        "items": [
+          {
+            "items": "rotten_ruins:chip_extract"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "rotten_ruins:source_collector"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chip_extract"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "rotten_ruins:source_collector"
+    ]
+  }
+}

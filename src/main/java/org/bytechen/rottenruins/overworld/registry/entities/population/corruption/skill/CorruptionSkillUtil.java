@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.overworld.registry.entities.population.corruption.skill;
 
+import org.jetbrains.annotations.Nullable;
+
 import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionEffects;
 import org.bytechen.rottenruins.utils.combat.CorruptionDamageUtil;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -10,6 +12,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -25,7 +28,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -279,13 +281,13 @@ public final class CorruptionSkillUtil {
         entity.setYHeadRot(yaw);
     }
 
-    public static void applyEffect(LivingEntity target, MobEffect effect, int duration, int amplifier) {
+    public static void applyEffect(LivingEntity target, Holder<MobEffect> effect, int duration, int amplifier) {
         if (target == null || effect == null) return;
         target.addEffect(new MobEffectInstance(effect, duration, amplifier, false, true));
     }
 
     /** 施加可叠加效果（沿用腐植柱的叠加规则） */
-    public static void stackEffect(LivingEntity target, MobEffect effect, int duration, int amplifier) {
+    public static void stackEffect(LivingEntity target, Holder<MobEffect> effect, int duration, int amplifier) {
         if (target == null || effect == null) return;
         net.minecraft.world.effect.MobEffectInstance current = target.getEffect(effect);
         if (current == null) {
@@ -298,7 +300,7 @@ public final class CorruptionSkillUtil {
     }
 
     /** 给半径内的同族腐蚀生物上增益（排除自己与非 AI 生物）；返回受增益数量。 */
-    public static int buffAllies(Mob source, double radius, MobEffect effect,
+    public static int buffAllies(Mob source, double radius, Holder<MobEffect> effect,
                                  int duration, int amplifier) {
         int count = 0;
         AABB area = source.getBoundingBox().inflate(radius);
@@ -322,7 +324,7 @@ public final class CorruptionSkillUtil {
 
             boolean cleaned = false;
             for (MobEffectInstance inst : new ArrayList<>(ally.getActiveEffects())) {
-                if (inst.getEffect().isBeneficial()) continue;
+                if (inst.getEffect().value().isBeneficial()) continue;
                 ally.removeEffect(inst.getEffect());
                 cleaned = true;
             }
@@ -332,19 +334,19 @@ public final class CorruptionSkillUtil {
     }
 
     public static void corrupt(LivingEntity target, int duration, int amplifier) {
-        applyEffect(target, CorruptionEffects.CORRUPTION.get(), duration, amplifier);
+        applyEffect(target, CorruptionEffects.CORRUPTION, duration, amplifier);
     }
 
     public static void bleed(LivingEntity target, int duration, int amplifier) {
-        applyEffect(target, CorruptionEffects.BLEEDING.get(), duration, amplifier);
+        applyEffect(target, CorruptionEffects.BLEEDING, duration, amplifier);
     }
 
     public static void fear(LivingEntity target, int duration, int amplifier) {
-        applyEffect(target, CorruptionEffects.FEAR.get(), duration, amplifier);
+        applyEffect(target, CorruptionEffects.FEAR, duration, amplifier);
     }
 
     public static void lysis(LivingEntity target, int duration, int amplifier) {
-        applyEffect(target, CorruptionEffects.LYSIS.get(), duration, amplifier);
+        applyEffect(target, CorruptionEffects.LYSIS, duration, amplifier);
     }
 
     public static void slow(LivingEntity target, int duration, int amplifier) {

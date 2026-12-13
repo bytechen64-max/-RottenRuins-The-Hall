@@ -5,7 +5,7 @@ import org.bytechen.rottenruins.client.entity.IGeoModelBehavior;
 import org.bytechen.rottenruins.overworld.registry.ClientRenderRegistry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
-import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.model.GeoModel;
 
 public class GeoBaseModel<T extends LivingEntity & IAutoRenderableEntity> extends GeoModel<T> {

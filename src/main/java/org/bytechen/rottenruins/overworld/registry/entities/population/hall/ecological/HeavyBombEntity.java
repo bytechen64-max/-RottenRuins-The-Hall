@@ -24,9 +24,9 @@ import org.bytechen.rottenruins.event.impl.HeavyBombDeathEffect;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseCast;
 import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.PlayState;
 
 import java.util.function.Consumer;
 
@@ -39,10 +39,12 @@ import java.util.function.Consumer;
 public class HeavyBombEntity extends BaseEcologicalEntity {
 
     /** 目标上方保持的高度 */
+    private static final double HEIGHT_ABOVE_TARGET = 10.0D;
     /** 与地面保持的最小高度（格） */
     private static final double MIN_GROUND_CLEARANCE = 2.0D;
     /** 距离调整速度倍率 */
     private static final double DISTANCE_ADJUST_SPEED = 0.8D;
+    private static final double FACING_DEADZONE_SQR = 2.25D;
     private static final double FACING_VELOCITY_EPSILON = 5.0E-3D;
     private static final float TURN_SPEED = 6.0F;
 
@@ -113,7 +115,7 @@ public class HeavyBombEntity extends BaseEcologicalEntity {
         LivingEntity target = getTarget();
         if (target != null && target.isAlive()) {
             // 直接悬停在目标正上方，保证向下投放的炸弹能落在目标附近
-            desired = new Vec3(target.getX(), target.getY() + 10.0D, target.getZ());
+            desired = new Vec3(target.getX(), target.getY() + HEIGHT_ABOVE_TARGET, target.getZ());
         }
 
         if (desired.y < minY) {
@@ -130,7 +132,7 @@ public class HeavyBombEntity extends BaseEcologicalEntity {
         Vec3 horizontal = target == null ? getDeltaMovement()
                 : target.position().subtract(position());
         if (horizontal.x * horizontal.x + horizontal.z * horizontal.z <
-                (target == null ? FACING_VELOCITY_EPSILON : 2.25D)) return;
+                (target == null ? FACING_VELOCITY_EPSILON : FACING_DEADZONE_SQR)) return;
 
         float yaw = (float) (Mth.atan2(horizontal.z, horizontal.x) * (180.0D / Math.PI)) - 90.0F;
         float next = Mth.approachDegrees(getYRot(), yaw, TURN_SPEED);

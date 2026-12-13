@@ -5,11 +5,12 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.effect.customEffect.CustomEffectInstance;
 import org.bytechen.rottenruins.overworld.registry.effect.customEffect.RegisterCustomEffect;
@@ -21,12 +22,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 奥数印记触发层：带印记的目标受伤时把原版全部 HARMFUL 效果排入队列，由效果层每 tick 出队一个。
  * 硬约束：每个目标每 tick 至多施加 {@link #MAX_APPLY_PER_TICK} 个；效果时长不得超过印记剩余时间（见 {@link #apply}）。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class ArcaneMarkHandler {
 
     /** 负面效果时长上限（tick，6 秒）；实际取 min(它, 印记剩余时间)。 */
@@ -39,6 +41,7 @@ public final class ArcaneMarkHandler {
     public static final int MAX_APPLY_PER_TICK = 1;
 
     /** 单轮队列长度上限（防止某些整合包效果数量爆表把队列撑得太长）。 */
+    private static final int MAX_QUEUE = 256;
 
     /** 队列条数上限，超过就整体丢弃（兜底，防止实体卸载导致的残留条目堆积）。 */
     private static final int MAX_PENDING = 512;
@@ -50,7 +53,7 @@ public final class ArcaneMarkHandler {
     }
 
     @SubscribeEvent
-    public static void onLivingHurt(LivingHurtEvent event) {
+    public static void onLivingHurt(LivingIncomingDamageEvent event) {
         LivingEntity victim = event.getEntity();
         if (victim == null || victim.level().isClientSide() || !victim.isAlive()) {
             return;
@@ -172,14 +175,14 @@ public final class ArcaneMarkHandler {
 
     /** 原版效果注册表里全部 HARMFUL 效果（注册顺序，稳定）。 */
     private static List<MobEffect> harmfulPool() {
-        List<MobEffect> pool = new ArrayList<>();
-        for (MobEffect effect : ForgeRegistries.MOB_EFFECTS.getValues()) {
-            if (effect != null && effect.getCategory() == MobEffectCategory.HARMFUL) {
-                pool.add(effect);
-            }
-        }
-        if (pool.size() > 256) {
-            return new ArrayList<>(pool.subList(0, 256));
+        // 21.1：Registry#getValues() 已删除 → holders()（Holder.Reference，注册顺序稳定）。
+        // 队列里仍存裸 MobEffect（注册表单例），只在调用 21.1 的 Holder 版 API 处 wrapAsHolder。
+        List<MobEffect> pool = new ArrayList<>(BuiltInRegistries.MOB_EFFECT.holders()
+                .map(Holder.Reference::value)
+                .filter(effect -> effect != null && effect.getCategory() == MobEffectCategory.HARMFUL)
+                .toList());
+        if (pool.size() > MAX_QUEUE) {
+            return new ArrayList<>(pool.subList(0, MAX_QUEUE));
         }
         return pool;
     }
@@ -187,7 +190,8 @@ public final class ArcaneMarkHandler {
     /** 目标是否真的需要再吃一次这个效果（已经有一份够长的就不浪费 tick）。 */
     private static boolean needsApply(LivingEntity victim, MobEffect effect) {
         // 瞬时效果（瞬间伤害之类）不会被存进效果栏，这里必然拿到 null → 需要施加
-        MobEffectInstance current = victim.getEffect(effect);
+        // 21.1：getEffect 收 Holder<MobEffect>（裸值版已删），裸 MobEffect 要 wrapAsHolder。
+        MobEffectInstance current = victim.getEffect(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect));
         if (current == null) {
             return true;
         }
@@ -221,12 +225,15 @@ public final class ArcaneMarkHandler {
         }
         try {
             // 已经更强（更高层/更长）时原版自己会合并，直接 add 即可
-            victim.activeEffects.put(effect,new MobEffectInstance(effect, duration,
-                    HARMFUL_AMPLIFIER, false, true));
+            // 21.1：activeEffects 是 private（不能再直接 put），改用 forceAddEffect ——
+            // 同为"绕过 canBeAffected 免疫判定直接施加"，语义与老代码的 map.put 一致。
+            victim.forceAddEffect(new MobEffectInstance(
+                    BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect), duration,
+                    HARMFUL_AMPLIFIER, false, true), null);
         } catch (Throwable t) {
             // 别的模组的效果可能在施加时抛异常：吞掉，别让一个坏效果带崩整次结算
             ModUtils.LOGGER.warn("[ArcaneMark] 施加负面效果失败（{}）：{}",
-                    ForgeRegistries.MOB_EFFECTS.getKey(effect), t.toString());
+                    BuiltInRegistries.MOB_EFFECT.getKey(effect), t.toString());
         }
     }
 

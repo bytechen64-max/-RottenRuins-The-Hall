@@ -47,8 +47,8 @@ public class FleshRiftBlock extends Block {
 
     @Override
     @SuppressWarnings("deprecation")
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
-                                 InteractionHand hand, BlockHitResult hitResult) {
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+                                 BlockHitResult hitResult) {
         if (level.isClientSide) {
             // 客户端只负责播放反馈，实际传送由服务端决定
             return InteractionResult.SUCCESS;
@@ -79,7 +79,7 @@ public class FleshRiftBlock extends Block {
             }
         } else {
             // 记录主世界落点，供回程使用
-            player.getPersistentData().putLong(RETURN_ANCHOR_KEY, BlockPos.asLong(
+            org.bytechen.rottenruins.event.impl.PersistentItemData.get(player).putLong(RETURN_ANCHOR_KEY, BlockPos.asLong(
                     (int) Math.floor(player.getX()),
                     (int) Math.floor(player.getY()),
                     (int) Math.floor(player.getZ())));
@@ -148,10 +148,9 @@ public class FleshRiftBlock extends Block {
                     destination.x, landing.getY(), destination.z,
                     player.getYRot(), player.getXRot());
         } else {
-            Entity moved = player.changeDimension(target);
-            if (moved != null) {
-                moved.teleportTo(destination.x, landing.getY(), destination.z);
-            }
+            player.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(target,
+                    new Vec3(destination.x, landing.getY(), destination.z), Vec3.ZERO,
+                    player.getYRot(), player.getXRot(), net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
         }
 
         target.playSound(null, BlockPos.containing(destination), SoundEvents.ENDERMAN_TELEPORT,
@@ -162,8 +161,8 @@ public class FleshRiftBlock extends Block {
     }
 
     private static Vec3 readReturnAnchor(Player player) {
-        if (!player.getPersistentData().contains(RETURN_ANCHOR_KEY)) return null;
-        BlockPos anchor = BlockPos.of(player.getPersistentData().getLong(RETURN_ANCHOR_KEY));
+        if (!org.bytechen.rottenruins.event.impl.PersistentItemData.get(player).contains(RETURN_ANCHOR_KEY)) return null;
+        BlockPos anchor = BlockPos.of(org.bytechen.rottenruins.event.impl.PersistentItemData.get(player).getLong(RETURN_ANCHOR_KEY));
         return new Vec3(anchor.getX() + 0.5D, anchor.getY(), anchor.getZ() + 0.5D);
     }
 

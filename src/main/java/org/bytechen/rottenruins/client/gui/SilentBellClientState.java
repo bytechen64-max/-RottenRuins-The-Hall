@@ -4,12 +4,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.core.Holder;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 缄默之钟的客户端状态：一份服务端同步来的快照 + 抽取动画的播放进度。
@@ -17,7 +18,7 @@ import org.bytechen.rottenruins.HallMod;
  * <p>客户端不做任何判定，只负责"显示成什么样"和"听起来是什么样"。</p>
  */
 @OnlyIn(Dist.CLIENT)
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class SilentBellClientState {
 
     /** 转盘每转过 1/8 圈响一下，这里记录上一次响过的扇区。 */
@@ -168,10 +169,7 @@ public final class SilentBellClientState {
     }
 
     @SubscribeEvent
-    public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
-            return;
-        }
+    public static void onClientTick(ClientTickEvent.Post event) {
         if (Minecraft.getInstance().level == null) {
             clear();
             return;

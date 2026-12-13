@@ -5,18 +5,18 @@ import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skil
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * Renders all active shockwave entities after all other entities
  * have been drawn, so the framebuffer copy captures the complete
  * scene including mobs and items within the distortion area.
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public class ShockwaveRenderHandler {
 
     @SubscribeEvent
@@ -26,12 +26,9 @@ public class ShockwaveRenderHandler {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        PoseStack ps = event.getPoseStack();
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
-        float pt = event.getPartialTick();
+        PoseStack ps = WorldEffectMatrices.worldToView(event);
+        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
 
-        ps.pushPose();
-        ps.translate(-camera.x, -camera.y, -camera.z);
 
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (entity instanceof ShockwaveEntity sw) {
@@ -39,6 +36,5 @@ public class ShockwaveRenderHandler {
             }
         }
 
-        ps.popPose();
     }
 }

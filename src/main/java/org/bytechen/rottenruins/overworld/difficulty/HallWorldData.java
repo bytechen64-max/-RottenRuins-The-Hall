@@ -46,13 +46,15 @@ public class HallWorldData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag) {
+    public CompoundTag save(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         tag.putBoolean(KEY_SELECTED, difficultySelected);
         return tag;
     }
 
-    /** SavedData 标识名，用于 DimensionDataStorage 查找 */
-    public static String dataName() {
-        return DATA_NAME;
+    private static final Factory<HallWorldData> FACTORY =
+            new Factory<>(HallWorldData::new, (tag, registries) -> load(tag));
+
+    public static HallWorldData get(net.minecraft.server.level.ServerLevel overworld) {
+        return overworld.getDataStorage().computeIfAbsent(FACTORY, DATA_NAME);
     }
 }

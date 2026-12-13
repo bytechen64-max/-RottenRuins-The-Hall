@@ -5,8 +5,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.overworld.registry.RegisterEffect;
 
 import java.util.UUID;
@@ -16,12 +16,12 @@ import java.util.UUID;
 public final class ManicDiscomfortGameTests {
     @GameTest(template = "empty")
     public static void damageWaitsThreeSecondsAndResetsOnRemoval(GameTestHelper helper) {
-        var player = helper.makeMockPlayer();
-        var other = helper.makeMockPlayer();
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var other = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         var effect = RegisterEffect.MANIC_DISCOMFORT.get();
         player.getAttribute(Attributes.ARMOR).setBaseValue(30);
-        player.addEffect(new MobEffectInstance(effect, 1200));
-        other.addEffect(new MobEffectInstance(effect, 1200));
+        player.addEffect(new MobEffectInstance(RegisterEffect.MANIC_DISCOMFORT, 1200));
+        other.addEffect(new MobEffectInstance(RegisterEffect.MANIC_DISCOMFORT, 1200));
         for (int i = 0; i < 59; i++) effect.applyEffectTick(player, 0);
         close(helper, player.getHealth(), 20);
         effect.applyEffectTick(player, 0);
@@ -31,8 +31,8 @@ public final class ManicDiscomfortGameTests {
         player.invulnerableTime = 0;
         for (int i = 0; i < 60; i++) effect.applyEffectTick(player, 0);
         close(helper, player.getHealth(), 12);
-        other.removeEffect(effect);
-        other.addEffect(new MobEffectInstance(effect, 1200));
+        other.removeEffect(RegisterEffect.MANIC_DISCOMFORT);
+        other.addEffect(new MobEffectInstance(RegisterEffect.MANIC_DISCOMFORT, 1200));
         for (int i = 0; i < 59; i++) effect.applyEffectTick(other, 0);
         close(helper, other.getHealth(), 20);
         effect.applyEffectTick(other, 0);
@@ -44,19 +44,18 @@ public final class ManicDiscomfortGameTests {
 
     @GameTest(template = "empty")
     public static void attackBonusIsMultiplicativeAndRemovedCleanly(GameTestHelper helper) {
-        var player = helper.makeMockPlayer();
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         var attack = player.getAttribute(Attributes.ATTACK_DAMAGE);
         attack.setBaseValue(8);
-        var extra = new AttributeModifier(UUID.fromString("afef7e25-74ba-412e-b566-c83cd6a30f81"),
-                "test multiplier", 0.1, AttributeModifier.Operation.MULTIPLY_TOTAL);
+        var extra = new AttributeModifier(net.minecraft.resources.ResourceLocation.parse("rotten_ruins:test_modifier"), 0.1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         attack.addTransientModifier(extra);
         close(helper, attack.getValue(), 8.8);
         var effect = RegisterEffect.MANIC_DISCOMFORT.get();
-        player.addEffect(new MobEffectInstance(effect, 200));
+        player.addEffect(new MobEffectInstance(RegisterEffect.MANIC_DISCOMFORT, 200));
         close(helper, attack.getValue(), 11);
-        player.removeEffect(effect);
+        player.removeEffect(RegisterEffect.MANIC_DISCOMFORT);
         close(helper, attack.getValue(), 8.8);
-        player.addEffect(new MobEffectInstance(effect, 200, 3));
+        player.addEffect(new MobEffectInstance(RegisterEffect.MANIC_DISCOMFORT, 200, 3));
         close(helper, attack.getValue(), 11);
         player.removeAllEffects();
         attack.removeModifier(extra);

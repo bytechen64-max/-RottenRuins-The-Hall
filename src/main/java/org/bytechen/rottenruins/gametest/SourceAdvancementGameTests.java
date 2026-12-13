@@ -1,6 +1,6 @@
 package org.bytechen.rottenruins.gametest;
 
-import net.minecraft.advancements.Advancement;
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -13,8 +13,8 @@ import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.advancement.RotAdvancementTriggers;
 import org.bytechen.rottenruins.advancement.SourceMilestoneTrigger;
@@ -31,8 +31,8 @@ import org.bytechen.rottenruins.overworld.worldgen.HighPotentialChunks;
 @GameTestHolder(HallMod.MODID)
 @PrefixGameTestTemplate(false)
 public final class SourceAdvancementGameTests {
-    private static Advancement advancement(GameTestHelper helper,String name) {
-        var advancement=helper.getLevel().getServer().getAdvancements().getAdvancement(
+    private static AdvancementHolder advancement(GameTestHelper helper,String name) {
+        var advancement=helper.getLevel().getServer().getAdvancements().get(
                 AdvancementProviderData.id(AdvancementProviderData.sourcePath(name)));
         helper.assertTrue(advancement!=null,"Missing advancement: "+name);
         return advancement;
@@ -53,8 +53,8 @@ public final class SourceAdvancementGameTests {
     @GameTest(template="potential_empty",batch="source_advancements")
     public static void sourceMilestonesAndCollections(GameTestHelper helper) {
         // 测试真实进度监听器，但不走 Forge 登录握手，也不把无网络 Channel 的测试玩家加入服务器。
-        ServerPlayer player=new ServerPlayer(helper.getLevel().getServer(),helper.getLevel(),new GameProfile(UUID.randomUUID(),"source-adv-test"));
-        new ServerGamePacketListenerImpl(helper.getLevel().getServer(),new Connection(PacketFlow.SERVERBOUND),player);
+        ServerPlayer player=new ServerPlayer(helper.getLevel().getServer(),helper.getLevel(),new GameProfile(UUID.randomUUID(),"source-adv-test"),net.minecraft.server.level.ClientInformation.createDefault());
+        new ServerGamePacketListenerImpl(helper.getLevel().getServer(),new Connection(PacketFlow.SERVERBOUND), player, net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(), false));
         var config=ConfigHelper.configHolder.get();
         int oldRarity=config.highPotentialChunkRarity;
         try {
@@ -74,7 +74,8 @@ public final class SourceAdvancementGameTests {
             AdvancementEventHandler.checkHighPotential(player);
             helper.assertTrue(!done(helper,player,"high_potential"),"High potential discovery requires a meter");
             ItemStack meter=new ItemStack(RegisterItem.SIMPLE_FIELD_METER.get());
-            meter.getOrCreateTag().putByte("FieldPotential",(byte)2);
+            net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, meter,
+                    tag -> tag.putByte("FieldPotential", (byte) 2));
             player.getInventory().setItem(0,meter);
             player.setPos(low.getX(),low.getY(),low.getZ());
             AdvancementEventHandler.checkHighPotential(player);

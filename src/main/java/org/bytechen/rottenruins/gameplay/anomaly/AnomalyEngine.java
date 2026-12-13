@@ -78,8 +78,7 @@ public final class AnomalyEngine {
                 EntityBuffUtils.addOrStackEffect(entity, MobEffects.MOVEMENT_SLOWDOWN, 1, 200);
                 EntityBuffUtils.addOrStackEffect(entity, MobEffects.WEAKNESS, 1, 200);
             }
-            case ACID -> entity.hurt(entity.damageSources().magic(), damage);
-            case COLLAPSE -> entity.hurt(entity.damageSources().magic(), damage);
+            case ACID, COLLAPSE -> entity.hurt(entity.damageSources().magic(), damage);
         }
     }
 
@@ -90,7 +89,7 @@ public final class AnomalyEngine {
         for (EquipmentSlot slot : slots) {
             ItemStack stack = entity.getItemBySlot(slot);
             if (!stack.isEmpty() && stack.isDamageableItem()) {
-                stack.hurtAndBreak(amount, entity, e -> {});
+                stack.hurtAndBreak(amount, entity, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
                 break;
             }
         }

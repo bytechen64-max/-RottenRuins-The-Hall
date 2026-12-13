@@ -9,7 +9,7 @@ import org.bytechen.rottenruins.overworld.registry.capability.base.IModCapabilit
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.common.MinecraftForge;
+import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * 异常能力 —— 管理一个生物的多种异常进度。
@@ -78,7 +78,8 @@ public class AnomalyCapability extends AbstractCapability<AnomalyCapability> imp
 
     /** 实体是否拥有对应异常的适应 Buff */
     public boolean hasAdaptation(LivingEntity entity, AnomalyType type) {
-        return entity.hasEffect(org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects.adaptation(type));
+        var effect = org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects.adaptation(type);
+        return effect != null && entity.hasEffect(effect);
     }
 
     // —— 触发逻辑 ——
@@ -93,11 +94,13 @@ public class AnomalyCapability extends AbstractCapability<AnomalyCapability> imp
 
         // 抛事件（事件监听者实现具体触发效果）
         AnomalyTriggerEvent event = new AnomalyTriggerEvent(entity, type);
-        MinecraftForge.EVENT_BUS.post(event);
+        NeoForge.EVENT_BUS.post(event);
 
         // 给予适应 Buff
+        var effect = org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects.adaptation(type);
+        if (effect == null) return;
         entity.addEffect(new MobEffectInstance(
-                org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects.adaptation(type),
+                effect,
                 type.getAdaptationDurationTicks(),
                 0,  // amplifier
                 false,  // ambient

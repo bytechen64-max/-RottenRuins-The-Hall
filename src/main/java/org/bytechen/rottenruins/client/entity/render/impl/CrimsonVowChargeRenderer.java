@@ -30,6 +30,8 @@ public class CrimsonVowChargeRenderer extends EntityRenderer<CrimsonVowChargeEnt
             ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
     /** 立柱最高到几格（满蓄时）。 */
+    private static final float BEAM_MAX_HEIGHT = 6.5f;
+    private static final float BEAM_RADIUS_RATIO = 0.42f;
 
     public CrimsonVowChargeRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
@@ -104,17 +106,16 @@ public class CrimsonVowChargeRenderer extends EntityRenderer<CrimsonVowChargeEnt
         CrimsonVowRenderSupport.setUniform(shader, "uBeamRadius", 0f);
         CrimsonVowRenderSupport.setPalette(shader);
 
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
         CrimsonVowRenderSupport.emitDisc(buffer, mat, (float) s.x, groundY, (float) s.z, meshRadius);
-        BufferUploader.drawWithShader(buffer.end());
+        BufferUploader.drawWithShader(buffer.build());
 
         // 立柱走与终末光柱同一模式（uMode = 3），蓄力时看到的就是缩小版终末柱。
         // 1.8 倍：终末柱亮度按三层叠加标的，这里只画主体一层（uLayer = 0），不补会暗一半。
         float beamI = s.intensity * s.charge * s.charge * 1.8f;
         if (beamI > 0.01f) {
-            float beamR = Math.max(0.25f, s.radius * 0.42f);
-            float beamH = 1.0f + 6.5f * s.charge;
+            float beamR = Math.max(0.25f, s.radius * BEAM_RADIUS_RATIO);
+            float beamH = 1.0f + BEAM_MAX_HEIGHT * s.charge;
             CrimsonVowRenderSupport.setUniform(shader, "uIntensity", beamI);
             CrimsonVowRenderSupport.setUniform(shader, "uMode", 3f);
             CrimsonVowRenderSupport.setUniform(shader, "uProgress", s.charge);
@@ -148,12 +149,11 @@ public class CrimsonVowChargeRenderer extends EntityRenderer<CrimsonVowChargeEnt
                 CrimsonVowRenderSupport.setUniform(shader, "uMeshRadius", lr);
                 CrimsonVowRenderSupport.setUniform(shader, "uBeamRadius", lr);
                 CrimsonVowRenderSupport.setUniform(shader, "uIntensity", beamI * cScales[li]);
-                buffer = Tesselator.getInstance().getBuilder();
-                buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
+                buffer = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
                 // emitCylinder 后两个参数是 (topY, rings)，都是绝对世界高度：底 groundY、顶 groundY + beamH。
                 CrimsonVowRenderSupport.emitCylinder(buffer, mat,
                         (float) s.x, groundY, (float) s.z, lr, lr, groundY + beamH, 6);
-                BufferUploader.drawWithShader(buffer.end());
+                BufferUploader.drawWithShader(buffer.build());
             }
         }
 

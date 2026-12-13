@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraftforge.network.NetworkDirection;
 import org.bytechen.rottenruins.network.all.PacketActionRegistry;
 import org.bytechen.rottenruins.network.s2c.FleshbedRitualParticles;
 import org.joml.Vector3f;
@@ -14,7 +13,7 @@ public final class FleshbedRitualParticlesClient {
 
     public static void register() {
         PacketActionRegistry.register(FleshbedRitualParticles.ACTION, (data, ctx) -> {
-            if (ctx.getDirection() != NetworkDirection.PLAY_TO_CLIENT || !(data.getValue() instanceof CompoundTag tag)) return;
+            if (ctx.flow() != net.minecraft.network.protocol.PacketFlow.CLIENTBOUND || !(data.getValue() instanceof CompoundTag tag)) return;
             var mc = Minecraft.getInstance();
             if (mc.level == null || !mc.level.dimension().location().toString().equals(tag.getString("dimension"))) return;
             var random = mc.level.random;

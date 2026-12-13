@@ -22,6 +22,8 @@ import java.util.function.Consumer;
  */
 public class CorruptionChickenEntity extends BaseHostEntity {
 
+    private static final int SPLIT_COOLDOWN = 60;
+    private static final int SPLIT_CAP = 8;
 
     private int splitCooldown = 0;
     private boolean splinter = false;
@@ -67,7 +69,7 @@ public class CorruptionChickenEntity extends BaseHostEntity {
         if (this.random.nextFloat() > 0.25F) return;
 
         int allies = CorruptionSkillUtil.countAllies(this, 12.0);
-        if (allies >= 8) return;
+        if (allies >= SPLIT_CAP) return;
 
         CorruptionSkillFx.bloodMist(this.level(), this.position(), 14);
         CorruptionSkillFx.shockwaveRing(this.level(), this.position(), 2.0,
@@ -93,6 +95,6 @@ public class CorruptionChickenEntity extends BaseHostEntity {
             this.level().addFreshEntity(chick);
         }
 
-        splitCooldown = 60;
+        splitCooldown = SPLIT_COOLDOWN;
     }
 }

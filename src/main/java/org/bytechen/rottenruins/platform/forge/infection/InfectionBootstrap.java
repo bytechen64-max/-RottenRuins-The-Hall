@@ -1,20 +1,28 @@
 package org.bytechen.rottenruins.platform.forge.infection;
 
-import net.minecraftforge.common.MinecraftForge;
-import org.bytechen.rottenruins.core.infection.InfectionIds;
-import org.bytechen.rottenruins.utils.logging.InfectionLog;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.server.ServerStartingEvent;
-import net.minecraftforge.event.server.ServerStoppingEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import org.bytechen.rottenruins.command.infection.DifficultyCommand;
-import org.bytechen.rottenruins.platform.forge.infection.network.NetworkHelper;
+import org.bytechen.rottenruins.core.infection.InfectionIds;
+import org.bytechen.rottenruins.network.NetworkHelper;
+import org.bytechen.rottenruins.utils.logging.InfectionLog;
 import org.bytechen.rottenruins.utils.logging.ThrottledLogger;
 
-/** Infection systems owned and initialized by Rotten Ruins. */
+/**
+ * Infection systems owned and initialized by Rotten Ruins（1.21.1 版）。
+ *
+ * <p>迁移点：事件订阅已切换到 NeoForge。
+ * {@code MinecraftForge.EVENT_BUS} → {@code NeoForge.EVENT_BUS}；
+ * {@code NetworkHelper} 指向<b>顶层</b> {@code org.bytechen.rottenruins.network.NetworkHelper}
+ * —— 它才有 {@code register()}（platform 侧那份已改成纯 {@code PacketDistributor} 发送壳，
+ * 里面的 action 处理器登记已迁到 {@code PlatformPayloads}）。</p>
+ */
 public final class InfectionBootstrap {
 
     private InfectionBootstrap() {}
@@ -29,7 +37,7 @@ public final class InfectionBootstrap {
 
         modEventBus.addListener(core::commonSetup);
 
-        MinecraftForge.EVENT_BUS.register(core);
+        NeoForge.EVENT_BUS.register(core);
 
         NetworkHelper.register();
     }
@@ -53,5 +61,4 @@ public final class InfectionBootstrap {
     public void onRegisterCommands(RegisterCommandsEvent event) {
         DifficultyCommand.register(event.getDispatcher());
     }
-
 }

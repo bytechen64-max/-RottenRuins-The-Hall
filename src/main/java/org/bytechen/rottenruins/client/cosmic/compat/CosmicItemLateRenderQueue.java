@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -88,8 +89,8 @@ public final class CosmicItemLateRenderQueue {
 
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         Matrix4f previousProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
-        PoseStack modelViewStack = RenderSystem.getModelViewStack();
-        modelViewStack.pushPose();
+        Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
+        modelViewStack.pushMatrix();
 
         try {
             LateOutlineRenderState.prepareMainTargetPass();
@@ -105,7 +106,7 @@ public final class CosmicItemLateRenderQueue {
                 }
 
                 // Restore matrices from enqueue time (IDENTICAL to Live mod)
-                modelViewStack.last().pose().set(entry.modelView());
+                modelViewStack.set(entry.modelView());
                 RenderSystem.applyModelViewMatrix();
                 RenderSystem.setProjectionMatrix(new Matrix4f(entry.projection()),
                         VertexSorting.DISTANCE_TO_ORIGIN);
@@ -132,7 +133,7 @@ public final class CosmicItemLateRenderQueue {
             }
         } finally {
             RenderSystem.setProjectionMatrix(previousProjection, VertexSorting.DISTANCE_TO_ORIGIN);
-            modelViewStack.popPose();
+            modelViewStack.popMatrix();
             RenderSystem.applyModelViewMatrix();
             LateOutlineRenderState.finishMainTargetPass();
 

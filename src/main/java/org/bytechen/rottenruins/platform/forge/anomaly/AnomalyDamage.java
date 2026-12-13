@@ -2,17 +2,13 @@ package org.bytechen.rottenruins.platform.forge.anomaly;
 
 import net.minecraft.nbt.CompoundTag;
 import org.bytechen.rottenruins.api.anomaly.AnomalyType;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.player.Player;
 
-import javax.annotation.Nullable;
 
 /** 异常损伤：酸 / 热 / 冷 / 塌缩。值域 0~10，满 10 爆发。 */
 public final class AnomalyDamage {
@@ -34,11 +30,11 @@ public final class AnomalyDamage {
     }
 
     public static int get(LivingEntity entity, AnomalyType type) {
-        return root(entity).getInt(type.getId());
+        return entity.getPersistentData().getCompound(TAG_ROOT).getInt(type.getId());
     }
 
     public static boolean hasAny(LivingEntity entity) {
-        CompoundTag tag = root(entity);
+        CompoundTag tag = entity.getPersistentData().getCompound(TAG_ROOT);
         for (AnomalyType type : AnomalyType.values()) {
             if (tag.getInt(type.getId()) > 0) {
                 return true;
@@ -100,7 +96,7 @@ public final class AnomalyDamage {
             }
             case HEAT -> {
                 trueDamage(entity, max * 0.20F);
-                entity.setSecondsOnFire(5);
+                entity.igniteForSeconds(5);
                 entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
             }
             case ACID -> {
@@ -141,7 +137,7 @@ public final class AnomalyDamage {
         if (tag.getInt(AnomalyType.HEAT.getId()) > 0) {
             trueDamage(entity, Math.max(0.5F, max * 0.0025F));
             if (entity.getRemainingFireTicks() <= 0) {
-                entity.setSecondsOnFire(2);
+                entity.igniteForSeconds(2);
             }
         }
         if (tag.getInt(AnomalyType.COLD.getId()) > 0) {
@@ -170,28 +166,9 @@ public final class AnomalyDamage {
         }
     }
 
-    /** 生物受到骸物伤害时，塌缩损伤放大两倍。 */
-    public static float amplifyHallDamage(LivingEntity entity, float amount) {
-        return get(entity, AnomalyType.COLLAPSE) > 0 ? amount * 2.0F : amount;
-    }
-
-    @Nullable
-    public static AnomalyType randomType(net.minecraft.util.RandomSource random) {
-        AnomalyType[] values = AnomalyType.values();
-        return values[random.nextInt(values.length)];
-    }
-
-    public static ResourceLocation id(AnomalyType type) {
-        return new ResourceLocation("rotten_ruins", "anomaly_" + type.name().toLowerCase(java.util.Locale.ROOT));
-    }
-
-    public static boolean isBossLike(LivingEntity entity) {
-        return entity instanceof Mob && entity.getMaxHealth() >= 150.0F && !(entity instanceof Player);
-    }
-
     private static void corrodeArmor(LivingEntity entity) {
         for (net.minecraft.world.entity.EquipmentSlot slot : net.minecraft.world.entity.EquipmentSlot.values()) {
-            if (slot.getType() != net.minecraft.world.entity.EquipmentSlot.Type.ARMOR) {
+            if (!slot.isArmor()) {
                 continue;
             }
             net.minecraft.world.item.ItemStack stack = entity.getItemBySlot(slot);

@@ -1,8 +1,9 @@
 package org.bytechen.rottenruins.gameplay.bell;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.util.RandomSource;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 

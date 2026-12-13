@@ -13,11 +13,12 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
+import org.bytechen.rottenruins.client.rend.glint.ShaderPackDetector;
 import org.bytechen.rottenruins.client.rend.SplendidingShaders;
 import org.bytechen.rottenruins.client.rend.glint.HeldItemOutlineCompat;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.apostle.CollapsarEntity;
@@ -25,32 +26,39 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 坍缩使徒的背部六芒星光环：朝相机的 billboard，沿视线反方向后退 {@link #BACK_OFFSET} 格，让本体挡住光环中心；
  * 位置 / 时间 / 血量全部按 {@code partialTick} 插值，否则会比本体"慢半拍"；Oculus 激活时快照入队，等 renderLevel TAIL 回放。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public class CollapsarHaloRenderer {
 
     /** 六芒星尖角半径（格）—— 光环直径是这个值 ×2。 */
+    private static final double HALO_RADIUS = 2.8D;
     /** 沿视线反方向后退的距离（格）：让本体挡住光环中心。 */
+    private static final double BACK_OFFSET = 1.15D;
     /** 光环中心在本体高度上的位置（0 = 脚底，1 = 头顶）。 */
+    private static final double CENTER_HEIGHT = 0.55D;
     /** 满血时的基础不透明度。 */
+    private static final float BASE_ALPHA = 0.80F;
     /** 一次性诊断开关（见 renderOne 里的说明）。 */
     private static boolean loggedFirstHalo = false;
     private static boolean loggedFirstGl = false;
     private static boolean loggedNoEntity = false;
     private static boolean loggedNoShader = false;
     /** 空心六芒星边框厚度（uv 空间，尖角半径 = 1.0）：0.085 ⇒ 边框总厚 0.17，约光环直径的 8.5%。 */
+    private static final float BORDER_THICKNESS = 0.085F;
     /** 六芒星内部着色器内容的基础强度（濒死时会自己变亮）。 */
+    private static final float CONTENT_STRENGTH = 1.25F;
 
     private CollapsarHaloRenderer() {}
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         // 与冲击波/黑洞/斩击扭曲同一个阶段：此时实体已经画完，深度也就位了
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS || ShaderPackDetector.isShadowPass()) return;
 
         ShaderInstance shader = SplendidingShaders.collapsarHaloShader;
         if (shader == null) {
@@ -61,23 +69,16 @@ public class CollapsarHaloRenderer {
         if (mc.level == null) return;
         // 不能判 mc.options.hideGui：本光环是世界空间特效，F1 只该隐藏 HUD，不该把 boss 的辨识物一起关掉。
 
-        float partialTick = event.getPartialTick();
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        Vec3 camera = event.getCamera().getPosition();
 
-        PoseStack ps = event.getPoseStack();
-        ps.pushPose();
-        ps.translate(-camera.x, -camera.y, -camera.z);    // 世界 → 相机相对（与其它特效同约定）
+        PoseStack ps = WorldEffectMatrices.worldToView(event);
 
-        int found = 0;
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (entity instanceof CollapsarEntity collapsar) {
-                found++;
                 renderOne(collapsar, partialTick, ps.last().pose(), camera);
             }
         }
-
-
-        ps.popPose();
     }
 
     private static void renderOne(CollapsarEntity collapsar,
@@ -86,7 +87,7 @@ public class CollapsarHaloRenderer {
         double x = Mth.lerp(partialTick, collapsar.xo, collapsar.getX());
         double y = Mth.lerp(partialTick, collapsar.yo, collapsar.getY());
         double z = Mth.lerp(partialTick, collapsar.zo, collapsar.getZ());
-        Vec3 center = new Vec3(x, y + collapsar.getBbHeight() * 0.55D, z);
+        Vec3 center = new Vec3(x, y + collapsar.getBbHeight() * CENTER_HEIGHT, z);
 
         Vec3 toCamera = camera.subtract(center);
         if (toCamera.lengthSqr() < 1.0E-6D) return;
@@ -100,9 +101,9 @@ public class CollapsarHaloRenderer {
         Vec3 up = right.cross(toCamera).normalize();
 
         // 平面中心：沿视线反方向后退 → 本体挡住光环中心
-        Vec3 plane = center.subtract(toCamera.scale(1.15D));
+        Vec3 plane = center.subtract(toCamera.scale(BACK_OFFSET));
 
-        double r = 2.8D;
+        double r = HALO_RADIUS;
         Vec3 bl = plane.subtract(right.scale(r)).subtract(up.scale(r));
         Vec3 tl = plane.subtract(right.scale(r)).add(up.scale(r));
         Vec3 tr = plane.add(right.scale(r)).add(up.scale(r));
@@ -117,8 +118,8 @@ public class CollapsarHaloRenderer {
         float time = (collapsar.level().getGameTime() + partialTick) / 20.0F;
 
 
-        float alpha = 0.80F * (0.78F + 0.30F * agitation);
-        float content = 1.25F * (0.85F + 0.55F * agitation);
+        float alpha = BASE_ALPHA * (0.78F + 0.30F * agitation);
+        float content = CONTENT_STRENGTH * (0.85F + 0.55F * agitation);
 
         // 光影兼容：阴影贴图 pass 里绝不画（否则地上/墙上会多出一整块六芒星阴影）；
         // 光影包激活时也不能此刻画（主帧缓冲还是 GBuffer，会被 composite 当普通几何重新着色）⇒ 快照入队，renderLevel TAIL 再直写主 RT。
@@ -142,7 +143,7 @@ public class CollapsarHaloRenderer {
         setUniform(shader, "uRot", 0.0F);
         setUniform(shader, "uAlpha", alpha);
         setUniform(shader, "uSize", 1.0F);
-        setUniform(shader, "uBorder", 0.085F);
+        setUniform(shader, "uBorder", BORDER_THICKNESS);
         setUniform(shader, "uContent", content);
         setUniform(shader, "uAgitation", agitation);
 
@@ -154,13 +155,12 @@ public class CollapsarHaloRenderer {
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.setShader(() -> shader);
 
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
         vertex(buffer, pose, bl, 0.0F, 0.0F);
         vertex(buffer, pose, tl, 0.0F, 1.0F);
         vertex(buffer, pose, tr, 1.0F, 1.0F);
         vertex(buffer, pose, br, 1.0F, 0.0F);
-        BufferUploader.drawWithShader(buffer.end());
+        BufferUploader.drawWithShader(buffer.build());
 
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
@@ -169,7 +169,7 @@ public class CollapsarHaloRenderer {
     }
 
     private static void vertex(BufferBuilder buffer, Matrix4f pose, Vec3 pos, float u, float v) {
-        buffer.vertex(pose, (float) pos.x, (float) pos.y, (float) pos.z).uv(u, v).endVertex();
+        buffer.addVertex(pose, (float) pos.x, (float) pos.y, (float) pos.z).setUv(u, v);
     }
 
     private static void setUniform(ShaderInstance shader, String name, float value) {

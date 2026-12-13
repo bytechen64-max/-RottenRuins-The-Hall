@@ -7,8 +7,7 @@ import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.IPlantable;
-import net.minecraftforge.common.PlantType;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 /**
  * 王庭植物基类 —— 供王庭草 / 王庭花 / 王庭烬痕枯灌木等“十字模型”植物使用。
@@ -22,7 +21,15 @@ import net.minecraftforge.common.PlantType;
  * 只要支撑方块不再是白名单里的方块，{@code canSurvive} 立即为 false，
  * 于是既不会凭空浮空，也不会被放置在任何方块上。
  */
-public class HallPlantBlock extends BushBlock implements IPlantable {
+public class HallPlantBlock extends BushBlock {
+
+    /** 1.21.1：{@code BlockBehaviour#codec()} 变成抽象方法，方块子类必须给出自己的 MapCodec。 */
+    public static final com.mojang.serialization.MapCodec<HallPlantBlock> CODEC = simpleCodec(HallPlantBlock::new);
+
+    @Override
+    public com.mojang.serialization.MapCodec<? extends HallPlantBlock> codec() {
+        return CODEC;
+    }
 
     public HallPlantBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -75,13 +82,4 @@ public class HallPlantBlock extends BushBlock implements IPlantable {
         return this.isSupportedBy(level.getBlockState(below), level, below);
     }
 
-    @Override
-    public PlantType getPlantType(BlockGetter level, BlockPos pos) {
-        return PlantType.PLAINS;
-    }
-
-    @Override
-    public BlockState getPlant(BlockGetter level, BlockPos pos) {
-        return this.defaultBlockState();
-    }
 }

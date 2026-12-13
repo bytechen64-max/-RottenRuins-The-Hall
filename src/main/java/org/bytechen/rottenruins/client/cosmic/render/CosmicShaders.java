@@ -7,8 +7,8 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
-import net.minecraftforge.client.event.RegisterShadersEvent;
-import net.minecraftforge.client.event.TextureStitchEvent;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
 import com.mojang.blaze3d.shaders.Uniform;
 import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
@@ -78,7 +78,7 @@ public class CosmicShaders {
         }
     }
 
-    public static void onTextureAtlasStitched(TextureStitchEvent event) {
+    public static void onTextureAtlasStitched(TextureAtlasStitchedEvent event) {
         if (!event.getAtlas().location().equals(InventoryMenu.BLOCK_ATLAS)) return;
         TextureAtlas atlas = event.getAtlas();
 

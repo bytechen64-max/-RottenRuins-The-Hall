@@ -1,8 +1,9 @@
 package org.bytechen.rottenruins.utils.entity;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import javax.annotation.Nullable;
 import net.minecraft.world.entity.LivingEntity;
 
 /**

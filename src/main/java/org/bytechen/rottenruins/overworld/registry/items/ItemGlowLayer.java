@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
-import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.renderer.GeoRenderer;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 
@@ -47,6 +47,6 @@ public class ItemGlowLayer<T extends Item & GeoAnimatable> extends GeoRenderLaye
                 bakedModel, poseStack, bufferSource, animatable,
                 emissiveType, glowBuffer, partialTick,
                 LightTexture.FULL_BRIGHT, packedOverlay,
-                1.0f, 1.0f, 1.0f, 1.0f);
+                0xFFFFFFFF);
     }
 }

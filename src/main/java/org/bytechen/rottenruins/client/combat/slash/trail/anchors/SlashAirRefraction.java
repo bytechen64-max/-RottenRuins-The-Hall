@@ -10,6 +10,7 @@ import org.bytechen.rottenruins.client.combat.slash.trail.*;
 import org.bytechen.rottenruins.client.rend.glint.LateOutlineRenderState;
 import org.bytechen.rottenruins.core.combat.slash.TrailHistory;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 import java.util.*;
@@ -47,7 +48,7 @@ public final class SlashAirRefraction {
         var mc=Minecraft.getInstance();var shader=SlashTrailShaders.air;
         if(shader==null){ENTRIES.clear();return;}
         var main=mc.getMainRenderTarget();Matrix4f oldProjection=new Matrix4f(RenderSystem.getProjectionMatrix());
-        PoseStack model=RenderSystem.getModelViewStack();model.pushPose();model.setIdentity();RenderSystem.applyModelViewMatrix();
+        Matrix4fStack model=RenderSystem.getModelViewStack();model.pushMatrix();model.identity();RenderSystem.applyModelViewMatrix();
         LateOutlineRenderState.prepareMainTargetPass();
         try {
             if(scene==null||scene.width!=main.width||scene.height!=main.height) {
@@ -61,17 +62,17 @@ public final class SlashAirRefraction {
             main.bindWrite(false);
             shader.setSampler("ScreenTexture",scene.getColorTextureId());
             shader.safeGetUniform("AirScreenSize").set((float)main.width,(float)main.height);
-            var buffers=MultiBufferSource.immediate(new BufferBuilder(32768));
+            var buffers=MultiBufferSource.immediate(new ByteBufferBuilder(32768));
             for(Entry entry:ENTRIES) {
                 var e=entry.effect;
                 RenderSystem.setProjectionMatrix(entry.projection,VertexSorting.DISTANCE_TO_ORIGIN);
                 shader.safeGetUniform("AirStyle").set(e.refraction(),e.dispersion(),e.noise(),entry.clock);
                 var v=buffers.getBuffer(SlashTrailRenderType.air());var d=entry.vertices;
-                for(int i=0;i<d.length;i+=6)v.vertex(d[i],d[i+1],d[i+2]).color(1F,1F,1F,d[i+3]).uv(d[i+4],d[i+5]).endVertex();
+                for(int i=0;i<d.length;i+=6)v.addVertex(d[i],d[i+1],d[i+2]).setColor(1F,1F,1F,d[i+3]).setUv(d[i+4],d[i+5]);
                 buffers.endBatch();
             }
         } finally {
-            ENTRIES.clear();model.popPose();RenderSystem.applyModelViewMatrix();
+            ENTRIES.clear();model.popMatrix();RenderSystem.applyModelViewMatrix();
             RenderSystem.setProjectionMatrix(oldProjection,VertexSorting.DISTANCE_TO_ORIGIN);
             LateOutlineRenderState.finishMainTargetPass();
         }

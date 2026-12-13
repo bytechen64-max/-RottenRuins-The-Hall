@@ -26,9 +26,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.entity.living.LivingDamageEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.BlackHoleEntity;
@@ -36,9 +37,9 @@ import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skil
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
 import org.bytechen.rottenruins.api.infection.IInfectedEntity;
 import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.PlayState;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -61,44 +62,78 @@ public class CollapsarEntity extends BaseApostleEntity {
     private static final float MAX_DAMAGE_PER_HIT = 20.0F;
     private static final double FOLLOW_RANGE = 64.0D;
 
+    private static final double HOVER_ABOVE_TARGET = 9.0D;
     private static final double MIN_GROUND_CLEARANCE = 5.0D;
     private static final double FLY_SPEED = 1.0D;
     /** 到位判定（格）：进了这个圈就不再加力，避免在悬停点附近过冲抖动 */
     private static final double HOVER_DEADZONE = 0.5D;
     /** 每 tick 叠加的加速度（格/tick²）：与 FLY_DRAG 一起决定巡航速度 {@code 0.03/(1-0.80) = 0.15} 格/tick ≈ 3 格/秒。 */
+    private static final double FLY_ACCEL = 0.03D;
     /** 每 tick 保留的速度比例（阻力）。0.80 的刹车距离 ≈ 0.6 格，正好落在 {@link #HOVER_DEADZONE} 附近，到位后不会过冲摆动。 */
+    private static final double FLY_DRAG = 0.80D;
     /** 转向速度（度/tick）：4 ≈ 80°/秒，重型单位该有的迟钝感 */
     private static final float TURN_SPEED = 4.0F;
     /** 转向死区（格）：水平距离小于这个值就保持当前朝向，不重新求解 */
     private static final double FACING_DEADZONE = 0.75D;
+    private static final int GROUND_HEIGHT_INTERVAL = 10;
 
     /** 黑洞技能冷却（tick）：10s。两个技能互相不阻塞 —— 各冷却只决定"这个技能多久能再用一次"。 */
+    private static final int BLACK_HOLE_COOLDOWN = 200;
     private static final int SLASH_COOLDOWN = 120;
+    private static final double CAST_RANGE = 40.0D;
 
     private static final int BH_WINDUP_TICKS = 60;
     /** 前摇期间锚点是否跟随目标：{@code true} 时黑洞与末地烛粒子都落在目标身上；{@code false} 则在起手瞬间锁定地面范围。 */
+    private static final boolean BH_TRACK_TARGET = true;
+    private static final int BH_WINDUP_PARTICLES = 28;
+    private static final float BH_SHOCKWAVE_RADIUS = 20.0F;
     /** 冲击波扩散速度（格/秒）：半径按 {@code age / 20 * speed} 增长，80 意味着 5 tick 就铺满 20 格。 */
+    private static final float BH_SHOCKWAVE_SPEED = 80.0F;
+    private static final int BH_SHOCKWAVE_LIFE = 12;
+    private static final int BH_SPAWN_DELAY = 4;
+    private static final int BH_LIFETIME = 60;
+    private static final int BH_HUM_INTERVAL = 20;
+    private static final int BH_CHARGE_SOUND_INTERVAL = 10;
     /** 史瓦西半径（格）：透镜球半径是 {@code 6·Rs} ≈ 1.44 格；引力与事件视界半径没有跟着缩（它们决定手感而非观感）。 */
+    private static final float BH_RADIUS = 0.24F;
+    private static final float BH_GRAVITY_RADIUS = 24.0F;
     /** 事件视界半径（格）：进入后每 tick 被改血 */
+    private static final float BH_KILL_RADIUS = 6.0F;
+    private static final float BH_DAMAGE_PER_TICK = 3.0F;
+    private static final int BH_DAMAGE_TICKS = 60;
 
     private static final int SLASH_COUNT = 20;
     /** 两次斩击的间隔（tick）：20 次 × 5 = 100 tick = 5s */
     private static final int SLASH_INTERVAL = 5;
+    private static final float SLASH_DAMAGE_PERCENT = 5.0F;
     /** 斩击固定改血（不吃护甲，和百分比一起结算）。 */
+    private static final float SLASH_FLAT_DAMAGE = 10.0F;
     /** 斩击额外附带的普通攻击伤害：走原版 {@code hurt}，会吃护甲、击退、无敌帧。 */
+    private static final float SLASH_PHYSICAL_DAMAGE = 12.0F;
     /** 剑气总长度（格）：初版 8 格看着"够不着人"，这里放大 4 倍到 32 */
     private static final float SLASH_HEIGHT = 32.0F;
     private static final float SLASH_RADIUS = 1.0F;
+    private static final int SLASH_MAX_AGE = 14;
     /** 剑气收缩速度（>1 收得更快，撑不住 14 tick 会变成一条线） */
+    private static final float SLASH_SHRINK_SPEED = 1.6F;
+    private static final float SLASH_SCALE = 1.0F;
     private static final double SLASH_SPREAD = 1.6D;
     /** 斩击伤害判定半径（格）：刀长 32 格但伤害只按落点球结算；只打 getTarget() 的话命中感非常差。 */
+    private static final double SLASH_HIT_RADIUS = 3.0D;
 
     /** 尾杀触发血量比例：血量 ≤ 最大生命的这个比例时开始，一场只放一次（800 血 ⇒ 200 血以下进入尾杀）。 */
+    private static final float FINISHER_TRIGGER_RATIO = 0.25F;
     private static final int FINISHER_DURATION = 300;
     private static final int FINISHER_STORM_TICKS = 100;
+    private static final int FINISHER_STORM_INTERVAL = 2;
     /** 风暴里音效单独按 10 tick 走骨架：冲击波每 2 tick 一个，音效跟着走会每秒 10 次广播、糊成一片还白发 50 个包。 */
+    private static final int FINISHER_STORM_SOUND_INTERVAL = 10;
 
     /** 巨型黑洞尺寸：普通黑洞（{@link #BH_RADIUS} 0.24 / 引力 24 / 杀伤 6）的 5 倍 —— 目标必须在 10 秒内跑出 24 格。 */
+    private static final float FINISHER_BH_RADIUS = 1.2F;
+    private static final float FINISHER_BH_GRAVITY_RADIUS = 48.0F;
+    private static final float FINISHER_BH_KILL_RADIUS = 24.0F;
+    private static final float FINISHER_BH_DAMAGE_PER_TICK = 20.0F;
     /** 巨型黑洞存活时间（tick）= 尾杀剩余时长：5 秒处生成、15 秒处与尾杀同时结束；伤害窗口与它同值。 */
     private static final int FINISHER_BH_LIFETIME = FINISHER_DURATION - FINISHER_STORM_TICKS;
 
@@ -118,7 +153,7 @@ public class CollapsarEntity extends BaseApostleEntity {
     /** >0 表示黑洞还在世，用来驱动低频嗡鸣 */
     private int blackHoleHumTicks = 0;
     private double cachedGroundY = 0.0D;
-    private int groundHeightCooldown = 10;
+    private int groundHeightCooldown = GROUND_HEIGHT_INTERVAL;
     /** 自己的悬停移动控制器（用来在到位时喊停，见 HoverMoveControl#halt） */
     private final HoverMoveControl hoverMoveControl;
 
@@ -224,8 +259,11 @@ public class CollapsarEntity extends BaseApostleEntity {
             return false;
         }
 
-        LivingHurtEvent hurtEvent = new LivingHurtEvent(this, source, limited);
-        if (MinecraftForge.EVENT_BUS.post(hurtEvent)) return false;   // 可被取消（友伤规则走这条）
+        // 1.21.1：LivingHurtEvent 已并入 LivingIncomingDamageEvent(entity, DamageContainer)，
+        // 同一阶段（无敌帧检查后、减伤前）、同样可取消；post() 返回 true 仍表示被取消。
+        DamageContainer container = new DamageContainer(source, limited);
+        LivingIncomingDamageEvent hurtEvent = new LivingIncomingDamageEvent(this, container);
+        if (NeoForge.EVENT_BUS.post(hurtEvent).isCanceled()) return false;   // 可被取消（友伤规则走这条）
         limited = Math.min(hurtEvent.getAmount(), MAX_DAMAGE_PER_HIT);
 
         if (this.invulnerableTime > 10 && !source.is(DamageTypeTags.BYPASSES_COOLDOWN)) {
@@ -243,9 +281,11 @@ public class CollapsarEntity extends BaseApostleEntity {
     }
 
     private void applyCustomDamage(float damage, DamageSource source) {
-        LivingDamageEvent damageEvent = new LivingDamageEvent(this, source, damage);
-        MinecraftForge.EVENT_BUS.post(damageEvent);
-        float finalDamage = Math.min(damageEvent.getAmount(), MAX_DAMAGE_PER_HIT);
+        // 1.21.1：LivingDamageEvent 已是抽象类，最终数值阶段用 .Pre(entity, DamageContainer)。
+        DamageContainer container = new DamageContainer(source, damage);
+        LivingDamageEvent.Pre damageEvent = new LivingDamageEvent.Pre(this, container);
+        NeoForge.EVENT_BUS.post(damageEvent);
+        float finalDamage = Math.min(damageEvent.getNewDamage(), MAX_DAMAGE_PER_HIT);
 
         this.setHealth(this.getHealth() - finalDamage);
 
@@ -367,7 +407,7 @@ public class CollapsarEntity extends BaseApostleEntity {
     private void tickFlight() {
         // 地面高度每 10 tick 重算一次并缓存：高度图查询要碰区块，每 tick 都做没必要
         if (--groundHeightCooldown <= 0) {
-            groundHeightCooldown = 10;
+            groundHeightCooldown = GROUND_HEIGHT_INTERVAL;
             cachedGroundY = this.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     this.getBlockX(), this.getBlockZ());
         }
@@ -378,7 +418,7 @@ public class CollapsarEntity extends BaseApostleEntity {
         Vec3 desired = (finisherTick > 0)
                 ? this.position()
                 : (target != null && target.isAlive())
-                        ? new Vec3(target.getX(), target.getY() + 9.0D, target.getZ())
+                        ? new Vec3(target.getX(), target.getY() + HOVER_ABOVE_TARGET, target.getZ())
                         : this.position();
 
         if (desired.y < minY) {
@@ -435,7 +475,7 @@ public class CollapsarEntity extends BaseApostleEntity {
     private void serverTickSkills() {
         // 黑洞在世时的低频嗡鸣：放在 AI 守卫之前，这样"黑洞还在、本体被冻结"时也照样有声音（否则玩家跑远再回来会断一拍）
         if (blackHoleHumTicks > 0) {
-            if (blackHoleHumTicks % 20 == 0 && anchor != null) {
+            if (blackHoleHumTicks % BH_HUM_INTERVAL == 0 && anchor != null) {
                 ApostleSounds.blackHoleHum(this.level(), anchor, blackHoleHumTicks);
             }
             blackHoleHumTicks--;
@@ -456,7 +496,7 @@ public class CollapsarEntity extends BaseApostleEntity {
 
         LivingEntity target = this.getTarget();
         if (target == null || !target.isAlive()) return;
-        if (this.distanceToSqr(target) > 40.0D * 40.0D) return;
+        if (this.distanceToSqr(target) > CAST_RANGE * CAST_RANGE) return;
 
         if (blackHoleCooldown <= 0 && windupTicks <= 0 && blackHoleDelay <= 0) {
             startBlackHoleCast();
@@ -493,11 +533,11 @@ public class CollapsarEntity extends BaseApostleEntity {
         int elapsed = FINISHER_DURATION - finisherTick;
 
         if (elapsed < FINISHER_STORM_TICKS) {
-            if (elapsed % 2 == 0) {
+            if (elapsed % FINISHER_STORM_INTERVAL == 0) {
                 spawnFinisherShockwave();
             }
             // 音效单独降频（每 10 tick 一记），别让 50 发冲击波变成 50 次广播
-            if (elapsed % 10 == 0) {
+            if (elapsed % FINISHER_STORM_SOUND_INTERVAL == 0) {
                 ApostleSounds.finisherStormPulse(this.level(), this.position(),
                         elapsed / (float) FINISHER_STORM_TICKS);
             }
@@ -528,7 +568,7 @@ public class CollapsarEntity extends BaseApostleEntity {
 
     private boolean finisherReady() {
         float max = this.getMaxHealth();
-        return max > 0.0F && this.getHealth() / max <= 0.25F;
+        return max > 0.0F && this.getHealth() / max <= FINISHER_TRIGGER_RATIO;
     }
 
     /** 起手：放弃进行中的黑洞前摇与连斩，锁住尾杀标志（{@code finisherUsed} 一旦置位就存盘，一场战斗只有一次尾杀）。 */
@@ -553,7 +593,7 @@ public class CollapsarEntity extends BaseApostleEntity {
     private void spawnFinisherShockwave() {
         if (!(this.level() instanceof ServerLevel serverLevel)) return;
         ShockwaveEntity.spawn(serverLevel, this.position(),
-                80.0F, 20.0F, 12, 1.0F);
+                BH_SHOCKWAVE_SPEED, BH_SHOCKWAVE_RADIUS, BH_SHOCKWAVE_LIFE, 1.0F);
     }
 
     /** 巨型黑洞：目标位置落地，每 tick 20 点改血。伤害由 BlackHolePhysicsHandler 施加（实体本身不含伤害逻辑），护甲/无敌帧不参与。 */
@@ -563,10 +603,10 @@ public class CollapsarEntity extends BaseApostleEntity {
         Vec3 center = anchorForTarget();
         BlackHoleEntity.spawnSkill(serverLevel, center,
                 FINISHER_BH_LIFETIME,
-                1.2F,
-                48.0F,
-                24.0F,
-                20.0F,
+                FINISHER_BH_RADIUS,
+                FINISHER_BH_GRAVITY_RADIUS,
+                FINISHER_BH_KILL_RADIUS,
+                FINISHER_BH_DAMAGE_PER_TICK,
                 FINISHER_BH_LIFETIME).setAnomalyAttacker(getUUID());
 
         finisherHoleSpawned = true;
@@ -578,7 +618,7 @@ public class CollapsarEntity extends BaseApostleEntity {
     private void startBlackHoleCast() {
         windupTicks = BH_WINDUP_TICKS;
         anchor = anchorForTarget();
-        blackHoleCooldown = 200;
+        blackHoleCooldown = BLACK_HOLE_COOLDOWN;
         ApostleSounds.blackHoleCastStart(this.level(), anchor);
     }
 
@@ -594,7 +634,7 @@ public class CollapsarEntity extends BaseApostleEntity {
     /** 前摇：末地烛粒子聚在目标身上 + 每 10 tick 一次蓄力音；结束时先在锚点放冲击波，再排队生成黑洞。 */
     private void tickBlackHoleWindup() {
         // 锚点跟随目标（BH_TRACK_TARGET）：粒子与最终落点都在目标身上
-        if ((true)) {
+        if (BH_TRACK_TARGET) {
             LivingEntity target = this.getTarget();
             if (target != null && target.isAlive()) {
                 anchor = target.getBoundingBox().getCenter();
@@ -606,13 +646,13 @@ public class CollapsarEntity extends BaseApostleEntity {
             // 一次 sendParticles 让原版在客户端展开 count 个粒子 —— 千万不要写 for 循环逐粒子发包。
             serverLevel.sendParticles(ParticleTypes.END_ROD,
                     anchor.x, anchor.y + 0.2D, anchor.z,
-                    28,
+                    BH_WINDUP_PARTICLES,
                     1.0D, 1.0D, 1.0D,
                     0.02D);
         }
 
         int elapsed = BH_WINDUP_TICKS - windupTicks;
-        if (elapsed % 10 == 0) {
+        if (elapsed % BH_CHARGE_SOUND_INTERVAL == 0) {
             ApostleSounds.blackHoleCharge(this.level(), anchor,
                     elapsed / (float) BH_WINDUP_TICKS);
         }
@@ -620,7 +660,7 @@ public class CollapsarEntity extends BaseApostleEntity {
         if (--windupTicks <= 0) {
             // 锚点在这里冻结：黑洞就落在这 3 秒前摇结束时目标所在的位置
             spawnShockwave();
-            blackHoleDelay = 4;
+            blackHoleDelay = BH_SPAWN_DELAY;
         }
     }
 
@@ -628,7 +668,7 @@ public class CollapsarEntity extends BaseApostleEntity {
     private void spawnShockwave() {
         if (!(this.level() instanceof ServerLevel serverLevel) || anchor == null) return;
         ShockwaveEntity.spawn(serverLevel, anchor,
-                80.0F, 20.0F, 12, 1.0F);
+                BH_SHOCKWAVE_SPEED, BH_SHOCKWAVE_RADIUS, BH_SHOCKWAVE_LIFE, 1.0F);
         ApostleSounds.blackHoleShockwave(serverLevel, anchor);
     }
 
@@ -636,10 +676,10 @@ public class CollapsarEntity extends BaseApostleEntity {
     private void spawnBlackHole() {
         if (!(this.level() instanceof ServerLevel serverLevel) || anchor == null) return;
         BlackHoleEntity.spawnSkill(serverLevel, anchor,
-                60, 0.24F, 24.0F, 6.0F,
-                3.0F, 60).setAnomalyAttacker(getUUID());
+                BH_LIFETIME, BH_RADIUS, BH_GRAVITY_RADIUS, BH_KILL_RADIUS,
+                BH_DAMAGE_PER_TICK, BH_DAMAGE_TICKS).setAnomalyAttacker(getUUID());
         ApostleSounds.blackHoleOpen(serverLevel, anchor);
-        blackHoleHumTicks = 60;    // 嗡鸣跟着黑洞寿命走
+        blackHoleHumTicks = BH_LIFETIME;    // 嗡鸣跟着黑洞寿命走
     }
 
     private void startSlashSequence() {
@@ -687,21 +727,21 @@ public class CollapsarEntity extends BaseApostleEntity {
         Vec3 hitPos = center.add(offset);
 
         SwordAuraEntity.spawnApostleSlash(serverLevel, hitPos,
-                1.0F, SLASH_HEIGHT, SLASH_RADIUS,
-                14, 1.6F);
+                SLASH_SCALE, SLASH_HEIGHT, SLASH_RADIUS,
+                SLASH_MAX_AGE, SLASH_SHRINK_SPEED);
 
         // 伤害：落点球内的每个非感染生物各按自身最大生命 5% 改血（改血部分直接 setHealth，另外追加一段原版普通伤害）
-        AABB hitBox = new AABB(hitPos, hitPos).inflate(3.0D);
+        AABB hitBox = new AABB(hitPos, hitPos).inflate(SLASH_HIT_RADIUS);
         List<LivingEntity> victims = serverLevel.getEntitiesOfClass(LivingEntity.class, hitBox,
                 e -> e.isAlive() && !isHallInfected(e) && !DamageImmunity.isImmune(e));
         for (LivingEntity victim : victims) {
-            slashHealthDamage(victim, victim.getMaxHealth() * (5.0F / 100.0F));
-            slashHealthDamage(victim, 10.0F);
+            slashHealthDamage(victim, victim.getMaxHealth() * (SLASH_DAMAGE_PERCENT / 100.0F));
+            slashHealthDamage(victim, SLASH_FLAT_DAMAGE);
             slashPhysicalDamage(victim);
         }
         // 兜底：目标万一不在落点球里（被传送、卡进方块），也必须吃到这一刀
         if (target.isAlive() && !DamageImmunity.isImmune(target) && !victims.contains(target)) {
-            slashHealthDamage(target, target.getMaxHealth() * (5.0F / 100.0F));
+            slashHealthDamage(target, target.getMaxHealth() * (SLASH_DAMAGE_PERCENT / 100.0F));
             slashPhysicalDamage(target);
         }
 
@@ -732,7 +772,7 @@ public class CollapsarEntity extends BaseApostleEntity {
         victim.setHealth(value);
         // 注意不能用 isDeadOrDying() 做判据：血量刚写成 0 时它已经是 true（dead || health <= 0），
         // 那样 die() 永远不会被调用——目标会停在 0 血、不掉落也不结算死亡。
-        if (victim.getHealth() <= 0.0F && !victim.isRemoved() && !victim.dead) {
+        if (victim.getHealth() <= 0.0F && !victim.isRemoved() && !victim.isDeadOrDying()) {
             DamageSource source = skillDamageSource();
             victim.setLastHurtByMob(this);
             victim.getCombatTracker().recordDamage(source, amount);
@@ -753,7 +793,7 @@ public class CollapsarEntity extends BaseApostleEntity {
             return;
         }
         victim.invulnerableTime = 0;
-        victim.hurt(this.damageSources().mobAttack(this), 12.0F);
+        victim.hurt(this.damageSources().mobAttack(this), SLASH_PHYSICAL_DAMAGE);
     }
 
     @Override
@@ -772,7 +812,7 @@ public class CollapsarEntity extends BaseApostleEntity {
         this.moveRelative(0.02F, travelVector);
         this.move(MoverType.SELF, this.getDeltaMovement());
         // 阻力只在这里施加一次：之前 MoveControl 的 WAIT 分支也乘过一次，两层衰减叠在一起，起停曲线又急又不可预期。
-        this.setDeltaMovement(this.getDeltaMovement().scale(0.80D));
+        this.setDeltaMovement(this.getDeltaMovement().scale(FLY_DRAG));
     }
 
     @Override
@@ -819,7 +859,7 @@ public class CollapsarEntity extends BaseApostleEntity {
 
             double maxSpeed = Math.max(0.01D, this.speedModifier)
                     * this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
-            Vec3 delta = this.mob.getDeltaMovement().add(dir.scale(0.03D));
+            Vec3 delta = this.mob.getDeltaMovement().add(dir.scale(FLY_ACCEL));
             double speed = delta.length();
             if (speed > maxSpeed) {
                 delta = delta.scale(maxSpeed / speed);

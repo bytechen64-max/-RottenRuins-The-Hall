@@ -8,8 +8,8 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.client.rend.SplendidingShaders;
 import org.joml.Matrix4f;
@@ -94,7 +94,7 @@ public final class MagicGuiShaders {
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.setShader(() -> shader);
 
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
+        Tesselator tesselator = Tesselator.getInstance();
         for (int i = 0; i < segments; i++) {
             float intensity = segmentIntensity != null && i < segmentIntensity.length
                     ? segmentIntensity[i]
@@ -119,12 +119,12 @@ public final class MagicGuiShaders {
             float ny = dx / length * ribbonHalfWidth;
             float uEnd = length / 64.0F;
 
-            buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-            buffer.vertex(IDENTITY, x1 - nx, y1 - ny, 0.0F).uv(0.0F, 1.0F).endVertex();
-            buffer.vertex(IDENTITY, x1 + nx, y1 + ny, 0.0F).uv(0.0F, 0.0F).endVertex();
-            buffer.vertex(IDENTITY, x2 + nx, y2 + ny, 0.0F).uv(uEnd, 0.0F).endVertex();
-            buffer.vertex(IDENTITY, x2 - nx, y2 - ny, 0.0F).uv(uEnd, 1.0F).endVertex();
-            BufferUploader.drawWithShader(buffer.end());
+            BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+            buffer.addVertex(IDENTITY, x1 - nx, y1 - ny, 0.0F).setUv(0.0F, 1.0F);
+            buffer.addVertex(IDENTITY, x1 + nx, y1 + ny, 0.0F).setUv(0.0F, 0.0F);
+            buffer.addVertex(IDENTITY, x2 + nx, y2 + ny, 0.0F).setUv(uEnd, 0.0F);
+            buffer.addVertex(IDENTITY, x2 - nx, y2 - ny, 0.0F).setUv(uEnd, 1.0F);
+            BufferUploader.drawWithShader(buffer.build());
         }
 
         // 还原
@@ -166,13 +166,12 @@ public final class MagicGuiShaders {
 
         float nx = -dy / length * halfWidth;
         float ny = dx / length * halfWidth;
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        buffer.vertex(IDENTITY, x1 - nx, y1 - ny, 0.0F).uv(0.0F, 1.0F).endVertex();
-        buffer.vertex(IDENTITY, x1 + nx, y1 + ny, 0.0F).uv(0.0F, 0.0F).endVertex();
-        buffer.vertex(IDENTITY, x2 + nx, y2 + ny, 0.0F).uv(1.0F, 0.0F).endVertex();
-        buffer.vertex(IDENTITY, x2 - nx, y2 - ny, 0.0F).uv(1.0F, 1.0F).endVertex();
-        BufferUploader.drawWithShader(buffer.end());
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        buffer.addVertex(IDENTITY, x1 - nx, y1 - ny, 0.0F).setUv(0.0F, 1.0F);
+        buffer.addVertex(IDENTITY, x1 + nx, y1 + ny, 0.0F).setUv(0.0F, 0.0F);
+        buffer.addVertex(IDENTITY, x2 + nx, y2 + ny, 0.0F).setUv(1.0F, 0.0F);
+        buffer.addVertex(IDENTITY, x2 - nx, y2 - ny, 0.0F).setUv(1.0F, 1.0F);
+        BufferUploader.drawWithShader(buffer.build());
 
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
@@ -185,13 +184,12 @@ public final class MagicGuiShaders {
 
     /** 发一个 UV 0..1 的屏幕空间矩形（左上角 x,y）。 */
     private static void drawQuad(int x, int y, int w, int h) {
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        buffer.vertex(IDENTITY, x, y, 0.0F).uv(0.0F, 0.0F).endVertex();
-        buffer.vertex(IDENTITY, x, y + h, 0.0F).uv(0.0F, 1.0F).endVertex();
-        buffer.vertex(IDENTITY, x + w, y + h, 0.0F).uv(1.0F, 1.0F).endVertex();
-        buffer.vertex(IDENTITY, x + w, y, 0.0F).uv(1.0F, 0.0F).endVertex();
-        BufferUploader.drawWithShader(buffer.end());
+        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        buffer.addVertex(IDENTITY, x, y, 0.0F).setUv(0.0F, 0.0F);
+        buffer.addVertex(IDENTITY, x, y + h, 0.0F).setUv(0.0F, 1.0F);
+        buffer.addVertex(IDENTITY, x + w, y + h, 0.0F).setUv(1.0F, 1.0F);
+        buffer.addVertex(IDENTITY, x + w, y, 0.0F).setUv(1.0F, 0.0F);
+        BufferUploader.drawWithShader(buffer.build());
     }
 
     private static void set1(ShaderInstance shader, String name, float v) {

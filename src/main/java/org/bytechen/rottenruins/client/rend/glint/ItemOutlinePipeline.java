@@ -1,6 +1,7 @@
 package org.bytechen.rottenruins.client.rend.glint;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import org.joml.Matrix4fStack;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -50,6 +51,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL30;
 
 import java.util.ArrayList;
@@ -178,6 +180,7 @@ public final class ItemOutlinePipeline {
 
     /** 一帧里攒下的、还没画进遮罩的条目。 */
     private static final List<Entry> PENDING = new ArrayList<>(32);
+    private static List<Entry> guiEntries;
 
     /**
      * 剪影已经画进遮罩、等着被合成的条目。
@@ -334,6 +337,7 @@ public final class ItemOutlinePipeline {
         if (quads.isEmpty()) return;
 
         boolean gui = context == ItemDisplayContext.GUI;
+        if (gui && guiEntries == null) return;
         boolean firstPerson = context == ItemDisplayContext.FIRST_PERSON_LEFT_HAND
                 || context == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
 
@@ -470,7 +474,7 @@ public final class ItemOutlinePipeline {
                     spriteBox == null ? "null(整张方片)" : java.util.Arrays.toString(spriteBox));
         }
 
-        PENDING.add(new Entry(rect, box,
+        (gui ? guiEntries : PENDING).add(new Entry(rect, box,
                 new Matrix4f(pose.pose()), new Matrix3f(pose.normal()),
                 modelView, projection,
                 model,
@@ -499,11 +503,6 @@ public final class ItemOutlinePipeline {
                         + " apparentPx=" + (gui ? "n/a" : (int) apparentPx)
                         + " widthPx=" + pixelWidth);
 
-        // GUI 是在 renderLevel 之后单独的一趟，主 RT / 深度都是自洽的，而且此刻
-        // 没有别的东西会被我们打扰 —— 所以只有 GUI 就地处理，其余一律攒到 TAIL。
-        if (gui) {
-            drain();
-        }
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -777,18 +776,74 @@ public final class ItemOutlinePipeline {
             if (main != null) {
                 renderFireVolumes(main);
             }
-            drainComposite(true, flameDt);
+            drainComposite(true, flameDt, null);
         } finally {
             FlameFxEffect.endFrame(flameDt);
         }
     }
 
-    /** GUI 专用：GUI 是 renderLevel 之后独立的一趟，就地做完捕获 + 合成。 */
-    private static void drain() {
-        drainCapture();
-        // GUI 不推进火焰 sim（世界那一趟已经推过了；这里再推一次会让火快一倍），
-        // 也不做帧结算 —— 结算是世界那一趟 TAIL 的职责，一帧只能结算一次。
-        drainComposite(false, 0F);
+    /** Replay the outline once GuiGraphics has drawn the item batch to the GUI framebuffer. */
+    public static void renderGuiItem(Runnable renderItem) {
+        List<Entry> previous = guiEntries;
+        guiEntries = new ArrayList<>(1);
+        try {
+            renderItem.run();
+            if (!guiEntries.isEmpty() && PENDING.isEmpty() && READY.isEmpty()) {
+                renderGuiOutlines(guiEntries);
+            }
+        } finally {
+            guiEntries = previous;
+        }
+    }
+
+    private static void renderGuiOutlines(List<Entry> entries) {
+        int drawFramebuffer = GlStateManager._getInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        int readFramebuffer = GlStateManager._getInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int[] viewport = new int[4];
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+        Rect clip = null;
+        if (GL11.glIsEnabled(GL11.GL_SCISSOR_TEST)) {
+            int[] box = new int[4];
+            GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, box);
+            clip = new Rect(box[0], box[1], box[2], box[3]);
+        }
+        boolean depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        boolean depthWrite = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+        boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
+        int srcRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
+        int dstRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
+        int srcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
+        int dstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
+        float[] color = RenderSystem.getShaderColor().clone();
+        ShaderInstance shader = RenderSystem.getShader();
+
+        PENDING.addAll(entries);
+        try {
+            drainCapture();
+            drainComposite(false, 0F, clip);
+        } finally {
+            PENDING.clear();
+            READY.clear();
+            maskHasContent = false;
+            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFramebuffer);
+            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFramebuffer);
+            RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+            if (clip == null) RenderSystem.disableScissor();
+            else RenderSystem.enableScissor(clip.x(), clip.y(), clip.width(), clip.height());
+            if (depthTest) RenderSystem.enableDepthTest();
+            else RenderSystem.disableDepthTest();
+            RenderSystem.depthMask(depthWrite);
+            RenderSystem.depthFunc(depthFunc);
+            if (cull) RenderSystem.enableCull();
+            else RenderSystem.disableCull();
+            if (blend) RenderSystem.enableBlend();
+            else RenderSystem.disableBlend();
+            RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
+            RenderSystem.setShaderColor(color[0], color[1], color[2], color[3]);
+            RenderSystem.setShader(() -> shader);
+        }
     }
 
     private static void drainCapture() {
@@ -819,7 +874,7 @@ public final class ItemOutlinePipeline {
      *                 false = GUI 那条就地合成路径（不推 sim，否则 GUI 与世界同帧时
      *                 火焰会被推进两次，速度翻倍）。
      */
-    private static void drainComposite(boolean fromTail, float flameDt) {
+    private static void drainComposite(boolean fromTail, float flameDt, @Nullable Rect guiClip) {
         if (READY.isEmpty()) return;
         Minecraft minecraft = Minecraft.getInstance();
         RenderTarget main = minecraft.getMainRenderTarget();
@@ -834,7 +889,7 @@ public final class ItemOutlinePipeline {
             maskHasContent = false;
             return;
         }
-        compositeAll(ringShader, main, fromTail, flameDt);
+        compositeAll(ringShader, main, fromTail, flameDt, guiClip);
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -943,6 +998,7 @@ public final class ItemOutlinePipeline {
         float[] previousClearColor = new float[4];
         GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, previousClearColor);
         Matrix4f previousProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
+        VertexSorting previousSorting = RenderSystem.getVertexSorting();
 
         // 把场景深度临时挂到遮罩 FBO 上，剪影就由硬件深度测试来剔除被挡住的部分。
         // 挂的是"这件物品当时画进去的那个 FBO"的深度附件 —— 无光影包时是主 RT 的，
@@ -959,7 +1015,7 @@ public final class ItemOutlinePipeline {
             RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT, Minecraft.ON_OSX);
         }
 
-        PoseStack modelViewStack = RenderSystem.getModelViewStack();
+        Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
         // 深度比较要有容差：光影包普遍会给投影加亚像素抖动（TAA），而我们是拿
         // "同一套矩阵重放"去和它写进 GBuffer 的深度比 —— 两者不可能逐位相等。
         // 不做补偿的话，LEQUAL 会随机剔掉一层碎斑，而且抖动每帧都在变，
@@ -972,22 +1028,22 @@ public final class ItemOutlinePipeline {
         try {
             for (Entry entry : PENDING) {
                 RenderSystem.setProjectionMatrix(entry.projection(), VertexSorting.DISTANCE_TO_ORIGIN);
-                modelViewStack.pushPose();
-                modelViewStack.setIdentity();
-                modelViewStack.mulPoseMatrix(entry.modelView());
+                modelViewStack.pushMatrix();
+                modelViewStack.identity();
+                modelViewStack.mul(entry.modelView());
                 RenderSystem.applyModelViewMatrix();
                 try {
                     captureOne(shader, maskType, entry, main);
                     if (entry.fire()) captureFireMask(shader, maskType, entry, main);
                 } finally {
-                    modelViewStack.popPose();
+                    modelViewStack.popMatrix();
                     RenderSystem.applyModelViewMatrix();
                 }
             }
         } finally {
             RenderSystem.polygonOffset(0.0F, 0.0F);
             RenderSystem.disablePolygonOffset();
-            RenderSystem.setProjectionMatrix(previousProjection, VertexSorting.DISTANCE_TO_ORIGIN);
+            RenderSystem.setProjectionMatrix(previousProjection, previousSorting);
 
             detachSceneDepth();
             GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, previousFramebuffer);
@@ -1062,7 +1118,7 @@ public final class ItemOutlinePipeline {
         // 那正是旧实现"想要的混合模式和深度测试从来没生效过"的原因。
         // FBO 没有深度附件时深度测试恒通过，正好省掉一次 depthFunc 切换。
         if (maskBuffers == null) {
-            maskBuffers = new RenderBuffers();
+            maskBuffers = new RenderBuffers(786432);
         }
         PoseStack.Pose pose = SCRATCH_POSE.last();
         pose.pose().set(entry.pose());
@@ -1071,7 +1127,7 @@ public final class ItemOutlinePipeline {
         MultiBufferSource.BufferSource source = maskBuffers.bufferSource();
         VertexConsumer consumer = source.getBuffer(maskType);
         for (BakedQuad quad : entry.model().getQuads(null, null, RandomSource.create(42L))) {
-            consumer.putBulkData(pose, quad, 1F, 1F, 1F, entry.light(), entry.overlay());
+            consumer.putBulkData(pose, quad, 1F, 1F, 1F, 1F, entry.light(), entry.overlay());
         }
         source.endBatch(maskType);
 
@@ -1090,7 +1146,7 @@ public final class ItemOutlinePipeline {
         MultiBufferSource.BufferSource fuelSource = maskBuffers.bufferSource();
         VertexConsumer fuelConeumer = fuelSource.getBuffer(maskType);
         for (BakedQuad quad : entry.model().getQuads(null, null, RandomSource.create(42L))) {
-            fuelConeumer.putBulkData(pose, quad, 1F, 1F, 1F, entry.light(), entry.overlay());
+            fuelConeumer.putBulkData(pose, quad, 1F, 1F, 1F, 1F, entry.light(), entry.overlay());
         }
         fuelSource.endBatch(maskType);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, previousFramebuffer);
@@ -1152,7 +1208,7 @@ public final class ItemOutlinePipeline {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) return 0F;
         long wrapped = Math.floorMod(minecraft.level.getGameTime(), 240000L);
-        return (wrapped + minecraft.getFrameTime()) * 0.05F;
+        return (wrapped + minecraft.getTimer().getGameTimeDeltaPartialTick(false)) * 0.05F;
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -1244,7 +1300,8 @@ public final class ItemOutlinePipeline {
         RenderSystem.disableDepthTest();
         RenderSystem.defaultBlendFunc();
     }
-    private static void compositeAll(ShaderInstance ringShader, RenderTarget main, boolean fromTail, float flameDt) {
+    private static void compositeAll(ShaderInstance ringShader, RenderTarget main, boolean fromTail, float flameDt,
+                                     @Nullable Rect guiClip) {
         if (READY.isEmpty()) {
             maskHasContent = false;
             return;
@@ -1548,8 +1605,14 @@ public final class ItemOutlinePipeline {
             int ecneeorY = Mth.clamp(rect.y() - pad, 0, main.height);
             int ecneeorR = Mth.clamp(rect.x() + rect.width() + pad, 0, main.width);
             int ecneeorT = Mth.clamp(rect.y() + rect.height() + pad, 0, main.height);
-            RenderSystem.enableScissor(ecneeorX, ecneeorY,
-                    Math.max(1, ecneeorR - ecneeorX), Math.max(1, ecneeorT - ecneeorY));
+            if (guiClip != null) {
+                ecneeorX = Math.max(ecneeorX, guiClip.x());
+                ecneeorY = Math.max(ecneeorY, guiClip.y());
+                ecneeorR = Math.min(ecneeorR, guiClip.x() + guiClip.width());
+                ecneeorT = Math.min(ecneeorT, guiClip.y() + guiClip.height());
+            }
+            if (ecneeorX >= ecneeorR || ecneeorY >= ecneeorT) continue;
+            RenderSystem.enableScissor(ecneeorX, ecneeorY, ecneeorR - ecneeorX, ecneeorT - ecneeorY);
             if (entry.additive()) {
                 RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
             } else {
@@ -1791,6 +1854,8 @@ public final class ItemOutlinePipeline {
     // ──────────────────────────────────────────────────────────────
 
     /** 体积火焰盒的固定世界尺寸（"火大小固定"：不随物品大小/距离缩放）。 */
+    private static final float FIRE_VOLUME_HALF = 0.45F;
+    private static final float FIRE_VOLUME_HEIGHT = 1.0F;
 
     /** 捕获点 blit 下来的场景深度（世界批用；一手用前会再 blit 一次手部深度）。 */
     @Nullable
@@ -2006,8 +2071,8 @@ public final class ItemOutlinePipeline {
         float itemH = Math.abs(viewBox[4] - viewBox[1]);
         float itemD = Math.abs(viewBox[5] - viewBox[2]);
         float maxDim = Math.max(itemW, Math.max(itemH, itemD));
-        float half = Math.max(0.45F, maxDim * 0.75F);
-        float height = Math.max(1.0F, itemH * 1.6F + 0.20F);
+        float half = Math.max(FIRE_VOLUME_HALF, maxDim * 0.75F);
+        float height = Math.max(FIRE_VOLUME_HEIGHT, itemH * 1.6F + 0.20F);
 
         float cx = (viewBox[0] + viewBox[3]) * 0.5F;
         float cz = (viewBox[2] + viewBox[5]) * 0.5F;
@@ -2135,14 +2200,13 @@ public final class ItemOutlinePipeline {
         return false;
     }
     private static void drawFullscreenQuad(ShaderInstance shader) {
-        BufferBuilder builder = Tesselator.getInstance().getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        builder.vertex(-1D, -1D, 0D).uv(0F, 0F).endVertex();
-        builder.vertex(1D, -1D, 0D).uv(1F, 0F).endVertex();
-        builder.vertex(1D, 1D, 0D).uv(1F, 1F).endVertex();
-        builder.vertex(-1D, 1D, 0D).uv(0F, 1F).endVertex();
+        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        builder.addVertex(-1F, -1F, 0F).setUv(0F, 0F);
+        builder.addVertex(1F, -1F, 0F).setUv(1F, 0F);
+        builder.addVertex(1F, 1F, 0F).setUv(1F, 1F);
+        builder.addVertex(-1F, 1F, 0F).setUv(0F, 1F);
         RenderSystem.setShader(() -> shader);
-        BufferUploader.drawWithShader(builder.end());
+        BufferUploader.drawWithShader(builder.build());
     }
 
     // ──────────────────────────────────────────────────────────────

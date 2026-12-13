@@ -5,17 +5,17 @@ import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skil
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 在所有实体绘制后渲染黑洞 billboard，确保场景拷贝捕获完整场景
  * （与 {@link ShockwaveRenderHandler} 相同的注入时机）。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public class BlackHoleRenderHandler {
 
     @SubscribeEvent
@@ -25,12 +25,9 @@ public class BlackHoleRenderHandler {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        PoseStack ps = event.getPoseStack();
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
-        float pt = event.getPartialTick();
+        PoseStack ps = WorldEffectMatrices.worldToView(event);
+        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
 
-        ps.pushPose();
-        ps.translate(-camera.x, -camera.y, -camera.z);
 
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (entity instanceof BlackHoleEntity bh) {
@@ -38,6 +35,5 @@ public class BlackHoleRenderHandler {
             }
         }
 
-        ps.popPose();
     }
 }

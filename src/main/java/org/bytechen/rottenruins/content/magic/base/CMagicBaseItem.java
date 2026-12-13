@@ -194,9 +194,9 @@ public abstract class CMagicBaseItem extends Item implements IMagicBaseItem, ITo
      * —— 介绍是在没有玩家的上下文里画的。</p>
      */
     @Override
-    public void appendHoverText(@NotNull ItemStack stack, @Nullable Level level,
+    public void appendHoverText(@NotNull ItemStack stack, @NotNull Item.TooltipContext context,
                                 @NotNull List<Component> tooltip, @NotNull TooltipFlag flag) {
-        super.appendHoverText(stack, level, tooltip, flag);
+        super.appendHoverText(stack, context, tooltip, flag);
         tooltip.add(MagicTooltips.manaLine(this.baseManaCost()));
         tooltip.add(MagicTooltips.typeLine(getMagicTypes()));
         tooltip.add(MagicTooltips.cooldownLine(this.baseCooldownTicks()));
@@ -207,7 +207,7 @@ public abstract class CMagicBaseItem extends Item implements IMagicBaseItem, ITo
         if (definition.usingType() == UsingType.CHARGE && this.baseChargeTicks() > 0) {
             tooltip.add(MagicTooltips.chargeLine(this.baseChargeTicks()));
         }
-        appendSpellHoverText(stack, level, tooltip);
+        appendSpellHoverText(stack, context.level(), tooltip);
     }
 
     /** 子类追加自己的介绍（例如"命中额外造成 3 点真伤"）。 */

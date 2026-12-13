@@ -13,6 +13,7 @@ import net.minecraft.util.Mth;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
+import com.mojang.blaze3d.vertex.BufferUploader;
 
 /**
  * 剑气渲染器 —— 上下两个圆锥底面贴合（底面圆盘不渲染，只画两侧锥面）。
@@ -41,16 +42,20 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
     }
 
     /** 最外层的镶嵌密度：它是可见轮廓，圆周要给足；内层边界被渐变盖住，16 段够圆。 */
+    private static final int OUTER_SEGMENTS = 48;
+    private static final int OUTER_RINGS = 12;
+    private static final int INNER_SEGMENTS = 16;
+    private static final int INNER_RINGS = 8;
 
     /** 最外层：冰白轮廓，也是唯一一层穿透方块的。 */
     private static final FrostShell FROST_OUTER =
             new FrostShell(1.00f, 0xF6FEFF, 0xC9ECFF, 0.02f, 0.92f,
-                    48, 12);
+                    OUTER_SEGMENTS, OUTER_RINGS);
 
     private static FrostShell inner(float radiusScale, int tipColor, int midColor,
                                     float tipAlpha, float midAlpha) {
         return new FrostShell(radiusScale, tipColor, midColor, tipAlpha, midAlpha,
-                16, 8);
+                INNER_SEGMENTS, INNER_RINGS);
     }
 
     /**
@@ -74,11 +79,15 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
      * 弧形弯曲量（格）：锥尖相对中段沿本地 +X 的偏移。直的双锥读作"一根针"，按 {@code (1-t)²} 推开后
      * 两端弯、中间直，整条读作一道弧光。同一偏移量在更细长的刀身上显得更弯，所以它跟长宽比绑在一起。
      */
+    private static final float FROST_BEND = 0.90f;
 
     /** 高光脉冲的轴向宽度（σ，0~1 比例）：0.11 约等于覆盖整条刀光的 1/4 长度。 */
+    private static final float PULSE_WIDTH = 0.11f;
 
     /** 脉冲流速：0.075 ⇒ 约 13 tick 扫完一遍，与刀光 14 tick 的寿命基本对齐。 */
+    private static final float PULSE_SPEED = 0.075f;
 
+    private static final float PULSE_STRENGTH = 0.85f;
 
     /** 溶解边缘宽度（0~1 轴向比例）：前沿是一段过渡带而不是硬线，读作"烧穿 / 散掉"。 */
     private static final float DISSOLVE_EDGE = 0.20f;
@@ -99,7 +108,6 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
         float baseRadius = entity.getAuraRadius();
 
         Tesselator tesselator = Tesselator.getInstance();
-        BufferBuilder buffer = tesselator.getBuilder();
 
         RenderSystem.enableBlend();
         RenderSystem.disableCull();
@@ -109,72 +117,72 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
         poseStack.pushPose();
-
-        // STYLE_VERDICT 走<b>受控朝向</b>（0 = 竖直劈砍 / 1 = 横向扫击）：裁决的剑光必须读得出方向，
-        // 按 entity id 派生的随机倾斜会把"领域落剑"与"突进拖尾"两个语义都糊掉。
-        if (entity.getStyle() == SwordAuraEntity.STYLE_VERDICT
-                || entity.getStyle() == SwordAuraEntity.STYLE_FLAME) {
-            poseStack.mulPose(Axis.ZP.rotationDegrees(90f * entity.getVerdictOrientation()));
-            poseStack.mulPose(Axis.YP.rotationDegrees(entity.getYaw()));
-        } else {
-            // Y 对称锥必须先绕 Z 倾斜才有视觉变化，再绕 Y 转向
-            poseStack.mulPose(Axis.ZP.rotationDegrees(entity.getPitch()));
-            poseStack.mulPose(Axis.YP.rotationDegrees(entity.getYaw()));
-        }
-
-        Matrix4f matrix = poseStack.last().pose();
-
-        if (entity.getStyle() == SwordAuraEntity.STYLE_FROST) {
-            float progress = entity.getLifeProgress(partialTick);
-            // 寒霜<b>不</b>跟着全局 (1-p)² 淡出：收场交给方向性溶解，用原曲线会还没溶解就淡没了。
-            alpha = entity.getAlpha() * (1f - 0.55f * progress);
-            float pulsePhase = ((entity.getAge() + Math.max(0f, partialTick)) * 0.075f) % 1f;
-            renderFrost(buffer, tesselator, matrix, halfHeight, baseRadius,
-                    scale, entity.getOuterScale(), alpha, pulsePhase, progress);
-        } else if (entity.getStyle() == SwordAuraEntity.STYLE_APOSTLE) {
-            float outerR = 1f, outerG = 1f, outerB = 1f;
-            float coreR = 0f, coreG = 0f, coreB = 0f;
-
-            // 外色层：关深度测试且不写深度 ⇒ 无视地形遮挡、永远可见（长刀劈过墙面的观感来源）。
-            RenderSystem.disableDepthTest();
-            RenderSystem.depthMask(false);
-            RenderSystem.defaultBlendFunc();          // SRC_ALPHA / ONE_MINUS_SRC_ALPHA
-            buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            emitCones(buffer, matrix, halfHeight, baseRadius,
-                    scale * entity.getOuterScale(), outerR, outerG, outerB, alpha);
-            tesselator.end();
-
-            // 内芯：开回 LEQUAL 但不写深度 ⇒ 对①必然通过（①只剩一圈轮廓），对地形则被真实深度挡住。
-            RenderSystem.enableDepthTest();
-            RenderSystem.depthFunc(GL11.GL_LEQUAL);
-            RenderSystem.depthMask(false);
-            RenderSystem.defaultBlendFunc();
-            buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            emitCones(buffer, matrix, halfHeight, baseRadius,
-                    scale, coreR, coreG, coreB, alpha);
-            tesselator.end();
-
-            RenderSystem.depthMask(true);
-            RenderSystem.enableDepthTest();
-        } else {
-            float r = 1f, g = 1f, b = 1f;
-            if (entity.getStyle() == SwordAuraEntity.STYLE_FLAME) {
-                r = 0.86f;
-                g = 0.10f;
-                b = 0.05f;
+        try {
+            // STYLE_VERDICT 走<b>受控朝向</b>（0 = 竖直劈砍 / 1 = 横向扫击）：裁决的剑光必须读得出方向，
+            // 按 entity id 派生的随机倾斜会把"领域落剑"与"突进拖尾"两个语义都糊掉。
+            if (entity.getStyle() == SwordAuraEntity.STYLE_VERDICT
+                    || entity.getStyle() == SwordAuraEntity.STYLE_FLAME) {
+                poseStack.mulPose(Axis.ZP.rotationDegrees(90f * entity.getVerdictOrientation()));
+                poseStack.mulPose(Axis.YP.rotationDegrees(entity.getYaw()));
+            } else {
+                // Y 对称锥必须先绕 Z 倾斜才有视觉变化，再绕 Y 转向
+                poseStack.mulPose(Axis.ZP.rotationDegrees(entity.getPitch()));
+                poseStack.mulPose(Axis.YP.rotationDegrees(entity.getYaw()));
             }
-            RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
-            buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            emitCones(buffer, matrix, halfHeight, baseRadius, scale, r, g, b, alpha);
-            tesselator.end();
+
+            Matrix4f matrix = poseStack.last().pose();
+
+            if (entity.getStyle() == SwordAuraEntity.STYLE_FROST) {
+                float progress = entity.getLifeProgress(partialTick);
+                // 寒霜<b>不</b>跟着全局 (1-p)² 淡出：收场交给方向性溶解，用原曲线会还没溶解就淡没了。
+                alpha = entity.getAlpha() * (1f - 0.55f * progress);
+                float pulsePhase = ((entity.getAge() + Math.max(0f, partialTick)) * PULSE_SPEED) % 1f;
+                renderFrost(tesselator, matrix, halfHeight, baseRadius,
+                        scale, entity.getOuterScale(), alpha, pulsePhase, progress);
+            } else if (entity.getStyle() == SwordAuraEntity.STYLE_APOSTLE) {
+                float outerR = 1f, outerG = 1f, outerB = 1f;
+                float coreR = 0f, coreG = 0f, coreB = 0f;
+
+                // 外色层：关深度测试且不写深度 ⇒ 无视地形遮挡、永远可见（长刀劈过墙面的观感来源）。
+                RenderSystem.disableDepthTest();
+                RenderSystem.depthMask(false);
+                RenderSystem.defaultBlendFunc();          // SRC_ALPHA / ONE_MINUS_SRC_ALPHA
+                BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+                emitCones(buffer, matrix, halfHeight, baseRadius,
+                        scale * entity.getOuterScale(), outerR, outerG, outerB, alpha);
+                BufferUploader.drawWithShader(buffer.build());
+
+                // 内芯：开回 LEQUAL 但不写深度 ⇒ 对①必然通过（①只剩一圈轮廓），对地形则被真实深度挡住。
+                RenderSystem.enableDepthTest();
+                RenderSystem.depthFunc(GL11.GL_LEQUAL);
+                RenderSystem.depthMask(false);
+                RenderSystem.defaultBlendFunc();
+                buffer = tesselator.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+                emitCones(buffer, matrix, halfHeight, baseRadius,
+                        scale, coreR, coreG, coreB, alpha);
+                BufferUploader.drawWithShader(buffer.build());
+
+                RenderSystem.depthMask(true);
+                RenderSystem.enableDepthTest();
+            } else {
+                float r = 1f, g = 1f, b = 1f;
+                if (entity.getStyle() == SwordAuraEntity.STYLE_FLAME) {
+                    r = 0.86f;
+                    g = 0.10f;
+                    b = 0.05f;
+                }
+                RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+                BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+                emitCones(buffer, matrix, halfHeight, baseRadius, scale, r, g, b, alpha);
+                BufferUploader.drawWithShader(buffer.build());
+            }
+        } finally {
+            poseStack.popPose();
+            RenderSystem.depthMask(true);
+            RenderSystem.enableCull();
+            RenderSystem.disableBlend();
+            RenderSystem.defaultBlendFunc();
         }
-
-        poseStack.popPose();
-
-        RenderSystem.depthMask(true);
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
-        RenderSystem.defaultBlendFunc();
     }
 
     /**
@@ -183,32 +191,32 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
      * （被地形正常遮挡，且因为后画、前面的层没写深度，必然叠在上一层之上）。
      * 用"叠壳"而不是渐变着色器：这份几何只用到 {@code POSITION_COLOR}，没有 UV，梯度只能落在顶点上。
      */
-    private void renderFrost(BufferBuilder buffer, Tesselator tesselator, Matrix4f matrix,
+    private void renderFrost(Tesselator tesselator, Matrix4f matrix,
                              float halfHeight, float baseRadius, float scale,
                              float outerScale, float alpha, float pulsePhase, float progress) {
         // 以"最外层半径"为基准，内层按各自 radiusScale 收进去：外轮廓粗细只由 outerScale 决定。
         float shellBase = baseRadius * outerScale;
         // 弧度跟着实体缩放走，否则临近消失时会出现"弧还在、刀没了"
-        float bend = 0.90f * scale;
+        float bend = FROST_BEND * scale;
 
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.defaultBlendFunc();
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buffer = tesselator.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         emitFrostShell(buffer, matrix, halfHeight, shellBase, scale, bend, pulsePhase, progress,
                 FROST_OUTER, alpha);
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
 
         RenderSystem.enableDepthTest();
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.depthMask(false);
         RenderSystem.defaultBlendFunc();
-        buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        buffer = tesselator.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         for (FrostShell shell : FROST_INNER) {
             emitFrostShell(buffer, matrix, halfHeight, shellBase, scale, bend, pulsePhase, progress,
                     shell, alpha);
         }
-        tesselator.end();
+        BufferUploader.drawWithShader(buffer.build());
 
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
@@ -249,7 +257,7 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
     private static float pulseAt(float u, float phase) {
         float d = u - phase;
         d -= Math.round(d);
-        return (float) Math.exp(-(d * d) / (2f * 0.11f * 0.11f));
+        return (float) Math.exp(-(d * d) / (2f * PULSE_WIDTH * PULSE_WIDTH));
     }
 
     /**
@@ -290,7 +298,7 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
             float b = Mth.lerp(w, tipB, midB);
             // 该环在整条刀光上的位置：0 = 上锥尖（来袭端），0.5 = 中段，1 = 下锥尖
             float u = upper ? 0.5f * t : 1f - 0.5f * t;
-            float pulse = pulseAt(u, pulsePhase) * 0.85f;
+            float pulse = pulseAt(u, pulsePhase) * PULSE_STRENGTH;
             ringR[ring] = Mth.lerp(pulse, r, 1f);
             ringG[ring] = Mth.lerp(pulse, g, 1f);
             ringB[ring] = Mth.lerp(pulse, b, 1f);
@@ -421,7 +429,7 @@ public class SwordAuraRenderer extends EntityRenderer<SwordAuraEntity> {
     private static void bufferVertex(BufferBuilder buffer, Matrix4f matrix,
                                       float x, float y, float z,
                                       float r, float g, float b, float alpha) {
-        buffer.vertex(matrix, x, y, z).color(r, g, b, alpha).endVertex();
+        buffer.addVertex(matrix, x, y, z).setColor(r, g, b, alpha);
     }
 
     @Override

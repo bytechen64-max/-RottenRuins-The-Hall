@@ -2,6 +2,7 @@ package org.bytechen.rottenruins.content.worldgen;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -17,7 +18,8 @@ import java.util.Optional;
 
 /** Large static landmarks, assembled through vanilla's structure/chunk lifecycle. */
 public final class GardenMonumentStructure extends Structure {
-    public static final Codec<GardenMonumentStructure> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    // 1.21.1：StructureType#codec() 收 MapCodec（不是 Codec），所以这里必须用 mapCodec(...)
+    public static final MapCodec<GardenMonumentStructure> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             settingsCodec(instance),
             Codec.STRING.comapFlatMap(GardenMonumentStructure::decodeKind,
                     kind -> kind.name().toLowerCase(Locale.ROOT)).fieldOf("monument")

@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.overworld.registry.entities.population.hall.ecological;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -39,7 +41,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ToolActions;
+import net.neoforged.neoforge.common.ItemAbilities;
 import org.bytechen.rottenruins.api.infection.IInfectedEntity;
 import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseEntity;
@@ -53,12 +55,11 @@ import org.bytechen.rottenruins.overworld.registry.effect.customEffect.CustomEff
 import org.bytechen.rottenruins.overworld.registry.effect.customEffect.RegisterCustomEffect;
 import org.bytechen.rottenruins.utils.combat.RangeAttackCallback;
 import org.bytechen.rottenruins.utils.combat.RangeAttackUtils;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
-import javax.annotation.Nullable;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -69,11 +70,24 @@ public class RampartEntity extends BaseEcologicalEntity {
     public static final int SHIELD_BREAK_TICKS = 100;
     public static final int COMBAT_TIMEOUT_TICKS = 200;
     private static final int ANIMATION_TRANSITION_TICKS = 6;
+    private static final int SHIELD_TRANSITION_TICKS = 8;
     // GeckoLib 先完成过渡再推进动画时间，命中与攻击总时长都需补上这 6 tick。
     // 动画内的命中点保持不变：1.46 秒量化为 29 tick，挥拳为 20 tick。
     private static final int SLAM_HIT_TICKS = Math.round(1.46F * 20);
+    private static final int PUNCH_HIT_TICKS = 20;
+    private static final int SLAM_DURATION_TICKS = 35;
+    private static final int PUNCH_DURATION_TICKS = 34;
     // 重击（attack3）总长 4.33 秒，1.75 秒与 3.75 秒各一次判定，第二次附带晕眩。
+    private static final int HEAVY_HIT_TICKS = 35;
+    private static final int HEAVY_STUN_TICKS = 75;
+    private static final int HEAVY_DURATION_TICKS = 87;
+    private static final int HEAVY_STUN_DURATION = 100;
+    private static final float HEAVY_RADIUS = 5.0F;
+    private static final int HEAVY_ANGLE = 120;
     /** 第二次判定掀起来的地面方块数量上限与初速。 */
+    private static final int LIFT_LIMIT = 18;
+    private static final double LIFT_SPEED_MIN = 0.34d;
+    private static final double LIFT_SPEED_MAX = 0.66d;
     private static final EntityDataAccessor<Boolean> SHIELDING = SynchedEntityData.defineId(RampartEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ATTACKING = SynchedEntityData.defineId(RampartEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> ATTACK_YAW = SynchedEntityData.defineId(RampartEntity.class, EntityDataSerializers.FLOAT);
@@ -96,13 +110,17 @@ public class RampartEntity extends BaseEcologicalEntity {
 
     // ── 塌缩领域（难度 3 以上额外技能） ────────────────────────────────
     /** 两次塌缩之间的间隔：30 秒。 */
+    private static final int COLLAPSE_COOLDOWN_TICKS = 600;
     /** 与十二面体一致的展开刻数。 */
     private static final int COLLAPSE_GROW_TICKS = 20;
     /** 领域总存在刻数（含展开）。 */
     private static final int COLLAPSE_DURATION_TICKS = 120;
     /** 伤害脉冲间隔，与使徒的坍缩同频。 */
+    private static final int COLLAPSE_PULSE_TICKS = 10;
     /** 基础伤害，随难度缩放。 */
+    private static final float COLLAPSE_DAMAGE = 12.0F;
     /** 体型之外的额外半径（城墙 3×7 的碰撞箱本身就撑出很大一圈）。 */
+    private static final float COLLAPSE_RADIUS_BONUS = 1.2F;
     /** 只有接近目标才起手：远了先走过去，避免隔着半个战场放塌缩。 */
     private static final double COLLAPSE_TRIGGER_RANGE = 6.0D;
     /** 同一区块最多几个十二面体，与渲染端预算保持一致。 */
@@ -151,11 +169,11 @@ public class RampartEntity extends BaseEcologicalEntity {
     }
 
     @Override
-    public void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(SHIELDING, true);
-        entityData.define(ATTACKING, false);
-        entityData.define(ATTACK_YAW, 0.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SHIELDING, true);
+        builder.define(ATTACKING, false);
+        builder.define(ATTACK_YAW, 0.0F);
     }
 
     public boolean isShielding() { return entityData.get(SHIELDING); }
@@ -202,9 +220,9 @@ public class RampartEntity extends BaseEcologicalEntity {
         lockAttackRotation();
         getNavigation().stop();
         setSpeed(0);
-        hitTicks = ANIMATION_TRANSITION_TICKS + (heavy ? 35 : slam ? SLAM_HIT_TICKS : 20);
-        stunTicks = heavy ? ANIMATION_TRANSITION_TICKS + 75 : 0;
-        attackTicks = ANIMATION_TRANSITION_TICKS + (heavy ? 87 : slam ? 35 : 34);
+        hitTicks = ANIMATION_TRANSITION_TICKS + (heavy ? HEAVY_HIT_TICKS : slam ? SLAM_HIT_TICKS : PUNCH_HIT_TICKS);
+        stunTicks = heavy ? ANIMATION_TRANSITION_TICKS + HEAVY_STUN_TICKS : 0;
+        attackTicks = ANIMATION_TRANSITION_TICKS + (heavy ? HEAVY_DURATION_TICKS : slam ? SLAM_DURATION_TICKS : PUNCH_DURATION_TICKS);
         combatTicks = COMBAT_TIMEOUT_TICKS;
         triggerAnim("attack_controller", heavy ? "attack3" : slam ? "attack" : "attack2");
         return true;
@@ -214,7 +232,7 @@ public class RampartEntity extends BaseEcologicalEntity {
     private void performHeavyHit(boolean withStun) {
         RangeAttackUtils.Builder builder = RangeAttackUtils.sector()
                 .origin(position().add(0, 1.5, 0)).direction(attackDirection)
-                .radius(5.0F).angleDegrees(120)
+                .radius(HEAVY_RADIUS).angleDegrees(HEAVY_ANGLE)
                 .verticalRange(2.0F).requireLineOfSight(true)
                 .damage(HallDifficultyAttributes.effectiveAttackDamage(this, 20))
                 .filter(this::canHitWithRangeAttack);
@@ -223,7 +241,7 @@ public class RampartEntity extends BaseEcologicalEntity {
             return;
         }
         RangeAttackUtils.perform(this, builder, RangeAttackCallback.ofAfterHit(
-                (target, hurt) -> CustomEffects.addEffect(target, RegisterCustomEffect.STUN, 100, 0)));
+                (target, hurt) -> CustomEffects.addEffect(target, RegisterCustomEffect.STUN, HEAVY_STUN_DURATION, 0)));
         // 第二次落点把前方的地面掀起来（只掀真实地表，落地后原样铺回）。
         riseGroundBlocks();
     }
@@ -239,10 +257,10 @@ public class RampartEntity extends BaseEcologicalEntity {
         forward = forward.normalize();
         Set<BlockPos> seen = new HashSet<>();
         int raised = 0;
-        for (int ring = 0; ring < 3 && raised < 18; ring++) {
+        for (int ring = 0; ring < 3 && raised < LIFT_LIMIT; ring++) {
             double radius = 1.6d + ring * 1.5d;
             int samples = 12 + ring * 6;
-            for (int index = 0; index < samples && raised < 18; index++) {
+            for (int index = 0; index < samples && raised < LIFT_LIMIT; index++) {
                 double angle = (index + ring * 0.37d) / samples * Math.PI * 2.0d;
                 Vec3 dir = new Vec3(Math.cos(angle), 0, Math.sin(angle));
                 // 与朝向夹角超过约 56° 的采样点跳过，只留下前方扇形。
@@ -263,7 +281,7 @@ public class RampartEntity extends BaseEcologicalEntity {
                 raised++;
                 FallingBlockEntity block = FallingBlockEntity.fall(server, pos, state);
                 block.dropItem = false;
-                block.setDeltaMovement(0.0d, 0.34d + random.nextDouble() * (0.66d - 0.34d), 0.0d);
+                block.setDeltaMovement(0.0d, LIFT_SPEED_MIN + random.nextDouble() * (LIFT_SPEED_MAX - LIFT_SPEED_MIN), 0.0d);
                 // 起跳瞬间向上抛一把碎屑，让"被掀起"的读感更明确。
                 var particle = new BlockParticleOption(ParticleTypes.BLOCK, state);
                 Vec3 surface = hit.getLocation().add(0, 0.1, 0);
@@ -300,7 +318,7 @@ public class RampartEntity extends BaseEcologicalEntity {
                     // 领域展开期间把范围内敌人按在原地：它们不能自然移动，只能等伤害结算完
                     holdCollapseVictims();
                     if (collapseTicks <= COLLAPSE_DURATION_TICKS - COLLAPSE_GROW_TICKS
-                            && ++collapsePulse >= 10) {
+                            && ++collapsePulse >= COLLAPSE_PULSE_TICKS) {
                         collapsePulse = 0;
                         pulseCollapseDamage();
                     }
@@ -344,11 +362,11 @@ public class RampartEntity extends BaseEcologicalEntity {
     }
 
     private void castCollapse() {
-        collapseCooldown = 600;
+        collapseCooldown = COLLAPSE_COOLDOWN_TICKS;
         if (!(level() instanceof ServerLevel server)) return;
         if (countCollapseVolumes(server) >= COLLAPSE_VOLUMES_PER_CHUNK) return;
         // 半径完全由自身碰撞箱决定（城墙 3×7 → 约 7 格），技能只加一个很小的固定量。
-        collapseRadius = CollapseEntity.summonRadiusFor(this, 1.2F);
+        collapseRadius = CollapseEntity.summonRadiusFor(this, COLLAPSE_RADIUS_BONUS);
         // 外观统一走 WHITE_NOVA：所有生物的坍缩共用同一套星核，这里只把中心压到脚下
         // （星核几何中心由渲染器再抬 0.5R 贴地，放在半身处会整体浮空）。
         Vec3 collapseCenter = position();
@@ -366,7 +384,7 @@ public class RampartEntity extends BaseEcologicalEntity {
     private void pulseCollapseDamage() {
         Vec3 center = position();
         AABB box = new AABB(center, center).inflate(collapseRadius);
-        float damage = HallDifficultyAttributes.effectiveAttackDamage(this, 12.0F);
+        float damage = HallDifficultyAttributes.effectiveAttackDamage(this, COLLAPSE_DAMAGE);
         double radiusSqr = (double) collapseRadius * collapseRadius;
         for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, box, this::isCollapseVictim)) {
             if (victim.getBoundingBox().distanceToSqr(center) > radiusSqr) continue;
@@ -499,7 +517,7 @@ public class RampartEntity extends BaseEcologicalEntity {
         if (isShielding() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             if (source.is(DamageTypes.PLAYER_ATTACK) && source.getDirectEntity() instanceof Player player
                     && (player.getMainHandItem().getItem() instanceof AxeItem
-                    || player.getMainHandItem().canPerformAction(ToolActions.AXE_DIG))) {
+                    || player.getMainHandItem().canPerformAction(ItemAbilities.AXE_DIG))) {
                 shieldBreakTicks = SHIELD_BREAK_TICKS;
                 entityData.set(SHIELDING, false);
                 playSound(SoundEvents.SHIELD_BREAK, 1, 0.8F);
@@ -575,7 +593,7 @@ public class RampartEntity extends BaseEcologicalEntity {
         registrar.add(new AnimationController<>(this, "movement_controller", ANIMATION_TRANSITION_TICKS,
                 state -> isAlive() && !isFakeDying() && !isAttacking() && isActuallyMoving
                         ? state.setAndContinue(ANIM_WALK) : PlayState.STOP));
-        registrar.add(new AnimationController<>(this, "shield_controller", 8,
+        registrar.add(new AnimationController<>(this, "shield_controller", SHIELD_TRANSITION_TICKS,
                 state -> isAlive() ? state.setAndContinue(isShielding() ? SHIELD : UNSHIELD) : PlayState.STOP));
         // 共用骨骼的待机和攻击必须由同一控制器播放：攻击结束后显式切回待机，
         // 让 GeckoLib 对末帧和待机首帧做过渡，而不是 STOP 后立刻被另一层接管。

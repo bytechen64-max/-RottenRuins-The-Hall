@@ -9,16 +9,17 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 渲染所有活跃的坍缩实体。
@@ -32,7 +33,7 @@ import java.util.Map;
  * 正数 = 按"离相机更远"淘汰。坍缩几何是纯 CPU 生成的三角形，
  * 多个叠在一起时填充率涨得很快，卡的时候把它调成 1~2 即可。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public class CollapseRenderHandler {
 
     private static final Map<Long, Integer> CHUNK_BUDGET = new HashMap<>();
@@ -53,7 +54,7 @@ public class CollapseRenderHandler {
 
         PoseStack ps = event.getPoseStack();
         Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
-        float pt = event.getPartialTick();
+        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
 
         List<CollapseEntity> visible = collectVisible(mc, camera);

@@ -21,27 +21,24 @@ import org.bytechen.rottenruins.api.IBlockingWeapon;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.event.AttachCapabilitiesEvent;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber;
+
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class ForgeEventHandler {
 
     @SubscribeEvent
-    public static void onAttachCapabilities(AttachCapabilitiesEvent<Entity> event) {
-        ForgeEventHelpers.handleAttachCapabilities(event);
-    }
-
-    @SubscribeEvent
-    public static void onLivingHurt(LivingHurtEvent event) {
+    public static void onLivingHurt(LivingIncomingDamageEvent event) {
         if (event.getEntity() != null) ForgeEventHelpers.handleLivingHurt(event);
         // 弹反奖励：直接来源为玩家的伤害在首个命中消费一次；挥砍在起手时已消费，不会重复生效。
         float parry = org.bytechen.rottenruins.gameplay.combat.slash.SlashParry
@@ -80,20 +77,21 @@ public class ForgeEventHandler {
 
     /** 铏氱┖鍓戠浜岄亾锛氫激瀹宠鍒殑妯＄粍鍙栨秷鏃惰ˉ鍥?寮哄埗閫変腑"锛涘彇 LOWEST 淇濊瘉璇诲埌鐨?isCanceled() 鏄渶缁堢粨鏋滐紝涓斾笉鍔?setAmount銆?*/
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onLivingHurtVoidSword(LivingHurtEvent event) {
+    public static void onLivingHurtVoidSword(LivingIncomingDamageEvent event) {
         if (event.getEntity() == null) return;
         VoidSwordGuard.forceSelectionOnHurt(event.getEntity(), event.getSource(), event.isCanceled());
     }
 
     /** 姣?tick锛氬疄浣?tick 澶勭悊 + IBlockingWeapon 鏍兼尅鍥炶皟娲惧彂锛堝疄鐜拌€呮棤闇€鑷繁鍐嶆寕 tick 浜嬩欢锛夈€?*/
     @SubscribeEvent
-    public static void onLivingTick(LivingEvent.LivingTickEvent event) {
-        if (event.getEntity() == null) return;
-        ForgeEventHelpers.handleLivingTick(event.getEntity());
-        IBlockingWeapon.tickBlocking(event.getEntity());
+    public static void onLivingTick(EntityTickEvent.Post event) {
+        // EntityTickEvent.Post 的 getEntity() 是 Entity；下面两个入口都要 LivingEntity，先收窄。
+        if (!(event.getEntity() instanceof LivingEntity living)) return;
+        ForgeEventHelpers.handleLivingTick(living);
+        IBlockingWeapon.tickBlocking(living);
         // 鑷畾涔夋晥鏋滐細鍙岀閮戒細杩涳紝鏈嶅姟绔窇閫昏緫銆佸鎴风鍙€掕鏃讹紙瑙?CustomEffects#tick锛?
         org.bytechen.rottenruins.overworld.registry.effect.customEffect.CustomEffects
-                .tick(event.getEntity());
+                .tick(living);
     }
 
     @SubscribeEvent

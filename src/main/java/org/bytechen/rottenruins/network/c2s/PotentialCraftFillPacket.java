@@ -6,9 +6,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import org.bytechen.rottenruins.network.NetworkHelper;
 import org.bytechen.rottenruins.network.all.PacketActionRegistry;
-import org.bytechen.rottenruins.network.all.UniversalPacket;
+import org.bytechen.rottenruins.network.all.UniversalPayload;
 import org.bytechen.rottenruins.network.all.tools.UniversalPacketData;
 import org.bytechen.rottenruins.overworld.crafting.CraftIngredient;
 import org.bytechen.rottenruins.overworld.crafting.PotentialCraftingRecipe;
@@ -39,13 +40,13 @@ public final class PotentialCraftFillPacket {
     public static void send(ResourceLocation recipeId) {
         CompoundTag tag = new CompoundTag();
         tag.putString("r", recipeId.toString());
-        NetworkHelper.sendToServer(new UniversalPacket(ACTION, UniversalPacketData.ofNbt(tag)));
+        NetworkHelper.sendToServer(new UniversalPayload(ACTION, UniversalPacketData.ofNbt(tag)));
     }
 
     public static void register() {
         PacketActionRegistry.register(ACTION, (data, ctx) -> {
             if (data.getValue() instanceof CompoundTag tag) {
-                handle(ctx.getSender(), tag);
+                if (ctx.player() instanceof ServerPlayer sender) handle(sender, tag);
             }
         });
     }
@@ -56,7 +57,7 @@ public final class PotentialCraftFillPacket {
         }
         ResourceLocation id;
         try {
-            id = new ResourceLocation(tag.getString("r"));
+            id = ResourceLocation.parse(tag.getString("r"));
         } catch (RuntimeException malformed) {
             return;
         }
@@ -66,7 +67,8 @@ public final class PotentialCraftFillPacket {
         if (!(player.level().getBlockEntity(menu.pos()) instanceof PotentialCraftingTableBlockEntity station)) {
             return;
         }
-        Recipe<?> found = player.level().getRecipeManager().byKey(id).orElse(null);
+        // 1.21.1：byKey 返回 Optional<RecipeHolder<?>>，配方本体要取 holder.value()
+        Recipe<?> found = player.level().getRecipeManager().byKey(id).map(RecipeHolder::value).orElse(null);
         if (found instanceof PotentialCraftingRecipe recipe) {
             fill(player, station, recipe);
         }

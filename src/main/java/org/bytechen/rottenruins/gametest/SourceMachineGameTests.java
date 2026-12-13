@@ -12,8 +12,8 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.config.ConfigHelper;
 import org.bytechen.rottenruins.overworld.energy.ElementBand;
@@ -68,29 +68,29 @@ public final class SourceMachineGameTests {
     @GameTest(template="potential_empty",batch="source_machines")
     public static void manaPlateCrafting(GameTestHelper helper) {
         var level=helper.getLevel();
-        var grid=new TransientCraftingContainer(ChestMenu.threeRows(1,helper.makeMockPlayer().getInventory()),3,3);
+        var grid=new TransientCraftingContainer(ChestMenu.threeRows(1,helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL).getInventory()),3,3);
         grid.setItem(1,new ItemStack(Items.COPPER_INGOT));
         grid.setItem(3,new ItemStack(Items.IRON_INGOT));
         grid.setItem(4,new ItemStack(RegisterItem.SOURCE_CHARGE_SAND.get()));
         grid.setItem(5,new ItemStack(Items.IRON_INGOT));
         grid.setItem(7,new ItemStack(Items.COPPER_INGOT));
-        var base=level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid,level).orElseThrow();
-        helper.assertTrue(base.assemble(grid,level.registryAccess()).is(RegisterItem.SOURCE_MANA_PLATE.get()),"Base plate recipe must produce source mana plate");
+        var base=level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid.asCraftInput(),level).orElseThrow().value();
+        helper.assertTrue(base.assemble(grid.asCraftInput(),level.registryAccess()).is(RegisterItem.SOURCE_MANA_PLATE.get()),"Base plate recipe must produce source mana plate");
         Item[] plates={RegisterItem.LIGHT_MANA_PLATE.get(),RegisterItem.FIRE_MANA_PLATE.get(),RegisterItem.WATER_MANA_PLATE.get(),
                 RegisterItem.NATURE_MANA_PLATE.get(),RegisterItem.DEATH_MANA_PLATE.get(),RegisterItem.VOID_MANA_PLATE.get(),RegisterItem.MYSTERIOUS_MANA_PLATE.get()};
         for(ElementBand element:ElementBand.values()) {
             grid.clearContent();
             for(int slot=0;slot<9;slot++) grid.setItem(slot,new ItemStack(slot==4?RegisterItem.SOURCE_MANA_PLATE.get():SourceMachineBlockEntity.bottle(element)));
-            var recipe=level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid,level).orElseThrow();
-            var output=recipe.assemble(grid,level.registryAccess());
+            var recipe=level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid.asCraftInput(),level).orElseThrow().value();
+            var output=recipe.assemble(grid.asCraftInput(),level.registryAccess());
             helper.assertTrue(output.is(plates[element.ordinal()]) && output.getCount()==1,"Wrong plate for "+element);
-            var remaining=recipe.getRemainingItems(grid);
+            var remaining=recipe.getRemainingItems(grid.asCraftInput());
             for(int slot=0;slot<9;slot++) helper.assertTrue(slot==4?remaining.get(slot).isEmpty():
                     remaining.get(slot).is(RegisterItem.MANA_BOTTLE.get()) && remaining.get(slot).getCount()==1,"Must return exactly eight empty bottles");
             grid.setItem(0,new ItemStack(SourceMachineBlockEntity.bottle(ElementBand.values()[(element.ordinal()+1)%7])));
-            helper.assertTrue(level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid,level).isEmpty(),"Mixed elements must not craft a plate");
+            helper.assertTrue(level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid.asCraftInput(),level).isEmpty(),"Mixed elements must not craft a plate");
             grid.setItem(0,ItemStack.EMPTY);
-            helper.assertTrue(level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid,level).isEmpty(),"Incomplete bottle ring must not craft a plate");
+            helper.assertTrue(level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid.asCraftInput(),level).isEmpty(),"Incomplete bottle ring must not craft a plate");
         }
         helper.succeed();
     }
@@ -118,9 +118,9 @@ public final class SourceMachineGameTests {
             helper.assertTrue(collector.getItem(1).getCount()==1 && collector.getItem(0).getCount()==1,"Must consume and output exactly one bottle");
         }
         filter.configure(5,65,20,true);
-        var saved=filter.saveWithoutMetadata();
+        var saved=filter.saveWithoutMetadata(level.registryAccess());
         var restored=new SourceMachineBlockEntity(filterPos,filter.getBlockState(),false);
-        restored.load(saved);
+        restored.loadWithComponents(saved, level.registryAccess());
         helper.assertTrue(restored.element()==ElementBand.VOID,"Settings and phase must survive save/load");
         filter.configure(Integer.MAX_VALUE,-1,1000,false);
         helper.assertTrue(filter.data.get(0)==100 && filter.data.get(1)==0 && filter.data.get(2)==100,"Untrusted parameters must be clamped");
@@ -140,7 +140,7 @@ public final class SourceMachineGameTests {
         collector.resolveFilter(null,2,0);
         SourceMachineBlockEntity.tick(level,collectorPos,powered,collector);
         helper.assertTrue(collector.data.get(4)==0,"Invalid filter window must not charge");
-        var player=helper.makeMockPlayer();
+        var player=helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         var menu=new SourceMachineMenu(1,player.getInventory(),collector);
         helper.assertTrue(menu.slots.size()==38,"Collector menu must contain input, output and player inventory");
         helper.assertTrue(!menu.getSlot(0).mayPlace(new ItemStack(RegisterItem.FIRE_MANA_BOTTLE.get())) && !menu.getSlot(1).mayPlace(new ItemStack(RegisterItem.MANA_BOTTLE.get())),"Input and output restrictions must hold");

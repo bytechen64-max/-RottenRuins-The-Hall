@@ -3,10 +3,11 @@ package org.bytechen.rottenruins.overworld.difficulty;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.api.infection.event.DifficultyChangeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * Hall 难度事件处理器。
@@ -18,7 +19,7 @@ import org.bytechen.rottenruins.api.infection.event.DifficultyChangeEvent;
  * {@link org.bytechen.rottenruins.gameplay.infection.difficulty.DifficultyHelper#getDifficulty}
  * 查询；数值侧一律走 {@link DifficultyScaleProfile#current()}，不要直接比对难度 ID。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID)
+@EventBusSubscriber(modid = HallMod.MODID)
 public final class HallDifficultyEventHandler {
 
     /** 当前服务端难度缓存（由 Post 事件更新） */

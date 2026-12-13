@@ -1,6 +1,6 @@
 package org.bytechen.rottenruins.utils.entity;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 import org.bytechen.rottenruins.utils.ModUtils;
 import org.bytechen.rottenruins.utils.health.HealthEngine;

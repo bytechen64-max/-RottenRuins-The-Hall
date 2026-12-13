@@ -1,6 +1,6 @@
 package org.bytechen.rottenruins.client.rend.glint;
 
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 import org.bytechen.rottenruins.utils.ModUtils;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,7 +29,7 @@ public final class ShaderPackDetector {
 
     static {
         EMBEDDIUM_LOADED = ModList.get().isLoaded("embeddium");
-        OCULUS_LOADED = ModList.get().isLoaded("oculus");
+        OCULUS_LOADED = ModList.get().isLoaded("iris") || ModList.get().isLoaded("oculus");
 
         Method getInstance = null;
         Method shaderPackInUse = null;
@@ -44,7 +44,7 @@ public final class ShaderPackDetector {
                 shadowPass = irisApiClass.getMethod("isRenderingShadowPass");
                 irisFound = true;
             } catch (ReflectiveOperationException e) {
-                ModUtils.LOGGER.warn("[ShaderPackDetector] Oculus loaded but Iris API unavailable", e);
+                ModUtils.LOGGER.warn("[ShaderPackDetector] Shader loader present but Iris API unavailable", e);
             }
         }
 
@@ -80,13 +80,17 @@ public final class ShaderPackDetector {
     @Nullable
     public static Boolean isShaderPackActive() {
         if (IRIS_AVAILABLE) {
-            return invokeIrisBoolean(IRIS_SHADER_PACK_IN_USE);
+            return isIrisShaderPackActive();
         }
         if (OPTIFINE_AVAILABLE) {
             // OptiFine runtime status is not queryable via reflection, so treat class existence as active
             return Boolean.TRUE;
         }
         return null;
+    }
+
+    public static boolean isIrisShaderPackActive() {
+        return invokeIrisBoolean(IRIS_SHADER_PACK_IN_USE);
     }
 
     public static boolean isShadowPass() {

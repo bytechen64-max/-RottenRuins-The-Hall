@@ -24,6 +24,7 @@ public final class HealthController {
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final float EPSILON = 0.01f;
+    private static final int MAX_PLANS_TRIED = 4;
 
     public static final HealthController INSTANCE = new HealthController();
 
@@ -233,7 +234,7 @@ public final class HealthController {
         Profile profile = profile(entity.getClass());
         int planIndex = 0;
         for (WritePlan plan : profile.plans) {
-            if (planIndex++ >= 4) break;
+            if (planIndex++ >= MAX_PLANS_TRIED) break;
             Object snapshot = applier.snapshot(plan, entity);
             AccessStrength s = strength;
             boolean applied = false;
@@ -275,11 +276,12 @@ public final class HealthController {
             }
         }
 
-        if (writeParentHealthField(entity, target)) {
-            float afterField = readHealthSettled(entity, target);
-            if (Math.abs(afterField - target) < EPSILON) {
-                profile.lastStrategy = "PARENT_HEALTH_FIELD";
-                return new Outcome(true, profile.lastStrategy, before, afterField);
+        if (usesVanillaHealthGetter(entity)) {
+            entity.getEntityData().set(LivingEntity.DATA_HEALTH_ID, net.minecraft.util.Mth.clamp(target, 0F, entity.getMaxHealth()));
+            float after = readHealthSettled(entity, target);
+            if (Math.abs(after - target) < EPSILON) {
+                profile.lastStrategy = "PARENT_HEALTH_DATA";
+                return new Outcome(true, profile.lastStrategy, before, after);
             }
         }
 
@@ -502,7 +504,7 @@ public final class HealthController {
                     if (t.isPrimitive() || t == String.class || t.isArray()) continue;
                     String tn = t.getName();
                     if (tn.startsWith("java.") || tn.startsWith("javax.") || tn.startsWith("net.minecraft.")
-                            || tn.startsWith("net.minecraftforge.")) continue;
+                            || tn.startsWith("net.neoforged.neoforge.")) continue;
                     Object v;
                     try {
                         f.setAccessible(true);
@@ -905,28 +907,11 @@ public final class HealthController {
         sb.append(p.result.describe());
         return sb.toString();
     }
-    private static boolean writeParentHealthField(LivingEntity entity, float target) {
-        java.lang.reflect.Method getter;
+    private static boolean usesVanillaHealthGetter(LivingEntity entity) {
         try {
-            getter = entity.getClass().getMethod("getHealth");
-        } catch (Throwable t) {
+            return entity.getClass().getMethod("getHealth").getDeclaringClass() == LivingEntity.class;
+        } catch (ReflectiveOperationException exception) {
             return false;
         }
-        if (getter.getDeclaringClass() != LivingEntity.class) {
-            return false;
-        }
-        try {
-            for (java.lang.reflect.Field field : LivingEntity.class.getDeclaredFields()) {
-                if (field.getType() == float.class
-                        && (field.getName().equals("health") || field.getName().equals("f_20916_"))) {
-                    field.setAccessible(true);
-                    field.setFloat(entity, target);
-                    return true;
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return false;
     }
-
 }

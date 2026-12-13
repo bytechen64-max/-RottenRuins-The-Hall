@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
@@ -27,7 +28,7 @@ import java.util.concurrent.CompletableFuture;
 import org.bytechen.rottenruins.utils.ModUtils;
 
 /**
- * 势能合成台配方的 datagen，写出 {@code data/rotten_ruins/recipes/potential_crafting/*.json}。
+ * 势能合成台配方的 datagen，写出 {@code data/rotten_ruins/recipe/potential_crafting/*.json}。
  *
  * <p>格式与 {@code exampleRepice.txt} 一致；产物数量为 1 且无 NBT 时写成字符串，
  * 否则写成 {@code {"item":…,"count":…,"nbt":…}}。</p>
@@ -41,7 +42,7 @@ public final class PotentialCraftingRecipeData implements DataProvider {
     private final List<Entry> recipes = new ArrayList<>();
 
     public PotentialCraftingRecipeData(PackOutput output) {
-        this.pathProvider = output.createPathProvider(PackOutput.Target.DATA_PACK, "recipes");
+        this.pathProvider = output.createPathProvider(PackOutput.Target.DATA_PACK, "recipe");
     }
 
     @Override
@@ -59,7 +60,9 @@ public final class PotentialCraftingRecipeData implements DataProvider {
             json.add("ingredients", array);
 
             ItemStack output = recipe.output;
-            if (output.getCount() == 1 && output.getTag() == null) {
+            net.minecraft.nbt.CompoundTag outputTag = output.get(DataComponents.CUSTOM_DATA) == null
+                    ? null : output.get(DataComponents.CUSTOM_DATA).copyTag();
+            if (output.getCount() == 1 && outputTag == null) {
                 json.addProperty("output", String.valueOf(BuiltInRegistries.ITEM.getKey(output.getItem())));
             } else {
                 JsonObject out = new JsonObject();
@@ -67,8 +70,8 @@ public final class PotentialCraftingRecipeData implements DataProvider {
                 if (output.getCount() != 1) {
                     out.addProperty("count", output.getCount());
                 }
-                if (output.getTag() != null) {
-                    out.addProperty("nbt", output.getTag().toString());
+                if (outputTag != null) {
+                    out.addProperty("nbt", outputTag.toString());
                 }
                 json.add("output", out);
             }
@@ -220,7 +223,7 @@ public final class PotentialCraftingRecipeData implements DataProvider {
         add("potential_crafting/bark_armor", 0)
                 .requires(ItemTags.LOGS).requires(ItemTags.LOGS).requires(ItemTags.LOGS)
                 .requires(ItemTags.LOGS).requires(ItemTags.LOGS)
-                .requires(Items.SCUTE).requires(Items.SCUTE)
+                .requires(Items.TURTLE_SCUTE).requires(Items.TURTLE_SCUTE)
                 .requires(Items.SHIELD)
                 .requires(Items.HONEY_BOTTLE)
                 .requires(RegisterItem.NATURE_MANA_PLATE.get())

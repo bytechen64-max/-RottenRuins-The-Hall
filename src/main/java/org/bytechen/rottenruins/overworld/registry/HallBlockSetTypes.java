@@ -15,7 +15,7 @@ public class HallBlockSetTypes {
     public static final BlockSetType HALL = BlockSetType.register(
             new BlockSetType(
                     HallMod.MODID,
-                    true,  // canOpenByHand
+                    true, true, true, BlockSetType.PressurePlateSensitivity.EVERYTHING,
                     SoundType.WOOD,
                     SoundEvents.WOODEN_DOOR_CLOSE,
                     SoundEvents.WOODEN_DOOR_OPEN,
@@ -31,7 +31,7 @@ public class HallBlockSetTypes {
     public static final BlockSetType HALL_STONE = BlockSetType.register(
             new BlockSetType(
                     "hall_stone",
-                    true,  // canOpenByHand
+                    true, true, false, BlockSetType.PressurePlateSensitivity.MOBS,
                     SoundType.STONE,
                     SoundEvents.IRON_DOOR_CLOSE,
                     SoundEvents.IRON_DOOR_OPEN,

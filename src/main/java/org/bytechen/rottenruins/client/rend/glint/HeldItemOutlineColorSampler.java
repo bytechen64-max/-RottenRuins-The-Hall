@@ -21,11 +21,12 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class HeldItemOutlineColorSampler {
+    private static final int CACHE_LIMIT = 128;
     private static final int COLOR_QUANTIZE_STEP = 24;
-    private static final Map<String, SampledColors> CACHE = new LinkedHashMap<>(128, 0.75F, true) {
+    private static final Map<String, SampledColors> CACHE = new LinkedHashMap<>(CACHE_LIMIT, 0.75F, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, SampledColors> eldest) {
-            return size() > 128;
+            return size() > CACHE_LIMIT;
         }
     };
 
@@ -60,10 +61,28 @@ public final class HeldItemOutlineColorSampler {
         return sampled;
     }
 
+    /**
+     * 缓存键里的 NBT 部分（1.21.1 DataComponents 等价实现）。
+     *
+     * <p>返回值必须<b>稳定</b>：无 CUSTOM_DATA 组件时固定返回字符串 {@code "null"}，
+     * 与 1.20.1 {@code String.valueOf(null)} 完全一致，且不会因为每次新建空 {@code CompoundTag}
+     * 而改变（那样会导致缓存永不命中）。有组件时返回 {@code copyTag().toString()}，
+     * 与旧 {@code getTag().toString()} 逐字等价。</p>
+     */
+    private static String customDataKey(ItemStack stack) {
+        net.minecraft.world.item.component.CustomData data =
+                stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        return data == null ? "null" : data.copyTag().toString();
+    }
     private static String buildCacheKey(ItemStack stack, BakedModel model, HeldItemOutlineEffectProfile profile) {
         return BuiltInRegistries.ITEM.getKey(stack.getItem())
                 + "|" + stack.getDamageValue()
-                + "|" + String.valueOf(stack.getTag())
+                // 1.21.1 等价性：ItemStack#getTag() 已移除，其等价物是 CUSTOM_DATA 组件里的 CompoundTag。
+                // 旧键：String.valueOf(stack.getTag()) —— 无 NBT 时产出常量 "null"，有 NBT 时产出该 tag 的 SNBT。
+                // 新键：无组件时显式固定为 "null"（保证 key 稳定、绝不因每次构造空 tag 而抖动 → 缓存可命中）；
+                //       有组件时用 copyTag().toString()，其文本与旧 getTag().toString() 逐字相同（同一个 CompoundTag.toString 实现）。
+                // 因此本项在"无组件 / 有组件"两种情形下都与 1.20.1 的键等价且稳定。
+                + "|" + customDataKey(stack)
                 + "|" + System.identityHashCode(model)
                 + "|" + profile.autoSampleSize()
                 + "|" + profile.autoSampleMaxColors()

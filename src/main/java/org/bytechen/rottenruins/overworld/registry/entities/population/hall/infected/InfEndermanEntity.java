@@ -16,10 +16,10 @@ import org.bytechen.rottenruins.overworld.registry.entities.ai.FaceTargetGoal;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseCast;
 import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 
 import java.util.function.Consumer;
 
@@ -94,9 +94,9 @@ public class InfEndermanEntity extends BaseInfectedEntity {
     }
 
     @Override
-    public void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(IS_CRAWLING, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(IS_CRAWLING, false);
     }
 
     public boolean isCrawling() {
@@ -114,7 +114,7 @@ public class InfEndermanEntity extends BaseInfectedEntity {
     }
 
     @Override
-    public EntityDimensions getDimensions(Pose pose) {
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
         if (isCrawling()) {
             return EntityDimensions.fixed(1.8f, 1.2f);
         }

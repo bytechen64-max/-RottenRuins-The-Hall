@@ -32,7 +32,9 @@ public class BearerEntity extends BaseRefactoredEntity {
     private static final EntityDataAccessor<Float> DATA_DEVOUR_VALUE =
             SynchedEntityData.defineId(BearerEntity.class, EntityDataSerializers.FLOAT);
 
+    private static final int BASE_TICKS_PER_POINT = 12;
     /** 吞噬值达到该阈值后进化 */
+    private static final float EVOLVE_THRESHOLD = 2.5F;
 
     private BearerEntity devouringTarget;
     private int devourTickTimer = 0;
@@ -61,9 +63,9 @@ public class BearerEntity extends BaseRefactoredEntity {
     }
 
     @Override
-    public void defineSynchedData() {
-        super.defineSynchedData();
-        this.entityData.define(DATA_DEVOUR_VALUE, 1.0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_DEVOUR_VALUE, 1.0F);
     }
 
     // 吞噬
@@ -100,7 +102,7 @@ public class BearerEntity extends BaseRefactoredEntity {
     private void startDevouring(BearerEntity victim) {
         this.devouringTarget = victim;
         float ratio = Math.max(1.0F, this.getDevourValue() / victim.getDevourValue());
-        int dynamicTicksPerPoint = Math.max(1, Math.round(12 / ratio));
+        int dynamicTicksPerPoint = Math.max(1, Math.round(BASE_TICKS_PER_POINT / ratio));
         this.devourTickTimer = (int) (victim.getHealth() * dynamicTicksPerPoint);
     }
 
@@ -143,7 +145,7 @@ public class BearerEntity extends BaseRefactoredEntity {
         victim.discard();
 
         // 吞噬值达标 → 按 infcore 进化表进化为长臂兽 / 震撼者
-        if (this.getDevourValue() >= 2.5F && this.level() instanceof ServerLevel serverLevel) {
+        if (this.getDevourValue() >= EVOLVE_THRESHOLD && this.level() instanceof ServerLevel serverLevel) {
             EvolutionManager.applyEvolution(serverLevel, this, this.getFaction().evolutionRuleType());
         }
     }
@@ -163,9 +165,9 @@ public class BearerEntity extends BaseRefactoredEntity {
     }
 
     @Override
-    public EntityDimensions getDimensions(Pose pose) {
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
         float boxScale = (float) Math.sqrt(this.getDevourValue());
-        return super.getDimensions(pose).scale(boxScale + 0.35F);
+        return super.getDefaultDimensions(pose).scale(boxScale + 0.35F);
     }
 
     @Override

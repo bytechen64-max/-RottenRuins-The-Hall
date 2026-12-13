@@ -6,13 +6,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.bytechen.rottenruins.network.NetworkHelper;
-import org.bytechen.rottenruins.network.all.UniversalPacket;
+import org.bytechen.rottenruins.network.all.UniversalPayload;
 import org.bytechen.rottenruins.network.all.tools.UniversalPacketData;
 import org.bytechen.rottenruins.overworld.registry.RegisterParticles;
 
 /**
  * 失心粒子的 S2C 包：方向是"攻击者 → 受击者"，只有服务端同时握有两者位置，
- * 客户端各自算会因插值误差朝不同方向炸开；载荷一次性，走 {@code UniversalPacket}。
+ * 客户端各自算会因插值误差朝不同方向炸开；载荷一次性，走 通用包。
  */
 public final class HeartLosePacket {
 
@@ -84,7 +84,7 @@ public final class HeartLosePacket {
         data.putDouble(KEY_HH, (box.maxY - box.minY) * 0.5);
         data.putDouble(KEY_HD, (box.maxZ - box.minZ) * 0.5);
 
-        NetworkHelper.sendToClient(target, new UniversalPacket(ACTION, UniversalPacketData.ofNbt(data)));
+        NetworkHelper.sendToClient(target, new UniversalPayload(ACTION, UniversalPacketData.ofNbt(data)));
     }
 
     public static double readX(CompoundTag t) { return t.getDouble(KEY_X); }

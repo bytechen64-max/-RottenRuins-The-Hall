@@ -10,8 +10,8 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.bytechen.rottenruins.gameplay.magic.stats.MagicStats;
 import org.bytechen.rottenruins.client.gui.wheel.WheelData;
 import org.bytechen.rottenruins.client.gui.wheel.WheelRenderer;
@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.util.Mth;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 /**
  * <b>魔法装载界面</b>：给 8 个轮盘方位配置主动法术（三页轮盘各自一份草稿）。
@@ -79,11 +80,15 @@ public final class SpellLoadoutScreen extends Screen {
             "rotten_ruins.wheel.loadout.button.autofill",
             "rotten_ruins.wheel.loadout.button.save"};
 
+    private static final int BTN_CLEAR = 0;
+    private static final int BTN_AUTOFILL = 1;
+    private static final int BTN_SAVE = 2;
 
     private static final int CODEX_ACTIVE = 0;
     private static final int CODEX_PASSIVE = 1;
 
     /** 卡片高度与行距（文字固定 9px 行高，不能跟 GUI 缩放一起缩）。 */
+    private static final int CARD_H = 30;
     private static final int CARD_STEP = 34;
 
     // 面板 / 文字 token（与 WheelRenderer / 设计文档同一套）
@@ -558,7 +563,7 @@ public final class SpellLoadoutScreen extends Screen {
                 break;
             }
             int y = listTop + row * CARD_STEP;
-            drawCard(gui, slots[index], index, cardX, y, cardW, 30);
+            drawCard(gui, slots[index], index, cardX, y, cardW, CARD_H);
         }
 
         // 底部计数 + 滚动提示（面板太矮时省略，避免压住最后一张卡）
@@ -792,7 +797,7 @@ public final class SpellLoadoutScreen extends Screen {
 
         for (int i = 0; i < BUTTON_KEYS.length; i++) {
             drawButton(gui, buttonRect(i), tr(BUTTON_KEYS[i]), i == hoveredButton,
-                    i == 2, isButtonEnabled(i));
+                    i == BTN_SAVE, isButtonEnabled(i));
         }
 
         String hint = tr("rotten_ruins.wheel.loadout.hint", PAGE_LABELS[page]);
@@ -807,7 +812,7 @@ public final class SpellLoadoutScreen extends Screen {
     }
 
     private boolean isButtonEnabled(int index) {
-        if (index == 0) {
+        if (index == BTN_CLEAR) {
             if (selectedSocket >= 0 && draft[page][selectedSocket] >= 0) {
                 return true;
             }
@@ -1166,21 +1171,21 @@ public final class SpellLoadoutScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         WheelData.Slot[] slots = codexSlots();
         if (slots.length <= listRows) {
-            return super.mouseScrolled(mouseX, mouseY, delta);
+            return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         }
         int listTop = panelY + 42;
         int cardX = leftX + 8;
         int cardW = panelW - 16;
         if (mouseX >= cardX && mouseX < cardX + cardW
                 && mouseY >= listTop && mouseY < listTop + listRows * CARD_STEP) {
-            scrollRow -= (int) Math.signum(delta) * 1;
+            scrollRow -= (int) Math.signum(scrollY);
             clampScroll();
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, delta);
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     // 操作
@@ -1219,9 +1224,9 @@ public final class SpellLoadoutScreen extends Screen {
 
     private void onButton(int index) {
         switch (index) {
-            case 0 -> clearSelection();
-            case 1 -> autoFill();
-            case 2 -> save();
+            case BTN_CLEAR -> clearSelection();
+            case BTN_AUTOFILL -> autoFill();
+            case BTN_SAVE -> save();
             default -> {
             }
         }

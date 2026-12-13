@@ -32,7 +32,7 @@ void main() {
 
     viewPos = view.xyz;
 
-    vertexDistance = fog_distance(ModelViewMat, Position, FogShape);
+    vertexDistance = fog_distance(Position, FogShape);
     vertexColor = Color;
     texCoord0 = UV0;
 }

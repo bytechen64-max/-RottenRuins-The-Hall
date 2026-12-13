@@ -1,7 +1,7 @@
 package org.bytechen.rottenruins.api.infection;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraftforge.common.util.INBTSerializable;
+import net.neoforged.neoforge.common.util.INBTSerializable;
 
 /**
  * 世界数据标记接口。

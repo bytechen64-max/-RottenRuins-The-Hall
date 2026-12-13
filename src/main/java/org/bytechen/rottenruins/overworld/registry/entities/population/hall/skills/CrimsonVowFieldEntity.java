@@ -20,7 +20,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.items.verdict.VerdictFeedback;
 import org.jetbrains.annotations.Nullable;
@@ -109,12 +108,12 @@ public class CrimsonVowFieldEntity extends Entity {
     }
 
     @Override
-    public void defineSynchedData() {
-        entityData.define(DATA_RADIUS, DEFAULT_RADIUS);
-        entityData.define(DATA_MAX_AGE, DEFAULT_MAX_AGE);
-        entityData.define(DATA_PULSE, 0);
-        entityData.define(DATA_PHASE, PHASE_DEPLOY);
-        entityData.define(DATA_SEED, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_RADIUS, DEFAULT_RADIUS);
+        builder.define(DATA_MAX_AGE, DEFAULT_MAX_AGE);
+        builder.define(DATA_PULSE, 0);
+        builder.define(DATA_PHASE, PHASE_DEPLOY);
+        builder.define(DATA_SEED, 0);
     }
 
     public float getRadius() { return entityData.get(DATA_RADIUS); }
@@ -307,7 +306,7 @@ public class CrimsonVowFieldEntity extends Entity {
         VerdictFeedback.burst(level(), c, ParticleTypes.CRIMSON_SPORE, 260, 1.8);
         VerdictFeedback.burst(level(), c, ParticleTypes.END_ROD, 90, 1.1);
         VerdictFeedback.playSound(level(), c, SoundEvents.WARDEN_SONIC_BOOM, 1.6f, 0.55f);
-        VerdictFeedback.playSound(level(), c, SoundEvents.GENERIC_EXPLODE, 1.5f, 0.6f);
+        VerdictFeedback.playSound(level(), c, SoundEvents.GENERIC_EXPLODE.value(), 1.5f, 0.6f);
         VerdictFeedback.playSound(level(), c, SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), 1.3f, 0.5f);
 
         damageInField(owner, IMPACT_HURT, true);
@@ -422,11 +421,9 @@ public class CrimsonVowFieldEntity extends Entity {
         tag.putInt("Seed", getSeed());
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
     /** 在指定落点展开法阵。{@code center} 的 y 已经是地表高度。 */
     public static CrimsonVowFieldEntity spawn(Level level, @Nullable Player owner, Vec3 center,
                                              float radius, int maxAge) {

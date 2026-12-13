@@ -1,5 +1,6 @@
 package org.bytechen.rottenruins.overworld.registry.items;
 
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -24,10 +25,10 @@ public class BoomerangItem extends Item implements IBoomerangItem {
     public BoomerangItem(Properties properties) { super(properties); }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        super.appendHoverText(stack, level, tooltip, flag);
-        tooltip.add(tooltipLine("damage", number(ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(throwDamage(stack)))));
-        tooltip.add(tooltipLine("cooldown", number(ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, tooltip, flag);
+        tooltip.add(tooltipLine("damage", number(ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(throwDamage(stack)))));
+        tooltip.add(tooltipLine("cooldown", number(ItemAttributeModifiers.ATTRIBUTE_MODIFIER_FORMAT.format(
                 Math.max(1, cooldownTicks(stack)) / 20.0D))));
     }
 
@@ -56,7 +57,7 @@ public class BoomerangItem extends Item implements IBoomerangItem {
             player.getCooldowns().addCooldown(this, Math.max(1, cooldownTicks(stack)));
             if (!player.getAbilities().instabuild) {
                 switch (mode) {
-                    case DURABILITY -> stack.hurtAndBreak(cost, player, p -> p.broadcastBreakEvent(hand));
+                    case DURABILITY -> stack.hurtAndBreak(cost, player, hand == InteractionHand.MAIN_HAND ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
                     case ITEM_COUNT -> stack.shrink(cost);
                     case NONE -> { }
                 }

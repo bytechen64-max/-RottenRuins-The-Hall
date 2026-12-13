@@ -32,7 +32,7 @@ public final class ApostleSlashWarpQueue {
     /** 入队一条斩击扭曲（渲染线程调用）。 */
     public static void enqueue(Matrix4f pose, Matrix3f normal,
                                float radius, float alpha, float lifeProgress) {
-        ENTRIES.add(new Entry(new Matrix4f(pose), new Matrix3f(normal),
+        ENTRIES.add(new Entry(WorldEffectMatrices.captureProjection(), new Matrix4f(pose), new Matrix3f(normal),
                 radius, alpha, lifeProgress));
     }
 
@@ -47,10 +47,11 @@ public final class ApostleSlashWarpQueue {
         }
 
         LateOutlineRenderState.prepareMainTargetPass();
-        try {
+        try (var projection = new WorldEffectMatrices.ProjectionScope()) {
             // 一次拷贝供本帧所有斩击共用（扭曲是屏幕空间效果，画面只取一次即可）
             ApostleSlashWarp.copySceneForDeferred();
             for (Entry e : ENTRIES) {
+                projection.use(e.projection());
                 ApostleSlashWarp.renderDeferred(e.pose, e.normal,
                         e.radius, e.alpha, e.lifeProgress);
             }
@@ -62,6 +63,6 @@ public final class ApostleSlashWarpQueue {
 
     // ── internal ──
 
-    private record Entry(Matrix4f pose, Matrix3f normal,
+    private record Entry(Matrix4f projection, Matrix4f pose, Matrix3f normal,
                          float radius, float alpha, float lifeProgress) {}
 }

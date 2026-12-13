@@ -6,14 +6,14 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
-import net.minecraftforge.common.loot.IGlobalLootModifier;
-import net.minecraftforge.common.loot.LootModifier;
+import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
+import net.neoforged.neoforge.common.loot.LootModifier;
 import org.bytechen.rottenruins.overworld.registry.RegisterItem;
 import org.jetbrains.annotations.NotNull;
 
 /** 条件由 datagen 提供；满足时在原版掉落之外追加一份源荷砂。 */
 public final class SourceChargeSandLootModifier extends LootModifier {
-    public static final Codec<SourceChargeSandLootModifier> CODEC = RecordCodecBuilder.create(
+    public static final com.mojang.serialization.MapCodec<SourceChargeSandLootModifier> CODEC = RecordCodecBuilder.mapCodec(
             instance -> codecStart(instance).apply(instance, SourceChargeSandLootModifier::new));
 
     public SourceChargeSandLootModifier(LootItemCondition[] conditions) {
@@ -27,7 +27,7 @@ public final class SourceChargeSandLootModifier extends LootModifier {
     }
 
     @Override
-    public Codec<? extends IGlobalLootModifier> codec() {
+    public com.mojang.serialization.MapCodec<? extends IGlobalLootModifier> codec() {
         return CODEC;
     }
 }

@@ -2,7 +2,7 @@ package org.bytechen.rottenruins.datagen.gen;
 
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.worldgen.BootstapContext;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.GenerationStep;
@@ -23,7 +23,7 @@ public final class GardenStructureData {
 
     private GardenStructureData() {}
 
-    public static void bootstrapStructures(BootstapContext<Structure> context) {
+    public static void bootstrapStructures(BootstrapContext<Structure> context) {
         var biomes = context.lookup(Registries.BIOME);
         context.register(EMPTY_THRONE, new GardenMonumentStructure(new Structure.StructureSettings(
                 HolderSet.direct(biomes.getOrThrow(HallBiomeData.FLESH_MARROW)), Map.of(),
@@ -33,7 +33,7 @@ public final class GardenStructureData {
                 GenerationStep.Decoration.TOP_LAYER_MODIFICATION, TerrainAdjustment.NONE), Kind.SUNKEN_CROWN));
     }
 
-    public static void bootstrapStructureSets(BootstapContext<StructureSet> context) {
+    public static void bootstrapStructureSets(BootstrapContext<StructureSet> context) {
         var structures = context.lookup(Registries.STRUCTURE);
         context.register(setKey("empty_thrones"), new StructureSet(structures.getOrThrow(EMPTY_THRONE),
                 new RandomSpreadStructurePlacement(64, 24, RandomSpreadType.LINEAR, 193847561)));

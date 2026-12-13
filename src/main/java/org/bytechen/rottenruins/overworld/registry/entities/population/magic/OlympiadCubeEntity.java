@@ -28,7 +28,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.core.magic.rules.OlympiadFieldTimeline;
 import org.bytechen.rottenruins.overworld.registry.effect.customEffect.CustomEffects;
 import org.bytechen.rottenruins.overworld.registry.effect.customEffect.RegisterCustomEffect;
@@ -208,12 +207,12 @@ public class OlympiadCubeEntity extends Projectile {
     }
 
     @Override
-    public void defineSynchedData() {
-        entityData.define(DATA_FORM, FORM_TETRA);
-        entityData.define(DATA_EXPANDED, false);
-        entityData.define(DATA_EXPAND_LIFE, 0);
-        entityData.define(DATA_EXPAND_START, 0L);
-        entityData.define(DATA_BURST_LIFE, 0);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(DATA_FORM, FORM_TETRA);
+        builder.define(DATA_EXPANDED, false);
+        builder.define(DATA_EXPAND_LIFE, 0);
+        builder.define(DATA_EXPAND_START, 0L);
+        builder.define(DATA_BURST_LIFE, 0);
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -631,8 +630,7 @@ public class OlympiadCubeEntity extends Projectile {
         return distSqr < 4096.0d;
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
 }

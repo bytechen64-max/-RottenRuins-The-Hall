@@ -36,6 +36,7 @@ public abstract class ItemRendererMixin {
     @Inject(method = "render",
             at = @At(value = "INVOKE",
                      target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V",
+                     ordinal = 0,
                      shift = At.Shift.BEFORE))
     private void onBeforePopPose(ItemStack stack, ItemDisplayContext context, boolean leftHand,
                                  PoseStack poseStack, MultiBufferSource buffer, int combinedLight,

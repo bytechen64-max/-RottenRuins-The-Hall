@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_domerite_ingot": {
+      "conditions": {
+        "items": [
+          {
+            "items": "rotten_ruins:domerite_ingot"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "rotten_ruins:domerite_longsword"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_domerite_ingot"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "rotten_ruins:domerite_longsword"
+    ]
+  }
+}

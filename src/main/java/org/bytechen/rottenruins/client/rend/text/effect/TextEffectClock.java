@@ -1,7 +1,7 @@
 package org.bytechen.rottenruins.client.rend.text.effect;
 
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 效果动画的<b>时间源</b>（秒）。
@@ -28,7 +28,7 @@ public final class TextEffectClock {
         if (TextEffectSettings.useGameTime()) {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
             if (mc != null && mc.level != null) {
-                return (mc.level.getGameTime() + mc.getFrameTime()) / 20F;
+                return (mc.level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(false)) / 20F;
             }
         }
         long millis = (System.currentTimeMillis() % WRAP_MS + WRAP_MS) % WRAP_MS;

@@ -49,9 +49,8 @@ public class NullEntityRenderer extends GeoBaseRender<NullEntity> {
      */
     @Override
     public void renderCube(@NotNull PoseStack poseStack, @NotNull GeoCube cube, @NotNull VertexConsumer buffer,
-                           int packedLight, int packedOverlay,
-                           float red, float green, float blue, float alpha) {
-        super.renderCube(poseStack, cube, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+                           int packedLight, int packedOverlay, int color) {
+        super.renderCube(poseStack, cube, buffer, packedLight, packedOverlay, color);
         NullScreenCover.accumulateCube(poseStack.last().pose(), cube);
     }
 

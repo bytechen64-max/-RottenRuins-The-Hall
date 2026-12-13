@@ -11,9 +11,9 @@ import net.minecraft.client.renderer.block.model.ItemOverrides;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.*;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.client.model.geometry.IGeometryBakingContext;
-import net.minecraftforge.client.model.geometry.IGeometryLoader;
-import net.minecraftforge.client.model.geometry.IUnbakedGeometry;
+import net.neoforged.neoforge.client.model.geometry.IGeometryBakingContext;
+import net.neoforged.neoforge.client.model.geometry.IGeometryLoader;
+import net.neoforged.neoforge.client.model.geometry.IUnbakedGeometry;
 
 import java.util.List;
 import java.util.function.Function;
@@ -104,10 +104,9 @@ public class GeometryLoaderCosmic implements IGeometryLoader<GeometryLoaderCosmi
         @Override
         public BakedModel bake(IGeometryBakingContext ctx, ModelBaker baker,
                                Function<Material, TextureAtlasSprite> spriteGetter,
-                               ModelState modelState, ItemOverrides overrides,
-                               ResourceLocation modelLocation) {
+                               ModelState modelState, ItemOverrides overrides) {
             BakedModel baked = this.blockModel.bake(baker, this.blockModel, spriteGetter,
-                    modelState, modelLocation, true);
+                    modelState, true);
             BakedModelCosmic bc = new BakedModelCosmic(baked, this.maskTexture);
             bc.setStyle(this.style);
             bc.setCorruptionEnabled(this.corruption); // JSON cosmic items also get corruption

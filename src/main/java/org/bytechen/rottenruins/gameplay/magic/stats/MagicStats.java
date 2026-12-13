@@ -14,6 +14,7 @@ import org.bytechen.rottenruins.gameplay.magic.spell.IMagicBaseItem;
 import org.bytechen.rottenruins.core.magic.model.SpellKind;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 /**
  * 魔法数值的<b>唯一求值入口</b>。

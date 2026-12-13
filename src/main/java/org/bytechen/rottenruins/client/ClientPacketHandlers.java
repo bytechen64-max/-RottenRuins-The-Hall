@@ -4,8 +4,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.bytechen.rottenruins.network.all.PacketActionRegistry;
 import org.bytechen.rottenruins.network.s2c.BloodBurstPacket;
 import org.bytechen.rottenruins.network.s2c.HeartLosePacket;
@@ -38,51 +38,48 @@ public final class ClientPacketHandlers {
 
         // 物品名字的流动彩字：在 tooltip 构建时替换首行文字的颜色（纯文本级，不动渲染层）。
         // 注意挂的是 Forge 总线 —— ItemTooltipEvent 是游戏事件，不是 mod 事件。
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 org.bytechen.rottenruins.client.rend.text.FlowingNameTooltipHook::onItemTooltip);
 
         // tooltip 底板配色：在画底板之前改那四个颜色值（ITooltipStyle 的物品才生效）。
         // 同样是游戏事件、同样挂 Forge 总线 —— 见 TooltipStyleHook 的类注释。
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 org.bytechen.rottenruins.client.tooltip.TooltipStyleHook::onTooltipColor);
 
         // 法术物品 tooltip 的文字段：简介 / Shift 提示 / 折叠的细节行。
         // ItemTooltipEvent 在 appendHoverText 之后触发，所以数值段在前、这里追加的在后面。
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 org.bytechen.rottenruins.client.tooltip.SpellTooltipSections::onItemTooltip);
 
         // 两套盔甲的 tooltip：穿戴加成 / 套装简介 / Shift 展开的细节。
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 org.bytechen.rottenruins.client.tooltip.ArmorTooltipSections::onItemTooltip);
 
         // 法术物品 tooltip 的开合动画：Pre 里取消原版绘制后自己套裁剪 + 缩放重画，
         // 关闭用上一帧的快照补画（1.20.1 没有"画完之后"的事件）。
         // HIGHEST 优先级：Forge 先跑 HIGHEST，所以能抢在 ModernUI 之类的接管者之前取消事件。
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
-                net.minecraftforge.eventbus.api.EventPriority.HIGHEST,
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                net.neoforged.bus.api.EventPriority.HIGHEST,
                 org.bytechen.rottenruins.client.tooltip.SpellTooltipAnimator::onTooltipPre);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 org.bytechen.rottenruins.client.tooltip.SpellTooltipAnimator::onScreenPre);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 org.bytechen.rottenruins.client.tooltip.SpellTooltipAnimator::onScreenPost);
         // 游戏内 HUD 没有 ScreenEvent，这两条负责"每帧清标记"和"移开后的关闭动画"。
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 org.bytechen.rottenruins.client.tooltip.SpellTooltipAnimator::onGuiPre);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 org.bytechen.rottenruins.client.tooltip.SpellTooltipAnimator::onGuiPost);
 
         // 带自定义底板的非法术物品（寒寂白日 / 绯红誓约等）也要挡住 ModernUI 的接管，
         // 否则 Color 事件不触发，底板着色器根本没机会画。
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
-                net.minecraftforge.eventbus.api.EventPriority.HIGHEST,
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                net.neoforged.bus.api.EventPriority.HIGHEST,
                 org.bytechen.rottenruins.client.tooltip.TooltipStyleHook::onTooltipPre);
 
         // 虚空剑「蹲下左键」的客户端选中：射线选中后发 C2S 包给服务端结算。
         // 挂在同一个 Forge 总线上，所以和上面的 tooltip 钩子一样走 addListener。
         org.bytechen.rottenruins.client.VoidSwordClientHandler.register();
-
-        // 异常长铳：持枪时左键取消近战、改发发射请求（同一根 Forge 总线）。
-        org.bytechen.rottenruins.client.gun.AnomalyLongGunClientHandler.register();
 
         // 魔法星图：M 键打开界面（按键映射在 ClientModEventHandler 里注册）。
         org.bytechen.rottenruins.client.MagicClientHandler.register();

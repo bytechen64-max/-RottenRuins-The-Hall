@@ -14,9 +14,9 @@ import net.minecraft.client.resources.model.ModelBaker;
 import net.minecraft.client.resources.model.ModelState;
 import net.minecraft.client.resources.model.UnbakedModel;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.client.model.geometry.IGeometryBakingContext;
-import net.minecraftforge.client.model.geometry.IGeometryLoader;
-import net.minecraftforge.client.model.geometry.IUnbakedGeometry;
+import net.neoforged.neoforge.client.model.geometry.IGeometryBakingContext;
+import net.neoforged.neoforge.client.model.geometry.IGeometryLoader;
+import net.neoforged.neoforge.client.model.geometry.IUnbakedGeometry;
 
 import java.util.List;
 import java.util.function.Function;
@@ -85,10 +85,9 @@ public class GeometryLoaderMaskLayers
         @Override
         public BakedModel bake(IGeometryBakingContext ctx, ModelBaker baker,
                                Function<Material, TextureAtlasSprite> spriteGetter,
-                               ModelState modelState, ItemOverrides overrides,
-                               ResourceLocation modelLocation) {
+                               ModelState modelState, ItemOverrides overrides) {
             BakedModel baked = this.blockModel.bake(baker, this.blockModel, spriteGetter,
-                    modelState, modelLocation, true);
+                    modelState, true);
             return new BakedModelMaskLayers(baked, this.maskLayers);
         }
     }

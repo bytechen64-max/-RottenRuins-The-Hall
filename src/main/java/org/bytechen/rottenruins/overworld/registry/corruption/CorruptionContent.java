@@ -1,6 +1,6 @@
 package org.bytechen.rottenruins.overworld.registry.corruption;
 
-import net.minecraftforge.eventbus.api.IEventBus;
+import net.neoforged.bus.api.IEventBus;
 
 /**
  * 腐化系（原 corruption 工程）内容的统一注册入口。

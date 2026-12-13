@@ -1,7 +1,7 @@
 package org.bytechen.rottenruins.datagen.gen;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.worldgen.BootstapContext;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.data.worldgen.NoiseData;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -62,7 +62,7 @@ public final class HallNoiseData {
      * {@code minecraft:patch} 等键需要被绑定，否则解析时会报
      * {@code Trying to access unbound value}。
      */
-    public static void bootstrap(BootstapContext<NormalNoise.NoiseParameters> context) {
+    public static void bootstrap(BootstrapContext<NormalNoise.NoiseParameters> context) {
         // 1. 原版噪声
         NoiseData.bootstrap(context);
         context.register(REGIONS, new NormalNoise.NoiseParameters(-11, 1.0D));

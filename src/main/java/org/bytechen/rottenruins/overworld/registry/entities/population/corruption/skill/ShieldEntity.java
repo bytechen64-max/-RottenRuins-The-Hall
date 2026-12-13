@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.overworld.registry.entities.population.corruption.skill;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -13,7 +15,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -158,11 +159,11 @@ public class ShieldEntity extends Entity {
     }
 
     @Override
-    public void defineSynchedData() {
-        this.entityData.define(OWNER_UUID, Optional.empty());
-        this.entityData.define(RADIUS, 2.0f);
-        this.entityData.define(MAX_AGE, 2000);
-        this.entityData.define(DAMAGE_PER_TICK, 70f);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(OWNER_UUID, Optional.empty());
+        builder.define(RADIUS, 2.0f);
+        builder.define(MAX_AGE, 2000);
+        builder.define(DAMAGE_PER_TICK, 70f);
     }
 
     @Override
@@ -191,8 +192,4 @@ public class ShieldEntity extends Entity {
         tag.putInt("Age", age);
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this);
-    }
 }

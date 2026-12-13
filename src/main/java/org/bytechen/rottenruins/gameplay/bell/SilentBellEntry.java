@@ -1,8 +1,9 @@
 package org.bytechen.rottenruins.gameplay.bell;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.resources.ResourceLocation;
 
-import javax.annotation.Nullable;
 
 /**
  * 缄默之钟的八条词条。
@@ -55,7 +56,7 @@ public enum SilentBellEntry {
     }
 
     public ResourceLocation texture(boolean activated) {
-        return new ResourceLocation("rotten_ruins", "textures/gui/silent_bell/symbol/"
+        return ResourceLocation.fromNamespaceAndPath("rotten_ruins", "textures/gui/silent_bell/symbol/"
                 + (activated ? "a" : "u") + textureNumber() + ".png");
     }
 

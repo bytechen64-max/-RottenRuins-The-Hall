@@ -5,10 +5,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 /**
  * <b>自实现效果的基类</b> —— 形状刻意照着原版 {@link MobEffect} 做，用法也一样。
@@ -16,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * <h3>和原版 {@link MobEffect} 的区别</h3>
  * <table border="1">
  *   <tr><th></th><th>原版 MobEffect</th><th>本类</th></tr>
- *   <tr><td>注册</td><td>必须进 {@code ForgeRegistries.MOB_EFFECTS}</td>
+ *   <tr><td>注册</td><td>必须进 {@code BuiltInRegistries.MOB_EFFECT}</td>
  *       <td>{@link CustomEffectRegistry#register} 即可，不占 Forge 注册表</td></tr>
  *   <tr><td>实例</td><td>{@code new MobEffectInstance(effect, duration, amplifier)}</td>
  *       <td>{@link CustomEffectInstance}，参数与语义一致</td></tr>
@@ -164,28 +166,28 @@ public abstract class CustomEffectBase {
     }
 
     /** 往实体身上加属性修饰器的小工具。 */
-    protected static boolean addModifier(@NotNull LivingEntity entity, @NotNull Attribute attribute,
+    protected static boolean addModifier(@NotNull LivingEntity entity, @NotNull Holder<Attribute> attribute,
                                          @NotNull AttributeModifier modifier) {
         var instance = entity.getAttribute(attribute);
         if (instance == null) {
             return false;
         }
-        if (instance.getModifier(modifier.getId()) != null) {
-            instance.removeModifier(modifier.getId());
+        if (instance.getModifier(modifier.id()) != null) {
+            instance.removeModifier(modifier.id());
         }
         instance.addTransientModifier(modifier);
         return true;
     }
 
     /** 摘掉一个属性修饰器的小工具。 */
-    protected static void removeModifier(@NotNull LivingEntity entity, @NotNull Attribute attribute,
+    protected static void removeModifier(@NotNull LivingEntity entity, @NotNull Holder<Attribute> attribute,
                                          @Nullable AttributeModifier modifier) {
         if (modifier == null) {
             return;
         }
         var instance = entity.getAttribute(attribute);
         if (instance != null) {
-            instance.removeModifier(modifier.getId());
+            instance.removeModifier(modifier.id());
         }
     }
 

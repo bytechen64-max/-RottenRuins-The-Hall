@@ -18,11 +18,11 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RenderGuiEvent;
-import net.minecraftforge.client.event.RenderTooltipEvent;
-import net.minecraftforge.client.event.ScreenEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderTooltipEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 
 /**
  * 法术物品 tooltip 的<b>开合动画</b>。
@@ -46,8 +46,10 @@ import net.minecraftforge.client.event.ScreenEvent;
 public final class SpellTooltipAnimator {
 
     /** 打开时长（毫秒）。 */
+    private static final long OPEN_MS = 140L;
 
     /** 关闭时长（毫秒）。 */
+    private static final long CLOSE_MS = 130L;
 
     /** 底板比内容大 3 格（{@code TooltipRenderUtil.PADDING}），这里多留 1 格当裁剪余量。 */
     private static final int PAD = 4;
@@ -134,7 +136,7 @@ public final class SpellTooltipAnimator {
         // ModernUI 会抢走 Pre 自己画 tooltip，先把它的开关按下，帧末再恢复（没装则 no-op）
         ModernUiTooltipCompat.silence();
 
-        float progress = clamp01((now - openStart) / (float) 140L);
+        float progress = clamp01((now - openStart) / (float) OPEN_MS);
         float ease = easeOutCubic(progress);
         int cx = bx + bw / 2;
         int cy = by + bh / 2;
@@ -189,7 +191,7 @@ public final class SpellTooltipAnimator {
             closing = false;
             return;
         }
-        float progress = clamp01((Util.getMillis() - closeStart) / (float) 130L);
+        float progress = clamp01((Util.getMillis() - closeStart) / (float) CLOSE_MS);
         if (progress >= 1.0F) {
             closing = false;
             return;

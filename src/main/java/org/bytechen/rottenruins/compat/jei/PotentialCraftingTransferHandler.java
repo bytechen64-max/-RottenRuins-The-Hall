@@ -1,5 +1,8 @@
 package org.bytechen.rottenruins.compat.jei;
 
+// TODO(待 jar 就绪后验证)：IRecipeTransferHandler<C, R> 的形状在 JEI 19 未变（getContainerClass /
+// getMenuType / getRecipeType / transferRecipe），但本机无 jar，未做编译校验。
+
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.transfer.IRecipeTransferError;

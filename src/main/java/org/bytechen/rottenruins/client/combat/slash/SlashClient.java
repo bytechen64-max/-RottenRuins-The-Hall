@@ -1,31 +1,31 @@
 package org.bytechen.rottenruins.client.combat.slash;
 
+import net.neoforged.neoforge.client.ClientHooks;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.ForgeHooksClient;
-import net.minecraftforge.client.event.InputEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.api.combat.slash.ISlashWeapon;
 import org.bytechen.rottenruins.client.rend.slash.*;
 import org.bytechen.rottenruins.platform.forge.combat.slash.SlashNetwork;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import net.neoforged.fml.common.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = "rotten_ruins", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = "rotten_ruins", value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class SlashClient {
     public record Active(SlashNetwork.Visual visual, int startTick) {}
     private static final Map<AbstractClientPlayer, Active> ACTIVE = new WeakHashMap<>();
     private static boolean attackInputSeen;
 
     private SlashClient() {}
-
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void input(InputEvent.InteractionKeyMappingTriggered event) {
         if (!event.isAttack()) return;
@@ -79,15 +79,15 @@ public final class SlashClient {
         var pose = SlashVisuals.get(stack.getItem()).sample(context);
         return pose != null && pose.weight() > 0 ? pose : null;
     }
-    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.START) {
-            attackInputSeen = false;
-            return;
-        }
+    @SubscribeEvent
+    public static void beginTick(ClientTickEvent.Pre event) {
+        attackInputSeen = false;
+    }
+
+    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();
-        // Forge 在持续挖方块时已派发攻击事件。准星对着实体或空处时由这里补发。
         if (!attackInputSeen && mc.options.keyAttack.isDown() && mc.hitResult != null && canRequestSlash(mc)) {
-            ForgeHooksClient.onClickInput(0, mc.options.keyAttack, InteractionHand.MAIN_HAND);
+            ClientHooks.onClickInput(0, mc.options.keyAttack, InteractionHand.MAIN_HAND);
         }
         for (var entry : activeEntries()) {
             var player = entry.getKey(); var active = entry.getValue();

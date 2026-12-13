@@ -1,6 +1,10 @@
 # 腐朽之疫：王庭【Rotten Ruins：the Hall】
 
 
+## Minecraft 1.21.1 NeoForge
+
+使用 JDK 21，将终端的 JAVA_HOME 或 IntelliJ IDEA 的 Gradle JVM 指向该 JDK。在项目根目录运行 `.\gradlew.bat build` 打包，运行 `.\gradlew.bat runClient` 启动开发客户端。构建、依赖及迁移对照见 [移植手册](docs/port/README.md)。
+
 ## 概述
 
 - 腐朽之疫：王庭，是基于系'腐朽之疫‘创造的第二个作品
@@ -35,7 +39,7 @@
   切断线路或拆除一端接地桩后熄灭，网络约每秒校验一次，只计算已加载的区块。
   源导线的势能独立于原版红石信号。
 
-网络测试：`gradlew copyPatchedMods runGameTestServer --offline`；
+网络测试：`gradlew runGameTestServer`；
 独立算法测试可编译 `PotentialCircuit.java` 与 `tools/tests/PotentialCircuitTest.java` 后运行 `PotentialCircuitTest`。
 
 ## 开发工具
@@ -46,7 +50,7 @@
 
 ## 魔法施法轮盘
 
-设计稿已实装进游戏（P0，Forge 1.20.1 客户端 + 服务端权威校验）：
+设计稿已实装进游戏（P0，NeoForge 1.21.1 客户端 + 服务端权威校验）：
 
 - **按住 `R`**：打开施法轮盘。鼠标方向选择方位，**松手释放**；右键 / `Esc` 取消。
   - `IMMEDIATELY`（如 Fireball）：松手立刻释放；

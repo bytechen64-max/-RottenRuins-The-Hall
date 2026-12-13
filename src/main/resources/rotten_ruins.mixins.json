@@ -3,16 +3,16 @@
   "minVersion": "0.8",
   "package": "org.bytechen.rottenruins.mixin",
   "plugin": "org.bytechen.rottenruins.mixin.ItemGlintMixinPlugin",
-  "compatibilityLevel": "JAVA_17",
-  "refmap": "rotten_ruins.refmap.json",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "AbstractFurnaceBlockEntityMixin",
-    "FoodDataMixin",
     "MixinAnimationController",
-    "PlayerBlockPoseMixin",
+    "AbstractFurnaceBlockEntityMixin",
     "PlayerElytraMixin",
+    "SilentDaylightCooldownMixin",
+    "FoodDataMixin",
     "PlayerNaturalHealingMixin",
-    "SilentDaylightCooldownMixin"
+    "ArcaneMarkEffectsMixin",
+    "accessor.AccessorLivingEntity"
   ],
   "client": [
     "CosmicAfterLevelMixin",
@@ -22,10 +22,12 @@
     "ScreenShakeMixin",
     "ItemInHandRendererMixin",
     "PlayerSlashRenderMixin",
+    "PlayerBlockPoseMixin",
     "ItemSlashThirdPersonMixin",
     "SlashItemCaptureMixin",
     "LevelRendererEmbeddiumMixin",
     "ItemRendererMixin",
+    "GuiItemOutlineMixin",
     "MixinItemRendererCosmic",
     "MixinItemRendererTwitch",
     "OutlineReplayMixin",
@@ -35,6 +37,7 @@
     "LivingEntityRendererEtherealMixin",
     "accessor.AccessorAbstractContainerScreen",
     "accessor.AccessorRenderStateShard",
+    "accessor.InvokerHandTransforms",
     "TextEffectStringDecomposerMixin",
     "TextEffectClientLanguageMixin",
     "TextEffectStringRenderOutputMixin"

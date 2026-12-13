@@ -3,7 +3,7 @@ import org.bytechen.rottenruins.HallMod;
 
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.worldgen.BootstapContext;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
@@ -114,8 +114,10 @@ public final class FleshDimensionData {
     private static final float OCEAN_BOUNDARY = 0.05F;
 
     /** 陆地起伏增益；深海使用较小增益，避免海床变成尖山。 */
+    private static final double TERRAIN_GAIN = 4.0D;
 
     /** 细节噪声增益。只做表面质感，不宜过大。 */
+    private static final double DETAIL_GAIN = 0.8D;
 
     private FleshDimensionData() {}
 
@@ -135,7 +137,7 @@ public final class FleshDimensionData {
      * 同时噪声的幅度也必须可控，原版内建噪声做不到这一点，
      * 故改用自建的 {@link #TERRAIN_NOISE} / {@link #DETAIL_NOISE}。
      */
-    public static void bootstrapNoiseSettings(BootstapContext<NoiseGeneratorSettings> context) {
+    public static void bootstrapNoiseSettings(BootstrapContext<NoiseGeneratorSettings> context) {
         HolderGetter<NormalNoise.NoiseParameters> noises = context.lookup(Registries.NOISE);
 
         // 大陆噪声同时驱动海盆深度与生物群系，yScale=0 防止群系随高度漂移。
@@ -155,11 +157,11 @@ public final class FleshDimensionData {
                 DensityFunctions.add(landBlend, DensityFunctions.constant(-1.0D)));
         // 海床起伏较缓，陆地保留原有山脊幅度。
         DensityFunction terrainGain = DensityFunctions.add(DensityFunctions.constant(1.0D),
-                DensityFunctions.mul(DensityFunctions.constant(4.0D - 1.0D), landBlend));
+                DensityFunctions.mul(DensityFunctions.constant(TERRAIN_GAIN - 1.0D), landBlend));
         DensityFunction shaped = DensityFunctions.add(
                 DensityFunctions.add(coast, oceanOffset),
                 DensityFunctions.add(DensityFunctions.mul(terrainGain, terrainNoise),
-                        DensityFunctions.mul(DensityFunctions.constant(0.8D), detailNoise)));
+                        DensityFunctions.mul(DensityFunctions.constant(DETAIL_GAIN), detailNoise)));
 
         DensityFunction finalDensity = DensityFunctions.interpolated(
                 DensityFunctions.blendDensity(new org.bytechen.rottenruins.platform.minecraft.worldgen.SurrealTerrainDensity(
@@ -256,7 +258,7 @@ public final class FleshDimensionData {
      * 这里不注册任何特效，天空颜色由群系自身的 skyColor 决定
      * （血肉群系已设为与王庭一致的苍白色）。
      */
-    public static void bootstrapDimensionType(BootstapContext<DimensionType> context) {
+    public static void bootstrapDimensionType(BootstrapContext<DimensionType> context) {
         DimensionType.MonsterSettings monsterSettings = new DimensionType.MonsterSettings(
                 false,                        // piglinSafe
                 false,                        // hasRaids
@@ -285,7 +287,7 @@ public final class FleshDimensionData {
 
     // ==================== 维度本体 ====================
 
-    public static void bootstrapLevelStem(BootstapContext<LevelStem> context) {
+    public static void bootstrapLevelStem(BootstrapContext<LevelStem> context) {
         HolderGetter<DimensionType> dimensionTypes = context.lookup(Registries.DIMENSION_TYPE);
         HolderGetter<NoiseGeneratorSettings> noiseSettings = context.lookup(Registries.NOISE_SETTINGS);
         HolderGetter<Biome> biomes = context.lookup(Registries.BIOME);

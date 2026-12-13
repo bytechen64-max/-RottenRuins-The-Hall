@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.overworld.registry.blocks.impl.corruption;
 
+import org.jetbrains.annotations.Nullable;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -12,7 +14,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.MapColor;
 
-import javax.annotation.Nullable;
 
 /**
  * 血肉温床（从 corruption 工程 {@code FleshbedBlock} 移植，简化版）。
@@ -28,6 +29,26 @@ import javax.annotation.Nullable;
  */
 public class FleshbedBlock extends HorizontalDirectionalBlock implements net.minecraft.world.level.block.EntityBlock {
 
+    /**
+     * 方块 codec（1.21.1 起 {@code HorizontalDirectionalBlock#codec()} 是抽象方法）。
+     *
+     * <p><b>为什么没有可序列化字段</b>：本类唯一的构造是 <b>无参</b>
+     * {@code FleshbedBlock()}，它在构造函数里自己写死 Properties（mapColor/strength/sound/tool），
+     * 另外只有 {@code FACING} —— 那是 <b>BlockState 属性</b>，由 blockstate JSON 的
+     * {@code "properties"} 承载，<b>不进 block codec</b>（对照 nf212：{@code GlazedTerracottaBlock}
+     * 这类仅带朝向的方块也是 {@code simpleCodec}）。</p>
+     *
+     * <p>因此这里用 {@code simpleCodec} 且 lambda 忽略传入的 Properties
+     * —— 与"构造不接收任何参数"这个事实一一对应，不会静默丢字段。</p>
+     */
+    public static final com.mojang.serialization.MapCodec<FleshbedBlock> CODEC =
+            simpleCodec(ignored -> new FleshbedBlock());
+
+    @Override
+    public com.mojang.serialization.MapCodec<? extends FleshbedBlock> codec() {
+        return CODEC;
+    }
+
     @Override
     public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new org.bytechen.rottenruins.overworld.registry.blockentity.FleshbedBlockEntity(pos, state);
@@ -42,13 +63,13 @@ public class FleshbedBlock extends HorizontalDirectionalBlock implements net.min
     }
 
     @Override
-    public net.minecraft.world.InteractionResult use(BlockState state, net.minecraft.world.level.Level level, BlockPos pos,
+    protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, net.minecraft.world.level.Level level, BlockPos pos,
             net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
         if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
                 && level.getBlockEntity(pos) instanceof org.bytechen.rottenruins.overworld.registry.blockentity.FleshbedBlockEntity bed) {
             bed.interact(serverPlayer, hand);
         }
-        return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
+        return net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override

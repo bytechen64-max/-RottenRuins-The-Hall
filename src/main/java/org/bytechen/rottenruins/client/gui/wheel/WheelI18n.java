@@ -1,8 +1,8 @@
 package org.bytechen.rottenruins.client.gui.wheel;
 
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 /**
  * 轮盘/装载界面的本地化入口。

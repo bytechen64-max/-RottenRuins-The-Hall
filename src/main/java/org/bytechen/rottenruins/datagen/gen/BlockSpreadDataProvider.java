@@ -51,7 +51,7 @@ public class BlockSpreadDataProvider extends org.bytechen.rottenruins.datagen.in
 
     /** 传播到 hall_grass（王庭草植物）的 vanilla 方块 */
     private static final Block[] GRASS_PLANT_SOURCES = {
-            Blocks.GRASS, Blocks.TALL_GRASS,
+            Blocks.SHORT_GRASS, Blocks.TALL_GRASS,
     };
 
     /** 传播到 hall_flower 的 vanilla 方块（花类） */

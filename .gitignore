@@ -52,5 +52,9 @@ __pycache__/
 # DSH 会话期间的临时文件（删除片段备份等），不入库
 .dsh-tmp-*
 
-# Jade 可选集成的编译期 jar（第三方模组，不入库）
-libs/jade/
+# 本地第三方模组、离线诊断文件和移植备份
+/libs/
+/libs-scan/
+/port-notes/
+*.corrupt
+*.jar.bad

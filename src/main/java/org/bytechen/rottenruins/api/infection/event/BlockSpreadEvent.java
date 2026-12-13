@@ -1,10 +1,11 @@
 package org.bytechen.rottenruins.api.infection.event;
 
+import net.neoforged.bus.api.ICancellableEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.eventbus.api.Event;
+import net.neoforged.bus.api.Event;
 
 /**
  * 方块扩散事件。
@@ -51,16 +52,15 @@ public abstract class BlockSpreadEvent extends Event {
     /**
      * 方块扩散前触发。取消此事件可阻止扩散。
      * <p>
-     * 此事件在 {@link net.minecraftforge.common.MinecraftForge#EVENT_BUS} 上触发。
+     * 此事件在 {@link net.neoforged.neoforge.common.NeoForge#EVENT_BUS} 上触发。
      */
-    public static class Pre extends BlockSpreadEvent {
+    public static class Pre extends BlockSpreadEvent implements ICancellableEvent {
         public Pre(Level level, BlockPos pos, BlockState oldState,
                     BlockState newState, ResourceLocation spreadType) {
             super(level, pos, oldState, newState, spreadType);
         }
 
-        @Override
-        public boolean isCancelable() { return true; }
+        // 1.20.1: isCancelable()=true（本意可取消）；21.1 由 implements ICancellableEvent 承接
     }
 
     // ==================== Post ====================
@@ -68,7 +68,7 @@ public abstract class BlockSpreadEvent extends Event {
     /**
      * 方块扩散成功后触发。不可取消。
      * <p>
-     * 此事件在 {@link net.minecraftforge.common.MinecraftForge#EVENT_BUS} 上触发。
+     * 此事件在 {@link net.neoforged.neoforge.common.NeoForge#EVENT_BUS} 上触发。
      */
     public static class Post extends BlockSpreadEvent {
         public Post(Level level, BlockPos pos, BlockState oldState,
@@ -76,7 +76,6 @@ public abstract class BlockSpreadEvent extends Event {
             super(level, pos, oldState, newState, spreadType);
         }
 
-        @Override
-        public boolean isCancelable() { return false; }
+        // 1.20.1: isCancelable()=false（本意不可取消）；21.1 无取消 API，语义一致
     }
 }

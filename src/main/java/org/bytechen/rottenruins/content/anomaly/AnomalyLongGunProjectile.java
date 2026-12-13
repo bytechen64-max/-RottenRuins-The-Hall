@@ -3,8 +3,6 @@ package org.bytechen.rottenruins.content.anomaly;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -18,16 +16,15 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.api.anomaly.AnomalyType;
 import org.bytechen.rottenruins.api.render.IAutoRenderableProjectile;
 import org.bytechen.rottenruins.gameplay.anomaly.AnomalyGunImpact;
 import org.bytechen.rottenruins.utils.ModUtils;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.UUID;
@@ -88,10 +85,10 @@ public class AnomalyLongGunProjectile extends ThrowableProjectile implements IAu
     }
 
     @Override
-    public void defineSynchedData() {
-        entityData.define(AMMO, (byte) 0);
-        entityData.define(AIM_YAW, 0.0F);
-        entityData.define(AIM_PITCH, 0.0F);
+    public void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(AMMO, (byte) 0);
+        builder.define(AIM_YAW, 0.0F);
+        builder.define(AIM_PITCH, 0.0F);
     }
 
     @Override
@@ -177,11 +174,6 @@ public class AnomalyLongGunProjectile extends ThrowableProjectile implements IAu
         super.readAdditionalSaveData(tag);
         entityData.set(AMMO, tag.getByte("Ammo"));
         setAim(tag.getFloat("AimYaw"), tag.getFloat("AimPitch"));
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 
     @Override

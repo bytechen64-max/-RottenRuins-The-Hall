@@ -62,12 +62,13 @@ public final class AnomalyGunImpact {
     /** 非玩家生物的即时异常残留；玩家走 AnomalyEngine 的持续结算。 */
     private static void applyResidue(LivingEntity victim, AnomalyType type) {
         switch (type) {
-            case HEAT -> victim.setSecondsOnFire(4);
+            case HEAT -> victim.igniteForSeconds(4);
             case COLD -> {
                 victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 1));
                 victim.setTicksFrozen(Math.min(victim.getTicksRequiredToFreeze(), victim.getTicksFrozen() + 100));
             }
             case ACID -> corrodeArmor(victim);
+            case COLLAPSE -> { }
         }
     }
 
@@ -79,7 +80,7 @@ public final class AnomalyGunImpact {
         for (EquipmentSlot slot : slots) {
             ItemStack stack = victim.getItemBySlot(slot);
             if (!stack.isEmpty() && stack.isDamageableItem()) {
-                stack.hurtAndBreak(20, victim, entity -> {});
+                stack.hurtAndBreak(20, victim, slot);
                 return;
             }
         }

@@ -20,7 +20,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.api.render.IAutoRenderableEntity;
 import org.bytechen.rottenruins.api.anomaly.AnomalyDamageSource;
@@ -29,8 +28,8 @@ import org.bytechen.rottenruins.content.anomaly.HallAnomalyAttacks;
 import org.bytechen.rottenruins.overworld.registry.entities.base.RottenFaction;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.utils.entity.EntityParticleUtils;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.UUID;
@@ -45,12 +44,16 @@ import java.util.Comparator;
 public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEntity {
     private static final EntityDataAccessor<Boolean> GHOST =
             SynchedEntityData.defineId(InfSkeletonArrowEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final float GHOST_CONTACT_DAMAGE = 2.0F;
 
     private static final float SPEED = 0.55F;
     private static final float EXPLOSION_RADIUS = 1.5F;
     private static final int MAX_LIFE = 200;
+    private static final int GHOST_MAX_LIFE = 100;
     /** 转向强度：越小转弯越柔和 */
+    private static final double STEER_STRENGTH = 0.035D;
     /** 速度阻尼：让速度变化更平滑 */
+    private static final double DAMPING = 0.985D;
 
     private static final ResourceLocation MODEL =
             ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "geo/hall_skeleton_arrow.geo.json");
@@ -105,9 +108,9 @@ public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEnt
     }
 
     @Override
-    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
-        if (teleport || steps <= 0) {
-            super.lerpTo(x, y, z, yRot, xRot, steps, teleport);
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        if (steps <= 0) {
+            super.lerpTo(x, y, z, yRot, xRot, steps);
             this.lerpSteps = 0;
             return;
         }
@@ -147,7 +150,7 @@ public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEnt
             return;
         }
 
-        if (++life > (isGhost() ? 100 : MAX_LIFE)) {
+        if (++life > (isGhost() ? GHOST_MAX_LIFE : MAX_LIFE)) {
             discard();
             return;
         }
@@ -174,7 +177,7 @@ public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEnt
             Vec3 current = getDeltaMovement();
             Vec3 desired = toTarget.normalize().scale(SPEED);
             // 加速度式转向：先阻尼旧速度，再叠加目标方向，避免瞬间改变方向
-            Vec3 motion = current.scale(0.985D).add(desired.scale(0.035D));
+            Vec3 motion = current.scale(DAMPING).add(desired.scale(STEER_STRENGTH));
             double speed = motion.length();
             if (speed > SPEED) {
                 motion = motion.scale(SPEED / speed);
@@ -189,7 +192,7 @@ public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEnt
             // Ghosts pass through terrain and creatures without detonating or stopping pursuit.
             setPos(position().add(motion));
             damageGhostContacts(start, getBoundingBox().getCenter(), motion);
-            if (life >= 100) discard();
+            if (life >= GHOST_MAX_LIFE) discard();
             return;
         }
 
@@ -246,7 +249,7 @@ public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEnt
             if (!expanded.contains(start) && expanded.clip(start, end).isEmpty()) continue;
             victim.invulnerableTime = 0;
             victim.hurt(new AnomalyDamageSource(damageSources().mobProjectile(this, owner),
-                    ownerUUID == null ? getUUID() : ownerUUID, HallAnomalyAttacks.GHOST), 2.0F);
+                    ownerUUID == null ? getUUID() : ownerUUID, HallAnomalyAttacks.GHOST), GHOST_CONTACT_DAMAGE);
             victim.invulnerableTime = 0;
         }
     }
@@ -317,8 +320,8 @@ public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEnt
     }
 
     @Override
-    public void defineSynchedData() {
-        entityData.define(GHOST, false);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(GHOST, false);
     }
 
     @Override
@@ -339,11 +342,9 @@ public class InfSkeletonArrowEntity extends Entity implements IAutoRenderableEnt
         tag.putBoolean("Ghost", isGhost());
     }
 
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
+    // 1.21.1: Forge 的实体出生包工具方法 getEntitySpawningPacket 已整体删除。
+    // 旧调用等价于原版默认实现 Entity#getAddEntityPacket(ServerEntity)（body 就是 new ClientboundAddEntityPacket(this, entity)），
+    // 因此这里不再 override，直接沿用 Entity 的默认实现 —— 发包内容与旧版逐字段一致。
     @Override
     public ResourceLocation model() {
         return MODEL;

@@ -10,8 +10,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.RegisterItem;
 import org.bytechen.rottenruins.overworld.registry.entities.projectile.BoomerangEntity;
@@ -126,7 +126,7 @@ public final class BoomerangGameTests {
     }
 
     private static Player player(GameTestHelper helper) {
-        Player player = helper.makeMockPlayer();
+        Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         Vec3 pos = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 3, 2)));
         player.moveTo(pos.x, pos.y, pos.z, 0, 0);
         player.getAbilities().instabuild = false;

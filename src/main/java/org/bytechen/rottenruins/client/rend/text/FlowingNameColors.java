@@ -12,7 +12,9 @@ import net.minecraft.util.Mth;
  */
 public final class FlowingNameColors {
 
+    private static final float SPAN = 8.0F;
 
+    private static final float FLOW = 6.0F;
 
     private FlowingNameColors() {}
 
@@ -49,7 +51,7 @@ public final class FlowingNameColors {
         int i = 0;
         // 用 codePoints 遍历，避免把代理对（emoji / 生僻字）从中间劈开
         for (int cp : text.codePoints().toArray()) {
-            float phase = i / 8.0F + time * (6.0F / 8.0F);
+            float phase = i / SPAN + time * (FLOW / SPAN);
             float t = phase - (float) Math.floor(phase);
             t = t < 0.5F ? t * 2.0F : (1.0F - t) * 2.0F;
 
@@ -76,7 +78,7 @@ public final class FlowingNameColors {
     private static float timeSeconds() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return 0.0F;
-        return (mc.level.getGameTime() + mc.getFrameTime()) / 20.0F;
+        return (mc.level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(false)) / 20.0F;
     }
 
     private static int lerpRgb(int from, int to, float t) {

@@ -1,6 +1,6 @@
 package org.bytechen.rottenruins.platform.minecraft.magic;
 
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.bytechen.rottenruins.gameplay.magic.inventory.SpellInventorySnapshot;
@@ -18,20 +18,20 @@ public final class MagicNetworkCodec {
 
     private MagicNetworkCodec() {}
 
-    public static void writeMana(FriendlyByteBuf buf, ManaState.View state) {
+    public static void writeMana(RegistryFriendlyByteBuf buf, ManaState.View state) {
         buf.writeVarInt(state.mana());
         buf.writeVarInt(state.maximum());
     }
 
-    public static ManaState.View readMana(FriendlyByteBuf buf) {
+    public static ManaState.View readMana(RegistryFriendlyByteBuf buf) {
         return new ManaState.View(buf.readVarInt(), buf.readVarInt());
     }
 
-    public static void writePool(FriendlyByteBuf buf, SpellInventorySnapshot state) {
+    public static void writePool(RegistryFriendlyByteBuf buf, SpellInventorySnapshot state) {
         var items = state.items();
         requireCount(items.size(), MagicMath.MAX_SLOT_COUNT);
         buf.writeVarInt(items.size());
-        for (ItemStack item : items) buf.writeItem(item);
+        for (ItemStack item : items) ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, item);
         requireCount(state.cooldowns().size(), MAX_COOLDOWNS);
         buf.writeVarInt(state.cooldowns().size());
         state.cooldowns().forEach((id, ticks) -> {
@@ -45,10 +45,10 @@ public final class MagicNetworkCodec {
         for (int slot : wheel) buf.writeVarInt(slot);
     }
 
-    public static SpellInventorySnapshot readPool(FriendlyByteBuf buf) {
+    public static SpellInventorySnapshot readPool(RegistryFriendlyByteBuf buf) {
         var items = new ArrayList<ItemStack>();
         int count = requireCount(buf.readVarInt(), MagicMath.MAX_SLOT_COUNT);
-        for (int i = 0; i < count; i++) items.add(buf.readItem());
+        for (int i = 0; i < count; i++) items.add(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf));
         var cooldowns = new LinkedHashMap<String, Integer>();
         int cooldownCount = requireCount(buf.readVarInt(), MAX_COOLDOWNS);
         for (int i = 0; i < cooldownCount; i++) {

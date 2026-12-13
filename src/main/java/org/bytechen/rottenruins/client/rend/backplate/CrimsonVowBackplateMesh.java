@@ -28,12 +28,12 @@ public final class CrimsonVowBackplateMesh {
     public static void render(Matrix4f pose, VertexConsumer consumer, int light, int overlay) {
         int i = 0;
         while (i < VERTICES.length) {
-            consumer.vertex(pose, VERTICES[i], VERTICES[i + 1], VERTICES[i + 2])
-                    .uv(VERTICES[i + 3], VERTICES[i + 4])
-                    .color(1.0F, 1.0F, 1.0F, 1.0F)
-                    .uv2(light)
-                    .overlayCoords(overlay)
-                    .endVertex();
+            consumer.addVertex(pose, VERTICES[i], VERTICES[i + 1], VERTICES[i + 2])
+                    .setUv(VERTICES[i + 3], VERTICES[i + 4])
+                    .setColor(1.0F, 1.0F, 1.0F, 1.0F)
+                    .setLight(light)
+                    .setOverlay(overlay)
+                    ;
             i += VERTEX_STRIDE;
         }
     }

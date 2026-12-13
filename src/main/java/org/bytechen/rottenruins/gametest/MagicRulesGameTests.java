@@ -9,8 +9,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.gameplay.magic.stats.MagicStats;
 import org.bytechen.rottenruins.core.magic.model.MagicTypes;
@@ -85,10 +85,10 @@ public final class MagicRulesGameTests {
 
     @GameTest(template = "potential_empty", batch = "magic_rules")
     public static void mixedSchoolsResolveAttributesAndMatchBothWands(GameTestHelper helper) {
-        var player = helper.makeMockPlayer();
-        player.getAttribute(RegisterAttributes.SPELL_POWER.get()).setBaseValue(1);
-        player.getAttribute(RegisterAttributes.SPELL_POWER_FIRE.get()).setBaseValue(0.6);
-        player.getAttribute(RegisterAttributes.SPELL_POWER_WATER.get()).setBaseValue(0.2);
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        player.getAttribute(RegisterAttributes.SPELL_POWER).setBaseValue(1);
+        player.getAttribute(RegisterAttributes.SPELL_POWER_FIRE).setBaseValue(0.6);
+        player.getAttribute(RegisterAttributes.SPELL_POWER_WATER).setBaseValue(0.2);
         MagicTypes types = MagicTypes.of(FIRE, WATER, FIRE);
         close(helper, MagicStats.spellPowerForTypes(player, types), 1.4);
         ItemStack legacyFireBall = new ItemStack(RegisterItem.FIRE_BALL.get());

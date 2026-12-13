@@ -1,11 +1,12 @@
 package org.bytechen.rottenruins.event.impl;
 
+import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.api.infection.event.EntityEvolveEvent;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.effect.customEffect.CustomEffects;
@@ -14,6 +15,7 @@ import org.bytechen.rottenruins.utils.ModUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 进化 / 转化时清理旧身体的效果（修：带奥数印记的生物死后，新生成的同类身上还挂着印记）。
@@ -21,7 +23,7 @@ import java.util.List;
  * ForgeCaps 与 active_effects 一起进到新身体；不改 infcore 是因为 {@code copyFullNbt} 被别的模组依赖。
  * 规则（保守）：自定义效果一律不继承；仅当旧身体带奥数印记时才清新身体的原版 HARMFUL 效果。
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class CustomEffectEvolveCleanup {
 
     private CustomEffectEvolveCleanup() {
@@ -54,13 +56,16 @@ public final class CustomEffectEvolveCleanup {
     /** 清掉所有原版 HARMFUL 效果，返回移除个数。先收集再删：{@code getActiveEffects()}
      *  返回的是内部集合视图，边遍历边 {@code removeEffect} 会抛 ConcurrentModificationException。 */
     private static int removeHarmfulEffects(LivingEntity entity) {
-        List<MobEffect> harmful = new ArrayList<>();
+        // 21.1 的两个方向要分清：
+        //   getEffect() → Holder<MobEffect>（取分类要 .value().getCategory()）
+        //   removeEffect(...) → 收 Holder<MobEffect>（不要再 .value()）
+        List<Holder<MobEffect>> harmful = new ArrayList<>();
         for (MobEffectInstance instance : entity.getActiveEffects()) {
-            if (instance.getEffect().getCategory() == MobEffectCategory.HARMFUL) {
+            if (instance.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) {
                 harmful.add(instance.getEffect());
             }
         }
-        for (MobEffect effect : harmful) {
+        for (Holder<MobEffect> effect : harmful) {
             entity.removeEffect(effect);
         }
         return harmful.size();

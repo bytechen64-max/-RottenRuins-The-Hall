@@ -155,8 +155,8 @@ public class SectionedCreativeModeTab extends CreativeModeTab {
         @Override public TabBuilder withLabelColor(int color) { super.withLabelColor(color); return this; }
         @Override public TabBuilder withSlotColor(int color) { super.withSlotColor(color); return this; }
         @Override public TabBuilder withTabsImage(ResourceLocation image) { super.withTabsImage(image); return this; }
-        @Override public TabBuilder withBackgroundLocation(ResourceLocation background) {
-            super.withBackgroundLocation(background);
+        @Override public TabBuilder backgroundTexture(ResourceLocation background) {
+            super.backgroundTexture(background);
             return this;
         }
         @Override public TabBuilder withTabsBefore(ResourceLocation... tabs) { super.withTabsBefore(tabs); return this; }

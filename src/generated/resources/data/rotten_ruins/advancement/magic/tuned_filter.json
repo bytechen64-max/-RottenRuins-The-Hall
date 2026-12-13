@@ -1,0 +1,30 @@
+{
+  "parent": "rotten_ruins:magic/source_filter",
+  "criteria": {
+    "perform": {
+      "conditions": {
+        "milestone": "tuned_filter"
+      },
+      "trigger": "rotten_ruins:source_milestone"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "advancements.rotten_ruins.magic/tuned_filter.description"
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "rotten_ruins:source_filter"
+    },
+    "title": {
+      "translate": "advancements.rotten_ruins.magic/tuned_filter.title"
+    }
+  },
+  "requirements": [
+    [
+      "perform"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

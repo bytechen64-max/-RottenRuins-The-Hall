@@ -2,6 +2,7 @@ package org.bytechen.rottenruins.platform.minecraft.magic;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.item.ItemStack;
@@ -28,13 +29,13 @@ public final class MagicStorage {
                 tag.getDouble("restore_fraction"));
     }
 
-    public static CompoundTag writePool(SpellInventorySnapshot snapshot) {
+    public static CompoundTag writePool(SpellInventorySnapshot snapshot, HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         NonNullList<ItemStack> items = NonNullList.withSize(MagicMath.MAX_SLOT_COUNT, ItemStack.EMPTY);
         var savedItems = snapshot.items();
         for (int i = 0; i < Math.min(items.size(), savedItems.size()); i++) items.set(i, savedItems.get(i));
         CompoundTag inventory = new CompoundTag();
-        ContainerHelper.saveAllItems(inventory, items);
+        ContainerHelper.saveAllItems(inventory, items, registries);
         tag.put("inventory", inventory);
         CompoundTag cooldowns = new CompoundTag();
         snapshot.cooldowns().forEach(cooldowns::putInt);
@@ -44,9 +45,9 @@ public final class MagicStorage {
         return tag;
     }
 
-    public static SpellInventorySnapshot readPool(CompoundTag tag) {
+    public static SpellInventorySnapshot readPool(CompoundTag tag, HolderLookup.Provider registries) {
         NonNullList<ItemStack> items = NonNullList.withSize(MagicMath.MAX_SLOT_COUNT, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(tag.getCompound("inventory"), items);
+        ContainerHelper.loadAllItems(tag.getCompound("inventory"), items, registries);
         var cooldowns = new LinkedHashMap<String, Integer>();
         CompoundTag stored = tag.getCompound("cooldowns");
         for (String key : stored.getAllKeys()) {

@@ -7,8 +7,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.bytechen.rottenruins.api.magic.CastResult;
 import org.bytechen.rottenruins.client.gui.wheel.WheelClientState;
 import org.bytechen.rottenruins.network.all.PacketActionRegistry;
@@ -19,15 +19,15 @@ import static org.bytechen.rottenruins.platform.forge.magic.network.s2c.WheelFee
 public final class WheelFeedbackHandler {
     private WheelFeedbackHandler() {}
     /** 在 {@code ClientPacketHandlers.init()} 里调用。 */
+    /** 1.21.1: PacketActionRegistry 随 UniversalPacket 退役，改为注入 payload handler。 */
     public static void registerClient() {
-        PacketActionRegistry.register(ACTION, (data, ctx) -> {
-            if (!(data.getValue() instanceof CompoundTag tag)) {
-                return;
-            }
-            if (ctx.getDirection().getReceptionSide().isClient()) {
-                handleClient(tag);
-            }
-        });
+        org.bytechen.rottenruins.platform.forge.magic.network.s2c.WheelFeedbackPayload.CLIENT_HANDLER =
+                (tag, ctx) -> accept(tag);
+    }
+
+    /** payload 接线入口（WheelFeedbackPayload.CLIENT_HANDLER 指向这里）。 */
+    public static void accept(CompoundTag tag) {
+        handleClient(tag);
     }
 
     @OnlyIn(Dist.CLIENT)

@@ -47,7 +47,7 @@ public final class ThirdPersonSlashAnimation {
         InteractionHand hand = slashHand(player);
         if (hand == null) return;
         ItemStack stack = player.getItemInHand(hand);
-        float partialTick = Minecraft.getInstance().getFrameTime();
+        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
         SlashMotion.Pose motion = ItemSlashAnimation.pose(player, hand, stack, partialTick, false);
         if (motion == null) return;
 
@@ -92,7 +92,7 @@ public final class ThirdPersonSlashAnimation {
             if (frame != null && frame.entityId() == entity.getId()) return frame.weapon();
         }
         // Other model render paths still get the original weapon transform.
-        float partialTick = Minecraft.getInstance().getFrameTime();
+        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
         SlashMotion.Pose motion = ItemSlashAnimation.pose(entity, hand, stack, partialTick, false);
         if (motion == null) return null;
         return solveWeapon(model, entity, stack, display, side, root, motion, partialTick);

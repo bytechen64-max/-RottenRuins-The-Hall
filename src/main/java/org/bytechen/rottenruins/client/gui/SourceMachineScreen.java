@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import org.bytechen.rottenruins.network.NetworkHelper;
-import org.bytechen.rottenruins.network.c2s.FilterSettingsPacket;
+import org.bytechen.rottenruins.network.c2s.FilterSettingsPayload;
 import org.bytechen.rottenruins.overworld.energy.ElementBand;
 import org.bytechen.rottenruins.overworld.energy.SourceWaveform;
 import org.bytechen.rottenruins.overworld.inventory.SourceMachineMenu;
@@ -102,7 +102,7 @@ public final class SourceMachineScreen extends AbstractContainerScreen<SourceMac
 
     private void sendChanges() {
         if(!dirty) return;
-        NetworkHelper.sendToServer(new FilterSettingsPacket(menu.containerId,settings[0],settings[1],settings[2],settings[3]!=0));
+        NetworkHelper.sendToServer(new FilterSettingsPayload(menu.containerId,settings[0],settings[1],settings[2],settings[3]!=0));
         dirty=false; awaitingAck=true; lastSend=System.currentTimeMillis();
     }
 
@@ -110,13 +110,13 @@ public final class SourceMachineScreen extends AbstractContainerScreen<SourceMac
 
     @Override
     public void render(GuiGraphics graphics,int mouseX,int mouseY,float partialTick) {
-        renderBackground(graphics);
+        renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics,mouseX,mouseY,partialTick);
         renderTooltip(graphics,mouseX,mouseY);
     }
 
     private static ResourceLocation texture(String name) {
-        return new ResourceLocation("rotten_ruins","textures/gui/source_machine/"+name+".png");
+        return ResourceLocation.fromNamespaceAndPath("rotten_ruins","textures/gui/source_machine/"+name+".png");
     }
 
     /** Stretch only the middle strip: keep borders and the two control columns intact. */

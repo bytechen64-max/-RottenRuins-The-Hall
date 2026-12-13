@@ -20,13 +20,13 @@ public final class ApoptosisEffect extends MobEffect {
     }
 
     @Override
-    public boolean isDurationEffectTick(int duration, int amplifier) {
+    public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) {
         return true;
     }
 
     @Override
-    public void applyEffectTick(LivingEntity entity, int amplifier) {
-        if (entity.level().isClientSide) return;
+    public boolean applyEffectTick(LivingEntity entity, int amplifier) {
+        if (entity.level().isClientSide) return true;
         int elapsed = elapsedTicks.getOrDefault(entity, 0) + 1;
         if (elapsed >= 40) {
             elapsed = 0;
@@ -35,17 +35,18 @@ public final class ApoptosisEffect extends MobEffect {
             entity.hurt(new DamageSource(type), amplifier + 1.0F);
         }
         elapsedTicks.put(entity, elapsed);
+        return true;
     }
 
     @Override
-    public void addAttributeModifiers(LivingEntity entity, AttributeMap attributes, int amplifier) {
-        super.addAttributeModifiers(entity, attributes, amplifier);
-        if (!entity.level().isClientSide) elapsedTicks.remove(entity);
+    public void addAttributeModifiers(AttributeMap attributes, int amplifier) {
+        super.addAttributeModifiers(attributes, amplifier);
+        // 1.21.1：本方法不再接收 entity，无法在此清理；elapsedTicks 是 WeakHashMap（键为实体），
+        // 实体 GC 后条目自动消失，不需要逐实体显式 remove（与 ManicDiscomfortEffect 同一处理）。
     }
 
     @Override
-    public void removeAttributeModifiers(LivingEntity entity, AttributeMap attributes, int amplifier) {
-        super.removeAttributeModifiers(entity, attributes, amplifier);
-        if (!entity.level().isClientSide) elapsedTicks.remove(entity);
+    public void removeAttributeModifiers(AttributeMap attributes) {
+        super.removeAttributeModifiers(attributes);
     }
 }

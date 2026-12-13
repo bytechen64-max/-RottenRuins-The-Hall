@@ -345,18 +345,16 @@ public final class HeldItemRuleManager {
 
     @Nullable
     private static Tag resolveNbtPathWithRedirects(ItemStack stack, String nbtPath) {
-        CompoundTag root = stack.save(new CompoundTag());
+        var client = net.minecraft.client.Minecraft.getInstance();
+        var registries = client.level != null ? client.level.registryAccess() : net.minecraft.core.RegistryAccess.EMPTY;
+        CompoundTag root = (CompoundTag) stack.save(registries);
         Tag direct = resolveNbtPath(root, nbtPath);
         if (direct != null) {
             return direct;
         }
-        if (!nbtPath.startsWith("tag.")) {
-            Tag redirected = resolveNbtPath(root, "tag." + nbtPath);
-            if (redirected != null) {
-                return redirected;
-            }
-        }
-        return null;
+        CompoundTag custom = stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                net.minecraft.world.item.component.CustomData.EMPTY).copyTag();
+        return resolveNbtPath(custom, nbtPath.startsWith("tag.") ? nbtPath.substring(4) : nbtPath);
     }
 
     private static boolean matchesNbt(ItemStack stack, String nbtPath, String nbtValue, NbtMatchMode matchMode) {

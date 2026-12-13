@@ -5,10 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.client.rend.ScreenShake;
 import org.bytechen.rottenruins.client.rend.glint.HeldItemOutlineCompat;
@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * 绯红誓约「起誓」系特效的绘制入口（蓄力法阵 + 巨型法阵）。
@@ -57,11 +58,11 @@ import java.util.Set;
  * <h3>光影包</h3>
  * <p>{@code Oculus/Iris} 激活时世界 pass 写的是 GBuffer，自发光特效会被
  * pack 当成材质重新光照，颜色与亮度全部失控。所以那一路只入队、不绘制，
- * 由 {@link CrimsonVowLateRenderQueue} 在 {@code renderLevel()} 的 TAIL
+ * 由 {@link CrimsonVowLateRenderQueue} 在 合成场景后、清除场景深度前
  * 回放到 MAIN_TARGET。第一个守卫是 shadow pass —— 不挡住的话，
  * 法阵会被画进阴影贴图，表现为"地上多出一块诡异的阴影"。</p>
  */
-@Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public class CrimsonVowFieldRenderHandler {
 
     @SubscribeEvent
@@ -91,10 +92,9 @@ public class CrimsonVowFieldRenderHandler {
             return;
         }
 
-        PoseStack ps = event.getPoseStack();
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
-        float pt = event.getPartialTick();
-        Matrix4f projection = event.getProjectionMatrix();
+        PoseStack ps = WorldEffectMatrices.worldToView(event);
+        Vec3 camera = event.getCamera().getPosition();
+        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
 
         // 屏幕抖动：抓"刚进入触地"这一帧。必须在绘制之前更新 ——
         // 投影矩阵是在 renderLevel 开头就算好的，这里只是把"下一次"的偏移
@@ -102,51 +102,44 @@ public class CrimsonVowFieldRenderHandler {
         updateScreenShake(fields, camera);
 
         // 唯一的相机平移在这里。
-        ps.pushPose();
-        ps.translate(-camera.x, -camera.y, -camera.z);
         Matrix4f view = new Matrix4f(ps.last().pose());
         float[] basis = new float[9];
         CrimsonVowRenderSupport.viewBasis(ps.last(), basis);
 
-        try {
-            if (HeldItemOutlineCompat.isOculusShaderPackActive()) {
-                // 光影包：只快照并入队，一个像素都不在这里画。
-                if (fields != null) {
-                    for (CrimsonVowFieldEntity field : fields) {
-                        CrimsonVowFieldRenderer.Params p =
-                                CrimsonVowFieldRenderer.paramsOf(field, pt);
-                        CrimsonVowLateRenderQueue.enqueueField(p, basis, camera, projection);
-                    }
-                }
-                if (charges != null) {
-                    for (CrimsonVowChargeEntity charge : charges) {
-                        CrimsonVowLateRenderQueue.enqueueCharge(
-                                CrimsonVowChargeRenderer.snapshotOf(charge, pt, mc.level),
-                                basis, camera);
-                    }
-                }
-                return;
-            }
-
-            // 场景拷贝：扭曲柱要采样的那张"底图"。全帧只做一次，
-            // 而且必须在画任何自发光之前 —— 否则法阵与立方体会被写进拷贝，
-            // 然后被扭曲柱自己采样一遍（症状是柱内出现一块方形重影）。
-            if (fields != null) ShockwaveRenderer.doSceneCopy();
-
+        if (HeldItemOutlineCompat.isOculusShaderPackActive()) {
+            // 光影包：只快照并入队，一个像素都不在这里画。
             if (fields != null) {
                 for (CrimsonVowFieldEntity field : fields) {
-                    CrimsonVowFieldRenderer.Params p = CrimsonVowFieldRenderer.paramsOf(field, pt);
-                    CrimsonVowFieldRenderer.drawAll(p, view, basis, camera);
+                    CrimsonVowFieldRenderer.Params p =
+                            CrimsonVowFieldRenderer.paramsOf(field, pt);
+                    CrimsonVowLateRenderQueue.enqueueField(p, view, basis, camera);
                 }
             }
             if (charges != null) {
                 for (CrimsonVowChargeEntity charge : charges) {
-                    CrimsonVowChargeRenderer.draw(
-                            CrimsonVowChargeRenderer.snapshotOf(charge, pt, mc.level), view, mc.level);
+                    CrimsonVowLateRenderQueue.enqueueCharge(
+                            CrimsonVowChargeRenderer.snapshotOf(charge, pt, mc.level), view);
                 }
             }
-        } finally {
-            ps.popPose();
+            return;
+        }
+
+        // 场景拷贝：扭曲柱要采样的那张"底图"。全帧只做一次，
+        // 而且必须在画任何自发光之前 —— 否则法阵与立方体会被写进拷贝，
+        // 然后被扭曲柱自己采样一遍（症状是柱内出现一块方形重影）。
+        if (fields != null) ShockwaveRenderer.doSceneCopy();
+
+        if (fields != null) {
+            for (CrimsonVowFieldEntity field : fields) {
+                CrimsonVowFieldRenderer.Params p = CrimsonVowFieldRenderer.paramsOf(field, pt);
+                CrimsonVowFieldRenderer.drawAll(p, view, basis, camera);
+            }
+        }
+        if (charges != null) {
+            for (CrimsonVowChargeEntity charge : charges) {
+                CrimsonVowChargeRenderer.draw(
+                        CrimsonVowChargeRenderer.snapshotOf(charge, pt, mc.level), view, mc.level);
+            }
         }
     }
 

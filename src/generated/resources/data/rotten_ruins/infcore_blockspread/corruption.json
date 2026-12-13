@@ -438,7 +438,7 @@
           "weight": 100
         }
       ],
-      "source": "minecraft:grass"
+      "source": "minecraft:short_grass"
     },
     {
       "type": "rotten_ruins:corruption",

@@ -1,9 +1,12 @@
 package org.bytechen.rottenruins.overworld.registry.items;
 
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import org.bytechen.rottenruins.overworld.worldgen.HighPotentialChunks;
 
@@ -23,10 +26,10 @@ public final class SimpleFieldMeterItem extends Item {
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
         if (!(level instanceof ServerLevel serverLevel)) return;
         // 背包与副手也工作；每半秒刷新，只有档位改变时才改 NBT，避免持续同步。
-        if (stack.hasTag() && stack.getTag().contains(READING_TAG) && entity.tickCount % 10 != 0) return;
+        if (hasReading(stack) && entity.tickCount % 10 != 0) return;
         int reading = measure(serverLevel, entity.chunkPosition().x, entity.chunkPosition().z);
-        if (!stack.hasTag() || !stack.getTag().contains(READING_TAG) || getReading(stack) != reading) {
-            stack.getOrCreateTag().putByte(READING_TAG, (byte) reading);
+        if (!hasReading(stack) || getReading(stack) != reading) {
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putByte(READING_TAG, (byte) reading));
         }
     }
 
@@ -42,8 +45,21 @@ public final class SimpleFieldMeterItem extends Item {
         return LOW;
     }
 
+    /**
+     * 物品自带 CUSTOM_DATA 的标签副本（1.21.1：ItemStack#getTag 已删）。
+     * 不存在组件时返回新的空标签，仅用于读取；写入统一走 CustomData#update，
+     * 避免"每次读都造一个新 tag 导致组件反复变化"。
+     */
+    private static CompoundTag customTag(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+    }
+
+    /** 是否已写过读数（等价于旧 hasTag() && getTag().contains(READING_TAG)）。 */
+    private static boolean hasReading(ItemStack stack) {
+        return stack.has(DataComponents.CUSTOM_DATA) && customTag(stack).contains(READING_TAG);
+    }
     public static int getReading(ItemStack stack) {
-        return stack.hasTag() ? Math.max(LOW, Math.min(HIGH, stack.getTag().getByte(READING_TAG))) : LOW;
+        return hasReading(stack) ? Math.max(LOW, Math.min(HIGH, customTag(stack).getByte(READING_TAG))) : LOW;
     }
 
     @Override

@@ -54,10 +54,10 @@ public final class AnomalyLongGunItemRenderer extends GeoItemRenderer<AnomalyLon
     public void preRender(PoseStack poseStack, AnomalyLongGunItem animatable, BakedGeoModel model,
                           MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender,
                           float partialTick, int packedLight, int packedOverlay,
-                          float red, float green, float blue, float alpha) {
+                          int color) {
         applyChambers(model, getCurrentItemStack());
         super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender,
-                partialTick, packedLight, packedOverlay, red, green, blue, alpha);
+                partialTick, packedLight, packedOverlay, color);
     }
 
     /** 每组骨骼只留一个可见：空槽 / 热 / 酸 / 冷。 */

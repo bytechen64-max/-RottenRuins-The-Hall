@@ -7,7 +7,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.bytechen.rottenruins.network.NetworkHelper;
-import org.bytechen.rottenruins.network.all.UniversalPacket;
+import org.bytechen.rottenruins.network.all.UniversalPayload;
 import org.bytechen.rottenruins.network.all.tools.UniversalPacketData;
 
 /**
@@ -83,7 +83,7 @@ public final class BloodBurstPacket {
         CompoundTag data = buildData(target.getBoundingBox(), attacker.position(), target.position(), damage);
         if (data == null) return;
 
-        NetworkHelper.sendToClient(target, new UniversalPacket(ACTION, UniversalPacketData.ofNbt(data)));
+        NetworkHelper.sendToClient(target, new UniversalPayload(ACTION, UniversalPacketData.ofNbt(data)));
     }
 
     /** 服务端入口 ②：按坐标广播给附近玩家 —— 感染转化会 discard 受害者、原追踪关系消失，所以用转化前快照的坐标与碰撞箱。 */
@@ -94,7 +94,7 @@ public final class BloodBurstPacket {
         if (data == null) return;
 
         NetworkHelper.sendToNear(level, center.x, center.y, center.z, NEARBY_RADIUS,
-                new UniversalPacket(ACTION, UniversalPacketData.ofNbt(data)));
+                new UniversalPayload(ACTION, UniversalPacketData.ofNbt(data)));
     }
 
     /** 组包：方向 = from → to，模长按两者距离，数量按伤害，撒点范围取 box；count 为 0（伤害 ≤ 0）时返回 null。 */
