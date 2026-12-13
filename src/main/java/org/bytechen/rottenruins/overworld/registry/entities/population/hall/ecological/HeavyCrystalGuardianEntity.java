@@ -63,6 +63,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
 
     private Action action = Action.NONE;
     private int actionTick;
+    private float lockedYaw;
     private int commonCooldown;
     private int slashCooldown;
     private int summonCooldown;
@@ -100,7 +101,6 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
         targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, net.minecraft.world.entity.Mob.class, 10, true, false,
                 target -> !(target instanceof org.bytechen.rottenruins.api.infection.IInfectedEntity)));
         goalSelector.addGoal(0, new net.minecraft.world.entity.ai.goal.FloatGoal(this));
-        goalSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.MeleeAttackGoal(this, 1.0D, true));
         goalSelector.addGoal(4, new net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal(this, 1.0D));
         goalSelector.addGoal(5, new net.minecraft.world.entity.ai.goal.LookAtPlayerGoal(this, Player.class, 12.0F));
         goalSelector.addGoal(6, new net.minecraft.world.entity.ai.goal.RandomLookAroundGoal(this));
@@ -145,6 +145,9 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
             start(Action.SUMMON);
         } else if (distance <= 144.0D && collapseCooldown == 0) {
             start(Action.COLLAPSE);
+        } else if (distance <= 9.0D) {
+            Vec3 away = position().subtract(target.position()).normalize().scale(3.0D);
+            getNavigation().moveTo(getX() + away.x, getY(), getZ() + away.z, 1.0D);
         } else {
             getNavigation().moveTo(target, 1.0D);
         }
@@ -153,6 +156,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
     private void start(Action next) {
         action = next;
         actionTick = 0;
+        this.lockedYaw = this.getYRot();
         hitDone = false;
         getNavigation().stop();
         switch (next) {

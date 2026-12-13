@@ -1,24 +1,27 @@
 package org.bytechen.rottenruins.overworld.registry.entities.population.hall.apostle;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.control.MoveControl;
-import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
@@ -30,134 +33,230 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import org.bytechen.rottenruins.HallMod;
+import org.bytechen.rottenruins.api.anomaly.AnomalyType;
+import org.bytechen.rottenruins.api.infection.IInfectedEntity;
+import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
+import org.bytechen.rottenruins.api.render.IRenderScale;
+import org.bytechen.rottenruins.gameplay.anomaly.AnomalyArc;
+import org.bytechen.rottenruins.overworld.difficulty.DifficultyScaleProfile;
+import org.bytechen.rottenruins.overworld.difficulty.HallDifficulty;
+import org.bytechen.rottenruins.overworld.difficulty.HallDifficultyEventHandler;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.base.RottenFaction;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.BlackHoleEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.ShockwaveEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
-import org.bytechen.rottenruins.api.infection.IInfectedEntity;
-import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
+import org.bytechen.rottenruins.platform.forge.anomaly.AnomalyDamage;
+import org.bytechen.rottenruins.utils.entity.DamageImmunity;
+import org.bytechen.rottenruins.utils.entity.SetHealthDeath;
 import software.bernie.geckolib.core.animation.AnimatableManager;
 import software.bernie.geckolib.core.animation.AnimationController;
 import software.bernie.geckolib.core.object.PlayState;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
-import org.bytechen.rottenruins.overworld.registry.entities.base.RottenFaction;
-import org.bytechen.rottenruins.utils.entity.DamageImmunity;
 
 /**
- * 坍缩使徒（Collapsar）—— 只会飞、不会走，悬在目标上方，靠「坍缩黑洞」（前摇 60 tick → 冲击波 → 黑洞 60 tick）
- * 与「斩击风暴」（5 秒 20 刀，每刀按目标最大生命的 5%）打人，只有 idle 动画。伤害走原版 {@link net.minecraft.world.entity.LivingEntity#hurt} 与 {@code setHealth} ：
- * 无视无敌帧 / 护甲 / 抗性，算到 ≤0 补一次终结击。黑洞的伤害逻辑不在实体里（见 BlackHolePhysicsHandler）。
+ * 坍缩使徒（萨米使徒 / Collapsar）—— 地面近战型 boss。
+ *
+ * <p>数值与行为全部按桌面 {@code update.txt} 实现：</p>
+ * <ul>
+ *   <li>333 血档：初始 300 血 / 护甲 5 / 攻击 20，移速比玩家步行快 0.02；</li>
+ *   <li>两阶段：一阶段血量清空后升空 5 格、2.25s–5s 回满、无敌且不可移动，7s 后落地进入二阶段（护甲 8、伤害 +20%）；</li>
+ *   <li>异常弧：出生 2 层、启动后 +2 层，护盾 = 层数 × 最大生命 40%，只有损伤伤害能削盾；</li>
+ *   <li>45 秒启动：启动后伤害按难度 +10%/系数，回血 +20%，攻击附加损伤；</li>
+ *   <li>二阶段阵亡：倒地 4 秒后展开 15 格死亡力场 30 秒，期间击杀她的生物一死就复活；</li>
+ *   <li>三套普攻 + 三套技能，技能 1/2 各 45 秒一次，普攻间隔 0.8 秒；</li>
+ *   <li>距离过远时用「收窄拉长 → 消失 → 闪现 → 展开」的瞬移回到目标附近。</li>
+ * </ul>
+ *
+ * <p>伤害走自定义管线（限伤 1/8 上限 → {@code LivingHurtEvent} → {@code setHealth} → {@code die}），
+ * 与 {@link AbstractRottenEntity} 的假死/爆体系统接线保持原样。</p>
  */
-public class CollapsarEntity extends BaseApostleEntity {
+public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
 
-    private static final double MAX_HEALTH = 800.0D;
-    private static final double ARMOR = 100.0D;
-    /** 位移速度（格/tick），也是飞行速度上限：0.16 ≈ 3.2 格/秒。必须与构造函数里的 {@code setWalkSpeed()} 保持一致。 */
-    private static final double MOVEMENT_SPEED = 0.16D;
+    // ==================== 基础数值 ====================
+    private static final double MAX_HEALTH = 300.0D;
+    private static final double ARMOR = 5.0D;
+    private static final double ARMOR_PHASE_TWO = 8.0D;
+    /** 位移速度（格/tick）：玩家步行 0.10 + 0.02。必须与构造函数里的 {@code setWalkSpeed()} 一致。 */
+    private static final double MOVEMENT_SPEED = 0.12D;
     private static final double KNOCKBACK_RESISTANCE = 1.0D;
-    /** 单次受击上限：无论什么来源，一次最多只掉这么多血（假死/限伤设计的核心规则）。 */
-    private static final float MAX_DAMAGE_PER_HIT = 20.0F;
     private static final double FOLLOW_RANGE = 64.0D;
+    private static final double ATTACK_DAMAGE = 20.0D;
 
-    private static final double MIN_GROUND_CLEARANCE = 5.0D;
-    private static final double FLY_SPEED = 1.0D;
-    /** 到位判定（格）：进了这个圈就不再加力，避免在悬停点附近过冲抖动 */
-    private static final double HOVER_DEADZONE = 0.5D;
-    /** 每 tick 叠加的加速度（格/tick²）：与 FLY_DRAG 一起决定巡航速度 {@code 0.03/(1-0.80) = 0.15} 格/tick ≈ 3 格/秒。 */
-    /** 每 tick 保留的速度比例（阻力）。0.80 的刹车距离 ≈ 0.6 格，正好落在 {@link #HOVER_DEADZONE} 附近，到位后不会过冲摆动。 */
     /** 转向速度（度/tick）：4 ≈ 80°/秒，重型单位该有的迟钝感 */
-    private static final float TURN_SPEED = 4.0F;
+    private static final float TURN_SPEED = 8.0F;
     /** 转向死区（格）：水平距离小于这个值就保持当前朝向，不重新求解 */
     private static final double FACING_DEADZONE = 0.75D;
-
-    /** 黑洞技能冷却（tick）：10s。两个技能互相不阻塞 —— 各冷却只决定"这个技能多久能再用一次"。 */
-    private static final int SLASH_COOLDOWN = 120;
-
-    private static final int BH_WINDUP_TICKS = 60;
-    /** 前摇期间锚点是否跟随目标：{@code true} 时黑洞与末地烛粒子都落在目标身上；{@code false} 则在起手瞬间锁定地面范围。 */
-    /** 冲击波扩散速度（格/秒）：半径按 {@code age / 20 * speed} 增长，80 意味着 5 tick 就铺满 20 格。 */
-    /** 史瓦西半径（格）：透镜球半径是 {@code 6·Rs} ≈ 1.44 格；引力与事件视界半径没有跟着缩（它们决定手感而非观感）。 */
-    /** 事件视界半径（格）：进入后每 tick 被改血 */
-
-    private static final int SLASH_COUNT = 20;
-    /** 两次斩击的间隔（tick）：20 次 × 5 = 100 tick = 5s */
-    private static final int SLASH_INTERVAL = 5;
-    /** 斩击固定改血（不吃护甲，和百分比一起结算）。 */
-    /** 斩击额外附带的普通攻击伤害：走原版 {@code hurt}，会吃护甲、击退、无敌帧。 */
-    /** 剑气总长度（格）：初版 8 格看着"够不着人"，这里放大 4 倍到 32 */
-    private static final float SLASH_HEIGHT = 32.0F;
-    private static final float SLASH_RADIUS = 1.0F;
-    /** 剑气收缩速度（>1 收得更快，撑不住 14 tick 会变成一条线） */
-    private static final double SLASH_SPREAD = 1.6D;
-    /** 斩击伤害判定半径（格）：刀长 32 格但伤害只按落点球结算；只打 getTarget() 的话命中感非常差。 */
-
-    /** 尾杀触发血量比例：血量 ≤ 最大生命的这个比例时开始，一场只放一次（800 血 ⇒ 200 血以下进入尾杀）。 */
-    private static final int FINISHER_DURATION = 300;
-    private static final int FINISHER_STORM_TICKS = 100;
-    /** 风暴里音效单独按 10 tick 走骨架：冲击波每 2 tick 一个，音效跟着走会每秒 10 次广播、糊成一片还白发 50 个包。 */
-
-    /** 巨型黑洞尺寸：普通黑洞（{@link #BH_RADIUS} 0.24 / 引力 24 / 杀伤 6）的 5 倍 —— 目标必须在 10 秒内跑出 24 格。 */
-    /** 巨型黑洞存活时间（tick）= 尾杀剩余时长：5 秒处生成、15 秒处与尾杀同时结束；伤害窗口与它同值。 */
-    private static final int FINISHER_BH_LIFETIME = FINISHER_DURATION - FINISHER_STORM_TICKS;
-
-    private int blackHoleCooldown = 0;
-    private int slashCooldown = 0;
-
-    /** >0 表示正在黑洞技能的前摇 */
-    private int windupTicks = 0;
-    /** >0 表示冲击波已放、正等黑洞落地 */
-    private int blackHoleDelay = 0;
-    /** 黑洞技能的召唤锚点（前摇期间跟随本体，结束时冻结） */
-    private Vec3 anchor = null;
-
-    private int slashesLeft = 0;
-    private int slashTimer = 0;
-    private int slashIndex = 0;
-    /** >0 表示黑洞还在世，用来驱动低频嗡鸣 */
-    private int blackHoleHumTicks = 0;
-    private double cachedGroundY = 0.0D;
-    private int groundHeightCooldown = 10;
-    /** 自己的悬停移动控制器（用来在到位时喊停，见 HoverMoveControl#halt） */
-    private final HoverMoveControl hoverMoveControl;
-
-    /** 尾杀是否已经放过：一场只放一次（存盘，重载后不会重复触发）。 */
-    private boolean finisherUsed = false;
-    /** >0 表示尾杀进行中（剩余 tick，从 {@link #FINISHER_DURATION} 递减到 0）。 */
-    private int finisherTick = 0;
-    private boolean finisherHoleSpawned = false;
     /**
-     * 尾杀期间"赊"下的致命伤：尾杀由本体 tick() 驱动，一旦 die() 时间轴立即断掉，所以这段时间只记账 —— 血量钉在 1，
-     * 等 15 秒走完再一次性结算。
+     * 寻路时朝向相对"移动方向"允许的最大偏角（度）。
+     *
+     * <p>{@code MoveControl} 每 tick 用 {@code rotlerp(getYRot(), 路径朝向, 90°)} 转头，再沿 {@code yRot} 前进。
+     * 我们若把 {@code yRot} 拧到偏离路径 90° 以上，它只能转 90°，人就被顶成横着走——表现就是
+     * "离目标五六格时横向漂移、不靠近"。夹在 75° 以内，位移永远沿路径，观感上仍然盯着目标。</p>
      */
-    private boolean finisherPendingDeath = false;
-    /** 尾杀期间赊下的那笔致命伤来自谁（结算时用来保住击杀归属）。 */
-    private DamageSource finisherPendingSource = null;
+    private static final float FACE_PATH_LIMIT = 75.0F;
+    /** 本体横向半径（碰撞箱 2.4 宽）：update.txt 里"前方 N×M"是从身体前后缘量起的，判定框要加上它。 */
+    private static final double BODY_RADIUS = 1.2D;
 
+    // ==================== 节奏 ====================
+    /** 普攻之间的硬间隔（tick）：0.8 秒。动画必须播完，这段是"播完之后真的回到 idle"的空档。 */
+    private static final int ACTION_RECOVER_TICKS = 16;
+    /** 技能收招间隔（tick）：1 秒 */
+    private static final int SKILL_RECOVER_TICKS = 20;
+    /** 技能 1（黑洞）/ 技能 2（船锚）冷却：约 45 秒 */
+    private static final int SKILL_ONE_COOLDOWN = 900;
+    private static final int SKILL_TWO_COOLDOWN = 900;
+    /** 技能 3（斩击）冷却：12 秒 —— 其他时间靠它和普攻填 */
+    private static final int SKILL_THREE_COOLDOWN = 240;
+    /** 出生后的"启动"倒计时：45 秒，期间只普攻、不放技能 */
+    private static final int ACTIVATION_TICKS = 900;
 
-    /** 原版 boss 血条（客户端拿到的是 {@code LerpingBossEvent}）；客户端由 CollapsarBossBar 取消原版绘制改用自己的 mask。 */
+    // ==================== 阶段转换 ====================
+    private static final int PHASE_TOTAL_TICKS = 140;      // phase_c 动画 7s
+    private static final int PHASE_RISE_TICKS = 45;        // 2.25s 升空
+    private static final int PHASE_REGEN_END_TICKS = 100;  // 2.25s → 5s 回血
+    private static final double PHASE_RISE_HEIGHT = 5.0D;
+
+    // ==================== 死亡力场（二阶段阵亡） ====================
+    private static final int DEATH_FIELD_DELAY = 80;       // 倒地 4 秒
+    private static final int DEATH_FIELD_DURATION = 600;   // 力场 30 秒
+    private static final int DEATH_FIELD_INTERVAL = 20;    // 每秒结算一次
+    private static final double DEATH_FIELD_RADIUS = 15.0D;
+    /** 力场每次结算按目标最大生命的 10% 改血 */
+    private static final float DEATH_FIELD_RATIO = 0.10F;
+
+    // ==================== 瞬移 ====================
+    // 消散要快：6 tick（0.3 秒）缩没，空档 4 tick，再 6 tick 在落点聚回来
+    private static final int WARP_OUT_TICKS = 6;
+    private static final int WARP_HOLD_TICKS = 4;
+    private static final int WARP_IN_TICKS = 6;
+    /** 离开之后原地残留的粒子云持续 tick 数（1.5 秒），玩家能看出"她从这儿消失的" */
+    private static final int WARP_TRAIL_TICKS = 30;
+    private static final int WARP_TOTAL_TICKS = WARP_OUT_TICKS + WARP_HOLD_TICKS + WARP_IN_TICKS;
+    /** 瞬移冷却（tick）：5 秒 —— update.txt 要求"距离过远会多次瞬移"，太长的冷却追不上跑掉的玩家 */
+    private static final int WARP_COOLDOWN = 100;
+    /** 拉开这么远（格）就瞬移贴身 */
+    private static final double WARP_TRIGGER_DISTANCE = 12.0D;
+    private static final double WARP_ARRIVE_MIN = 6.0D;
+    private static final double WARP_ARRIVE_MAX = 10.0D;
+    /** 出招结束后"甩开距离"的瞬移概率：打完就后撤，别一直贴脸 */
+    private static final float WARP_AWAY_CHANCE = 0.25F;
+    /** 后撤落点：离目标 8–12 格 */
+    private static final double WARP_AWAY_MIN = 8.0D;
+    private static final double WARP_AWAY_MAX = 12.0D;
+
+    /** 竖直弧形引力透镜：半径、出现在身前的距离、存活 tick 数（锚攻击起手 / 落锚时各来一道）。 */
+    private static final float GRAVITY_LENS_RADIUS = 2.8F;
+    private static final double GRAVITY_LENS_FORWARD = 2.4D;
+    private static final int GRAVITY_LENS_TICKS = 16;
+
+    // ==================== 异常弧 ====================
+    private static final int ARCS_AT_BIRTH = 2;
+    private static final int ARCS_ON_ACTIVATE = 2;
+
+    // ==================== 黑洞技能 ====================
+    private static final int HOLE_TICKS = 100;
+    /** 技能黑洞：奇点视觉半径（格）。技能黑洞整体收紧到 3 格，视觉上跟着变小。 */
+    private static final float HOLE_RADIUS = 1.2F;
+    /** 技能黑洞：引力半径（格）——原先 24 格会把半个屏幕的人往天上拽，收敛到 3 格。 */
+    private static final float HOLE_GRAVITY_RADIUS = 3.0F;
+    /** 技能黑洞：碾血半径（格），必须小于引力半径。 */
+    private static final float HOLE_KILL_RADIUS = 2.0F;
+
+    /** 同步给客户端的瞬移剩余 tick：渲染层靠它做「收窄拉长」的形变。 */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> DATA_WARP_TICKS =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(
+                    CollapsarEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+
+    // ==================== 状态 ====================
+    private int phase = 1;
+    private int phaseTicks;
+    private int attackCount;
+    private int actionTicks;
+    private int actionKind;
+    private int actionCooldown;
+    /** 出招瞬间锁定的朝向：动作期间 yRot / yBodyRot / yHeadRot 全部钉在这个值上。 */
+    private float actionYaw;
+    /** 我们自己维护的朝向基准（见 updateFacing）：不被 MoveControl 的寻路朝向污染。 */
+    private float facingYaw;
+    private int skillOneCooldown;
+    private int skillTwoCooldown;
+    private int skillThreeCooldown;
+    private boolean activated;
+    private int activationTicks = ACTIVATION_TICKS;
+    private boolean arcsGranted;
+
+    private int holeTicks;
+    private Vec3 holePos;
+    private int blackHoleHumTicks;
+
+    private int deathFieldTicks;
+    private boolean deathFieldUsed;
+    private java.util.UUID lastKiller;
+
+    private int warpTicks;
+    private int warpCooldown;
+    private Vec3 warpDestination;
+    /** 瞬移起点：本体缩没之后，这里还会继续撒一会儿粒子 */
+    private Vec3 warpTrailPos;
+    private int warpTrailTicks;
+
+    /** 还在演出的引力透镜（每道各自倒计时，锚攻击可以叠两道）。 */
+    private final List<GravityLens> gravityLenses = new ArrayList<>();
+
+    private CollapsarAnchorEntity anchorLink;
+
+    private float lastHeadYaw;
+
+    /** 原版 boss 血条（客户端拿到的是 {@code LerpingBossEvent}）。 */
     private final ServerBossEvent bossEvent = new ServerBossEvent(
             this.getDisplayName(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
-
-    /** 上次同步出去的血量比例：只在比例变化时发包，避免每 tick 一个进度包。 */
     private float lastBossProgress = 1.0F;
+
+    protected List list = List.of(new ResourceLocation[]{HallDifficulty.EASY, HallDifficulty.NORMAL,
+            HallDifficulty.HARD, HallDifficulty.INCOMPREHENSIBLE});
+    protected float bases = 0;
+    private float healc = 0;
 
     public CollapsarEntity(EntityType<? extends Monster> entityType, Level level,
                            Consumer<AbstractRottenEntity> consumer) {
         super(entityType, level);
         consumer.accept(this);
-        this.hoverMoveControl = new HoverMoveControl(this);
-        this.moveControl = this.hoverMoveControl;
-        this.setNoGravity(true);
+        this.moveControl = new net.minecraft.world.entity.ai.control.MoveControl(this);
+        this.setNoGravity(false);
+        this.setFakeDeathEnabled(false);
         this.setPersistenceRequired();
-        // 只有 idle 动画：不声明 walk/run，避免 AbstractRottenEntity 去找不存在的动画
-        this.setHasWalkAnim(false);
-        // 悬停飞行的速度上限（必须与 MOVEMENT_SPEED 常量保持一致）
+        // 现在是在地上走的 boss 了：idle / walk 都交给 AbstractRottenEntity 的 movement_controller
+        this.setHasWalkAnim(true);
         this.setWalkSpeed((float) MOVEMENT_SPEED);
         this.setRunSpeed((float) MOVEMENT_SPEED);
-        // 使徒不用近战钩子（BaseApostleEntity 已把 doHurtDistance 置 0）
+        this.setWalkAnimSpeed(1.2F);
+        this.setRunAnimSpeed(1.2F);
         this.setDoHurtTime(20);
+        // 她有自己的转阶段与死亡力场演出：基类的"假死爆体"会在二阶段吃掉致死一击（30 tick 无敌 + 不死），
+        // 结果就是玩家只看到变红/爆体、死亡力场从来没起来过。
+        this.setFakeDeathEnabled(false);
+        this.facingYaw = this.getYRot();
+        for (Object re : list) {
+            if (re == HallDifficulty.EASY) {
+                bases = 0.5f;
+            }
+            if (re == HallDifficulty.NORMAL) {
+                bases = 1f;
+            }
+            if (re == HallDifficulty.HARD) {
+                bases = 1.5f;
+            }
+            if (re == HallDifficulty.INCOMPREHENSIBLE) {
+                bases = 2f;
+            }
+        }
     }
 
     /** 资源绑定：geo / png / animation 三个文件名都是 collapsar。 */
@@ -174,59 +273,74 @@ public class CollapsarEntity extends BaseApostleEntity {
                 .add(Attributes.MAX_HEALTH, MAX_HEALTH)
                 .add(Attributes.ARMOR, ARMOR)
                 .add(Attributes.MOVEMENT_SPEED, MOVEMENT_SPEED)
-                .add(Attributes.ATTACK_DAMAGE, 10.0D)         // 技能伤害不走这里，仅用于占位
+                .add(Attributes.ATTACK_DAMAGE, ATTACK_DAMAGE)   // 技能伤害不走这里，仅用于占位
                 .add(Attributes.FOLLOW_RANGE, FOLLOW_RANGE)
                 .add(Attributes.KNOCKBACK_RESISTANCE, KNOCKBACK_RESISTANCE);
     }
 
     @Override
-    protected void registerGoals() {
-        // 索敌：64 格内看见就打（不需要视线 —— 它靠悬停俯视，隔着树叶也应该锁人）
-        this.targetSelector.addGoal(2, new InfectedTargetGoal.Builder(this)
-                .targetOtherInfected(true)   // 王庭 vs 腐化：跨阵营索敌
-                .range(FOLLOW_RANGE)
-                .mustSee(false)
-                // 威胁点数过滤器：玩家威胁 < 5 不主动索敌；非玩家生物照常索敌
-                .filter(this)
-                .build());
-        // 这里刻意不加 FaceTargetGoal：它写的是 yHeadRot / yBodyRot / xRot，而 GeckoLib 只认实体 yRot，
-        // 加了等于有个看不见的第二方在抢写旋转。朝向统一由 tickFlight() 里的 updateFacing() 负责（唯一写入者）。
-        this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
+    public void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(DATA_WARP_TICKS, 0);
     }
 
     @Override
-    public void registerControllers(AnimatableManager.ControllerRegistrar registrar) {
-        if (!defaultControllersEnabled) return;
-        registrar.add(new AnimationController<>(this, "idle_controller", 5, state -> {
-            if (isDeadOrDying() || isBurstAnimating()) return PlayState.STOP;
-            state.setControllerSpeed(getIdleAnimSpeed());
-            return state.setAndContinue(ANIM_IDLE);
-        }));
+    protected void registerGoals() {
+        this.targetSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(this));
+        this.targetSelector.addGoal(2, new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(
+                this, Player.class, true));
+        // 走位：只把距离钉在攻击距离上（太远靠过去、贴脸退半步）。不用 MoveTowardsTargetGoal ——
+        // 它其实是"走到目标周围 16 格内的随机点"，落点常落在玩家脚下。
+        this.goalSelector.addGoal(2, new KeepAttackDistanceGoal(this, 1.0D));
+        this.targetSelector.addGoal(3, new InfectedTargetGoal.Builder(this)
+                .targetOtherInfected(true)
+                .range(FOLLOW_RANGE)
+                .mustSee(false)
+                .filter(this)
+                .build());
+        // 刻意不加 FaceTargetGoal / RandomLookAroundGoal：
+        //   · FaceTargetGoal 写的是 yHeadRot / yBodyRot / xRot，而 GeckoLib 只认实体 yRot，加了就是两个人在抢写；
+        //   · RandomLookAroundGoal 会让人站着不动时左右乱看 —— 就是"快速摆头"的来源。
+        // 朝向的唯一写入者是 {@link #tick()} 里的 updateFacing()。
     }
 
-        /**
-     * 自定义受击结算：血量在同步数据里，而原版 {@code actuallyHurt} 扣的是 {@code LivingEntity.health} 字段，混着用会
-     * "挨了打但血条不掉"或"血条空了却不死"。限伤夹在最后、护甲 / 抗性不参与；{@code LivingHurtEvent} / {@code LivingDamageEvent}
-     * <b>必须</b>照常投递，否则友伤规则与外模组伤害数字会静默失效。
+    @Override
+    protected void registerAdditionalControllers(AnimatableManager.ControllerRegistrar registrar) {
+        // 移动 / 待机 / 死亡控制器交给 AbstractRottenEntity：它按 isActuallyMoving / hasWalkAnimation
+        // 在 idle 与 walk 之间切换，攻击控制器插在两者之间（后注册的覆盖先注册的骨骼）。
+        AnimationController<CollapsarEntity> attack = new AnimationController<>(this, "attack_controller", 3,
+                state -> PlayState.STOP);
+        for (String name : new String[]{"attack_a", "attack_c", "attack_t", "skill_1", "skill_2",
+                "skill_2end", "skill_3", "phase_c"}) {
+            attack.triggerableAnim(name, software.bernie.geckolib.core.animation.RawAnimation.begin().thenPlay(name));
+        }
+        registrar.add(attack);
+    }
+
+    // ==================== 受击与伤害管线 ====================
+
+    /**
+     * 自定义受击结算：血量在同步数据里，而原版 {@code actuallyHurt} 扣的是 {@code LivingEntity.health} 字段，
+     * 混着用会"挨了打但血条不掉"或"血条空了却不死"。限伤夹在最后、护甲 / 抗性不参与；
+     * {@code LivingHurtEvent} / {@code LivingDamageEvent} <b>必须</b>照常投递，否则友伤规则与外模组伤害数字会静默失效。
      */
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (this.isFakeDying()) return false;                        // 假死期间免疫（基类能力）
+        if (this.isFakeDying()) return false;
         if (this.level().isClientSide() || amount <= 0.0F || this.isRemoved()) return false;
         if (this.isInvulnerableTo(source)) return false;
+        // 转阶段与死亡力场期间无敌：前者是演出，后者是"倒地但还没死"
+        if (this.phaseTicks > 0 || this.deathFieldTicks > 0) return false;
 
-        // 先限伤，再进事件：让监听方看到的就是"这一刀最多 20"。这里不给 BYPASSES_INVULNERABILITY（/kill、出界）
-        // 开后门 —— 限伤是本体唯一的减伤规则，开了口子就等于 op 一条命令绕过全部设计。
-        float limited = Math.min(amount, MAX_DAMAGE_PER_HIT);
+        float limited = Math.min(amount, getMaxHealth() / 8);
 
-        // 假死（基类能力）：开启时致命一击改为进入假死。Collapsar 默认没开，但接线留着，否则打开后行为会静默变成"直接打死"。
         if (this.fakeDeathEnabled && this.getHealth() - limited <= 0.0F && this.tryFakeDeath()) {
             return false;
         }
 
         LivingHurtEvent hurtEvent = new LivingHurtEvent(this, source, limited);
         if (MinecraftForge.EVENT_BUS.post(hurtEvent)) return false;   // 可被取消（友伤规则走这条）
-        limited = Math.min(hurtEvent.getAmount(), MAX_DAMAGE_PER_HIT);
+        limited = Math.min(hurtEvent.getAmount(), getMaxHealth() / 8);
 
         if (this.invulnerableTime > 10 && !source.is(DamageTypeTags.BYPASSES_COOLDOWN)) {
             if (limited <= this.lastHurt) return false;
@@ -242,24 +356,55 @@ public class CollapsarEntity extends BaseApostleEntity {
         return true;
     }
 
+    @Override
+    public Collection getActiveEffects() {
+        Map m = new HashMap<>();
+        for (MobEffect effect : activeEffects.keySet())
+            if (effect.isBeneficial()) {
+                m.put(effect, activeEffects.get(effect));
+            }
+        return m.values();
+    }
+
+    public Map<MobEffect, MobEffectInstance> getActiveEffectsMap() {
+        Map m = new HashMap<>();
+        for (MobEffect effect : activeEffects.keySet())
+            if (effect.isBeneficial()) {
+                m.put(effect, activeEffects.get(effect));
+            }
+        return m;
+    }
+
+    @Override
+    public void setHealth(float count) {
+        if (count > getHealth()) super.setHealth(count);
+        if (count < getHealth()) {
+            float da = getHealth() - count;
+            da = Math.max(da, getMaxHealth() / 8);
+
+            // 受伤即回血：固定 5 点 + 伤害值的 50%（在 tick 里结算，避免和这一次扣血互相抵消）
+            healc = 5.0F + da * 0.5F;
+            super.setHealth(getHealth() - da);
+        }
+    }
+
     private void applyCustomDamage(float damage, DamageSource source) {
         LivingDamageEvent damageEvent = new LivingDamageEvent(this, source, damage);
         MinecraftForge.EVENT_BUS.post(damageEvent);
-        float finalDamage = Math.min(damageEvent.getAmount(), MAX_DAMAGE_PER_HIT);
+        float finalDamage = Math.min(damageEvent.getAmount(), getMaxHealth() / 8);
 
         this.setHealth(this.getHealth() - finalDamage);
 
         // 受击表现（原版 hurt 里做的三件事）
         this.hurtDuration = 10;
         this.hurtTime = this.hurtDuration;
-        this.hurtMarked = true;                                   // 让客户端刷新速度/位置
-        this.level().broadcastEntityEvent(this, (byte) 2);        // 客户端播受击音效 + 播放受击动画
+        this.hurtMarked = true;
+        this.level().broadcastEntityEvent(this, (byte) 2);
         this.getCombatTracker().recordDamage(source, finalDamage);
 
         // 受击溅血（基类钩子）：本类完整接管了 hurt、不经过 AbstractRottenEntity#hurt，所以这里显式补一次。
         this.onHurtBlood(source, finalDamage);
 
-        // 记仇：基类的索敌依赖它，击杀归属也依赖它
         if (source.getEntity() instanceof LivingEntity attacker) {
             this.setLastHurtByMob(attacker);
             if (attacker instanceof Player player) {
@@ -268,80 +413,959 @@ public class CollapsarEntity extends BaseApostleEntity {
         }
 
         if (this.getHealth() <= 0.0F) {
-            // 尾杀期间免死：记账 + 血量钉 1，等 15 秒播完再死（结算在 tickFinisher 收尾）
-            if (finisherTick > 0) {
+            if (this.phase == 1) {
+                // 一阶段血量清空 = 进入转阶段演出，不能真的死（update.txt 第 3 条）
                 this.setHealth(1.0F);
-                this.finisherPendingDeath = true;
-                return;
+                startPhaseTransition();
+            } else {
+                this.setHealth(0.0F);
+                this.die(source);
             }
-            this.setHealth(0.0F);
-            this.die(source);                                     // 掉落/击杀归属/死亡音效都在原版 die 里
         }
     }
 
-    /** 尾杀状态存盘；血量由 {@code super} 按原版写标准 {@code Health}。 */
     @Override
     public void addAdditionalSaveData(CompoundTag nbt) {
         super.addAdditionalSaveData(nbt);
-        nbt.putBoolean("HallFinisherUsed", this.finisherUsed);
+        nbt.putInt("HallPhase", this.phase);
+        nbt.putBoolean("HallActivated", this.activated);
+        nbt.putInt("HallActivationTicks", this.activationTicks);
+        nbt.putInt("HallAttackCount", this.attackCount);
+        nbt.putBoolean("HallDeathFieldUsed", this.deathFieldUsed);
+        nbt.putBoolean("HallArcsGranted", this.arcsGranted);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag nbt) {
         super.readAdditionalSaveData(nbt);
-        this.finisherUsed = nbt.getBoolean("HallFinisherUsed");
-        // 进度本身不存：读盘时尾杀中断（剩下的以普通技能继续），只有"放过一次"是持久的
-        this.finisherTick = 0;
-        this.finisherHoleSpawned = false;
-        this.finisherPendingDeath = false;
-        this.finisherPendingSource = null;
+        this.phase = Math.max(1, nbt.getInt("HallPhase"));
+        this.activated = nbt.getBoolean("HallActivated");
+        this.activationTicks = nbt.getInt("HallActivationTicks");
+        this.attackCount = nbt.getInt("HallAttackCount");
+        this.deathFieldUsed = nbt.getBoolean("HallDeathFieldUsed");
+        this.arcsGranted = nbt.getBoolean("HallArcsGranted");
+        // 演出不落盘：读盘时中断，避免重载后卡在转阶段/力场里
+        this.phaseTicks = 0;
+        this.deathFieldTicks = 0;
+        this.warpTicks = 0;
+        this.actionTicks = 0;
+        this.anchorLink = null;
+        this.facingYaw = this.getYRot();
     }
+
+    // ==================== tick 主循环 ====================
 
     @Override
     public void tick() {
-        // 必须在 super.tick() 之前：原版 baseTick 会检查 isDeadOrDying() 并直接走 tickDeath()，
-        // 尾杀还没播完就被外部改血打到 0 的话，只能在这里先把血量顶回 1。
-        guardFinisherHealth();
+        // 必须在 super.tick() 之前：原版 baseTick 会检查 isDeadOrDying() 并直接走 tickDeath()
+        if (this.deathFieldTicks > 0) {
+            this.setHealth(1.0F);
+        }
+        // 转阶段同理：任何绕过 hurt 的掉血（/kill、别的模组的百分比扣血）都不能让她在演出里"死掉"
+        if (this.phaseTicks > 0 && this.getHealth() <= 0.0F) {
+            this.setHealth(1.0F);
+        }
 
         super.tick();
         if (this.level().isClientSide()) return;
 
+        if (!this.arcsGranted) {
+            this.arcsGranted = true;
+            AnomalyArc.grant(this, ARCS_AT_BIRTH);
+        }
         tickBossEvent();
-        tickFlight();
-        serverTickSkills();
-    }
-
-    /** 尾杀期间的免死保护：把被改血写到 ≤0 的血量顶回 1，并记下这笔致命伤；尾杀结束后照常可削到 0 正常死亡。 */
-    private void guardFinisherHealth() {
-        if (finisherTick <= 0) return;
-        if (this.getHealth() <= 0.0F) {
-            this.setHealth(1.0F);
-            this.finisherPendingDeath = true;
+        if (this.phaseTicks <= 0 && this.isNoGravity()) {
+            this.setNoGravity(false);
+        }
+        tickPhase();
+        tickPassives();
+        tickWarp();
+        tickGravityLenses();
+        tickFacing();
+        tickActions();
+        tickHole();
+        clampHeadTurn();
+        tickSkillCooldowns();
+        if (healc != 0 && isAlive()) {
+            heal(healc);
+            healc = 0;
+        }
+        if (getHealth() > 0) {
+            deathTime = 0;
         }
     }
 
     /**
-     * <b>尾杀期间本体在定义上就还没死。</b>判死入口不止一个，有些还落在我们修完血量之后（baseTick 的 isDeadOrDying() →
-     * tickDeath()、别家模组的 LivingTickEvent 回写 0、直接反射调 die()），所以只能把判定本身按下去；finisherTick 归零后恢复。
+     * 朝向的唯一写入者。
+     *
+     * <p>{@code attack_a} 的 0.75s–1.5s 是唯一允许在动作中转头的窗口（update.txt 第 9 条）；
+     * 其他动作期间锁死朝向。走路 / 站定一律面向目标：位移方向仍由 MoveControl 与寻路决定，
+     * 这里只负责"看哪儿"，而且是在 {@code super.tick()} 之后写，写不过我们。</p>
      */
-    @Override
-    public boolean isDeadOrDying() {
-        return this.finisherTick <= 0 && super.isDeadOrDying();
+    private void tickFacing() {
+        LivingEntity target = this.getTarget();
+        if (target == null || !target.isAlive() || this.isNoAi()) return;
+        if (this.deathFieldTicks > 0 || this.phaseTicks > 0 || this.warpTicks > 0) return;
+        if (this.actionTicks > 0) {
+            // 动作期间 MoveControl / 寻路都还在往回写 yRot，光"不调用 updateFacing"锁不住：
+            // 直接把朝向钉回出招瞬间的朝向，只有 attack_a 的 0.75–1.5s 才允许改这个钉住的值。
+            if (this.actionKind == 1 && this.attackTurnWindowOpen()) {
+                updateFacing(target);
+                this.actionYaw = this.getYRot();
+            } else {
+                this.setYRot(this.actionYaw);
+                this.yBodyRot = this.actionYaw;
+                this.yHeadRot = this.actionYaw;
+                this.lastHeadYaw = this.actionYaw;   // 让 clampHeadTurn 看到 0 变化，别再把头拧回去
+            }
+            return;
+        }
+        updateFacing(target);
     }
 
-    /** 尾杀期间拦下真正的死亡（有人直接调 {@code die()}：反射、别家模组的处决逻辑），一律转成赊账，击杀归属不丢。 */
+    /** attack_a 的可转向窗口：第一次命中（0.75s）到第二次命中（1.5s）之间。 */
+    private boolean attackTurnWindowOpen() {
+        int elapsed = animLengthTicks(animOf(this.actionKind)) - this.actionTicks;
+        return elapsed >= 15 && elapsed <= 30;
+    }
+
+    private void clampHeadTurn() {
+        float delta = Mth.wrapDegrees(this.getYHeadRot() - this.lastHeadYaw);
+        if (Math.abs(delta) > 4.0F) {
+            this.setYHeadRot(this.lastHeadYaw + Math.signum(delta) * 4.0F);
+            this.setYBodyRot(this.getYHeadRot());
+        }
+        this.lastHeadYaw = this.getYHeadRot();
+    }
+
+    /**
+     * 慢速转向，限死 {@link #TURN_SPEED} 度/tick 且用 wrapDegrees 走最短弧。
+     * 水平距离小于 {@link #FACING_DEADZONE} 格不转（防止贴脸时在目标两侧来回抖）。
+     */
+    private void updateFacing(LivingEntity target) {
+        Float desiredYaw = null;
+
+        if (target != null && target.isAlive()) {
+            double dx = target.getX() - this.getX();
+            double dz = target.getZ() - this.getZ();
+            if (dx * dx + dz * dz >= FACING_DEADZONE * FACING_DEADZONE) {
+                desiredYaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
+            }
+        } else {
+            Vec3 velocity = this.getDeltaMovement();
+            if (velocity.horizontalDistanceSqr() >= 1.0E-3D) {
+                desiredYaw = (float) (Mth.atan2(velocity.z, velocity.x) * (180.0 / Math.PI)) - 90.0F;
+            }
+        }
+
+        if (desiredYaw == null) return;
+
+        // 寻路中：把"看哪儿"夹在移动方向的 FACE_PATH_LIMIT 以内，别和 MoveControl 抢 yRot。
+        net.minecraft.world.level.pathfinder.Path path = this.getNavigation().getPath();
+        if (path != null && !path.isDone()) {
+            net.minecraft.core.BlockPos node = path.getNextNodePos();
+            double nx = node.getX() + 0.5D - this.getX();
+            double nz = node.getZ() + 0.5D - this.getZ();
+            if (nx * nx + nz * nz > 1.0E-4D) {
+                float pathYaw = (float) (Mth.atan2(nz, nx) * (180.0 / Math.PI)) - 90.0F;
+                float diff = Mth.wrapDegrees(desiredYaw - pathYaw);
+                if (Math.abs(diff) > FACE_PATH_LIMIT) {
+                    desiredYaw = pathYaw + Math.signum(diff) * FACE_PATH_LIMIT;
+                }
+            }
+        }
+
+        // 用自己维护的 facingYaw 做基准：MoveControl 每个 tick 都会先把 yRot 写向寻路点，
+        // 若以 getYRot() 为基准，每 tick 从"路径朝向"出发只能走 4°，永远追不上目标。
+        float current = this.facingYaw;
+        float step = Mth.clamp(Mth.wrapDegrees(desiredYaw - current), -TURN_SPEED, TURN_SPEED);
+        float next = Mth.wrapDegrees(current + step);
+        this.facingYaw = next;
+        this.setYRot(next);
+        this.yHeadRot = next;
+        this.yBodyRot = next;
+    }
+
+    // ==================== 瞬移 ====================
+
+    private void tickWarp() {
+        // 起点残留的粒子云：即使她本体已经缩没了、传送走了，这片粒子还留在原地一会儿
+        tickWarpTrail();
+        if (this.warpTicks > 0) {
+            this.warpTicks--;
+            this.getNavigation().stop();
+            this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+            this.hurtMarked = true;
+            int elapsed = WARP_TOTAL_TICKS - this.warpTicks;
+            // 起手瞬间就在原地炸一团粒子 + 记下痕迹位置
+            if (elapsed == 1) {
+                this.warpTrailPos = this.position();
+                this.warpTrailTicks = WARP_TRAIL_TICKS;
+                warpBurst(this.warpTrailPos, 1.0F);
+            }
+            if (elapsed == WARP_OUT_TICKS + WARP_HOLD_TICKS && this.warpDestination != null) {
+                // 已经缩没了，这时候挪位置才看不出"平移"
+                this.teleportTo(this.warpDestination.x, this.warpDestination.y, this.warpDestination.z);
+                warpBurst(this.position(), 0.8F);   // 落点再炸一小团，用来看清她从哪冒出来
+            }
+            if (this.warpTicks == 0) {
+                this.warpDestination = null;
+            }
+            this.entityData.set(DATA_WARP_TICKS, this.warpTicks);
+            return;
+        }
+        if (this.warpCooldown > 0) this.warpCooldown--;
+        tryStartWarp();
+    }
+
+    /** 起点残留粒子：每 tick 撒一小把，速度近乎为零，看起来就是"一片慢慢散开的颗粒"。 */
+    private void tickWarpTrail() {
+        if (this.warpTrailTicks <= 0 || this.warpTrailPos == null) return;
+        this.warpTrailTicks--;
+        if (!(this.level() instanceof ServerLevel server)) return;
+        Vec3 p = this.warpTrailPos;
+        server.sendParticles(ParticleTypes.PORTAL, p.x, p.y + 1.1D, p.z, 10, 1.1D, 1.3D, 1.1D, 0.01D);
+        if (this.warpTrailTicks % 4 == 0) {
+            server.sendParticles(ParticleTypes.REVERSE_PORTAL, p.x, p.y + 1.3D, p.z, 6, 0.9D, 1.0D, 0.9D, 0.02D);
+        }
+    }
+
+    /** 起手/落点的爆散粒子 + 音效。 */
+    private void warpBurst(Vec3 pos, float volume) {
+        if (!(this.level() instanceof ServerLevel server)) return;
+        server.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.x, pos.y + 1.2D, pos.z,
+                70, 1.0D, 1.4D, 1.0D, 0.30D);
+        server.sendParticles(ParticleTypes.PORTAL, pos.x, pos.y + 1.2D, pos.z,
+                50, 0.9D, 1.2D, 0.9D, 0.45D);
+        server.playSound(null, pos.x, pos.y, pos.z, SoundEvents.ENDERMAN_TELEPORT,
+                SoundSource.HOSTILE, volume, 0.6F);
+    }
+
+    private void tryStartWarp() {
+        LivingEntity target = this.getTarget();
+        if (target == null || !target.isAlive() || this.isNoAi()) return;
+        if (this.tickCount < 100 || this.warpCooldown > 0) return;
+        if (this.actionTicks > 0 || this.phaseTicks > 0 || this.deathFieldTicks > 0) return;
+        if (this.distanceToSqr(target) <= WARP_TRIGGER_DISTANCE * WARP_TRIGGER_DISTANCE) return;
+
+        Vec3 destination = this.findWarpSpot(target, WARP_ARRIVE_MIN, WARP_ARRIVE_MAX);
+        if (destination == null) return;
+        beginWarp(destination);
+    }
+
+    /** 出招结束后的"闪身拉开距离"：落点比追击时的更远（8–12 格），打完就重新拉出技能射程。 */
+    private void startWarpAway() {
+        LivingEntity target = this.getTarget();
+        if (target == null || !target.isAlive() || this.isNoAi()) return;
+        if (this.phaseTicks > 0 || this.deathFieldTicks > 0 || this.warpTicks > 0) return;
+        Vec3 destination = this.findWarpSpot(target, WARP_AWAY_MIN, WARP_AWAY_MAX);
+        if (destination == null) return;
+        beginWarp(destination);
+    }
+
+    private void beginWarp(Vec3 destination) {
+        if (destination == null) return;
+        this.warpDestination = destination;
+        this.warpTicks = WARP_TOTAL_TICKS;
+        this.warpCooldown = WARP_COOLDOWN;
+        this.setDeltaMovement(Vec3.ZERO);
+        this.entityData.set(DATA_WARP_TICKS, this.warpTicks);
+    }
+
+    /** 在目标周围 {@code min–max} 格找一个不贴脸、不悬空、不卡墙的落点。 */
+    private Vec3 findWarpSpot(LivingEntity target, double min, double max) {
+        for (int attempt = 0; attempt < 16; attempt++) {
+            double angle = this.random.nextDouble() * Math.PI * 2.0D;
+            double distance = min + this.random.nextDouble() * (max - min);
+            double x = target.getX() + Math.cos(angle) * distance;
+            double z = target.getZ() + Math.sin(angle) * distance;
+            BlockPos column = BlockPos.containing(x, target.getY(), z);
+            BlockPos top = this.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+            if (Math.abs(top.getY() - target.getY()) > 12) continue;
+            Vec3 candidate = new Vec3(top.getX() + 0.5D, top.getY(), top.getZ() + 0.5D);
+            AABB box = this.getBoundingBox().move(candidate.subtract(this.position()));
+            if (!this.level().noCollision(this, box)) continue;
+            if (candidate.distanceToSqr(target.position()) < 4.0D) continue;
+            return candidate;
+        }
+        return null;
+    }
+
+    @Override
+    public Vec3 renderScale(float partialTick) {
+        int warp = this.entityData.get(DATA_WARP_TICKS);
+        if (warp <= 0) return new Vec3(1.0D, 1.0D, 1.0D);
+
+        float elapsed = WARP_TOTAL_TICKS - warp + partialTick;
+        float k;
+        if (elapsed < WARP_OUT_TICKS) {
+            k = Mth.clamp(elapsed / WARP_OUT_TICKS, 0.0F, 1.0F);
+        } else if (elapsed < WARP_OUT_TICKS + WARP_HOLD_TICKS) {
+            k = 1.0F;
+        } else {
+            k = 1.0F - Mth.clamp((elapsed - WARP_OUT_TICKS - WARP_HOLD_TICKS) / WARP_IN_TICKS, 0.0F, 1.0F);
+        }
+        // 快速消散：整体缩到 2% 并略微压扁，配合原地残留的粒子云，观感就是"化成一团颗粒散掉"
+        float shrink = Mth.lerp(k, 1.0F, 0.02F);
+        float squash = Mth.lerp(k, 1.0F, 0.55F);
+        return new Vec3(shrink, shrink * squash, shrink);
+    }
+
+    // ==================== 阶段转换 ====================
+
+    private void tickPhase() {
+        if (this.phaseTicks > 0) {
+            tickPhaseTransition();
+            return;
+        }
+        if (this.phase == 1 && this.getHealth() <= 1.0F) {
+            startPhaseTransition();
+        }
+    }
+
+    private void startPhaseTransition() {
+        this.phaseTicks = PHASE_TOTAL_TICKS;
+        this.setHealth(1.0F);
+        this.setNoGravity(true);
+        this.setDeltaMovement(Vec3.ZERO);
+        this.getNavigation().stop();
+        this.actionTicks = 0;
+        this.actionCooldown = 0;
+        this.deathFieldTicks = 0;
+        this.clearHole();
+        this.triggerAnim("attack_controller", "phase_c");
+        ApostleSounds.blackHoleShockwave(this.level(), this.position());
+    }
+
+    /**
+     * 7 秒转阶段演出：0–2.25s 升空 5 格，2.25–5s 在空中回满血，5–7s 落回地面，结束时切二阶段。
+     * 全程无敌、不可移动（{@link #hurt} 与各 tick 分支都会提前返回）。
+     */
+    private void tickPhaseTransition() {
+        this.phaseTicks--;
+        this.getNavigation().stop();
+        this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+        this.hurtMarked = true;
+
+        int elapsed = PHASE_TOTAL_TICKS - this.phaseTicks;
+        if (elapsed <= PHASE_RISE_TICKS) {
+            this.setDeltaMovement(0.0D, PHASE_RISE_HEIGHT / PHASE_RISE_TICKS, 0.0D);
+            this.hurtMarked = true;
+        } else if (elapsed <= PHASE_REGEN_END_TICKS) {
+            this.setNoGravity(true);
+            float max = this.getMaxHealth();
+            float step = max / (PHASE_REGEN_END_TICKS - PHASE_RISE_TICKS);
+            this.setHealth(Math.min(max, this.getHealth() + step));
+        } else {
+            this.setNoGravity(false);
+            if (this.onGround()) {
+                this.setDeltaMovement(0.0D, 0.0D, 0.0D);
+            } else {
+                this.setDeltaMovement(0.0D, -PHASE_RISE_HEIGHT / (PHASE_TOTAL_TICKS - PHASE_REGEN_END_TICKS), 0.0D);
+                this.hurtMarked = true;
+            }
+        }
+
+        if (this.phaseTicks == 0) {
+            finishPhaseTransition();
+        }
+    }
+
+    private void finishPhaseTransition() {
+        this.phase = 2;
+        this.setNoGravity(false);
+        this.setDeltaMovement(Vec3.ZERO);
+        this.setHealth(this.getMaxHealth());
+        var armor = this.getAttribute(Attributes.ARMOR);
+        if (armor != null) {
+            armor.setBaseValue(ARMOR_PHASE_TWO);
+        }
+        // update.txt 第 6 条：二阶段时如果还没启动，直接启动
+        if (!this.activated) {
+            this.activationTicks = 0;
+            activate();
+        }
+    }
+
+    // ==================== 被动 ====================
+
+    private void tickPassives() {
+        if (this.activationTicks > 0) {
+            this.activationTicks--;
+            if (this.activationTicks == 0) {
+                activate();
+            }
+        }
+        if (this.tickCount % 20 == 0 && this.deathFieldTicks <= 0 && this.phaseTicks <= 0) {
+            float max = this.getMaxHealth();
+            // update（2026-12-13）：自然回血从每秒 2% 收到每秒 0.5%
+            float regen = max * 0.005F;
+            if (this.getHealth() < max * 0.4F) {
+                regen *= 1.2F;
+            }
+            if (this.activated) {
+                regen *= 1.2F;
+            }
+            this.setHealth(Math.min(max, this.getHealth() + regen));
+        }
+    }
+
+    /** 「启动」：45 秒后常态期结束，伤害/回血/损伤全部拉起来。 */
+    private void activate() {
+        if (this.activated) return;
+        this.activated = true;
+        AnomalyArc.grant(this, ARCS_ON_ACTIVATE);
+        ApostleSounds.finisherStormPulse(this.level(), this.position(), 1.0F);
+    }
+
+    private float hitScale() {
+        float scale = 1.0F + (this.attackCount / 5) * 0.05F;
+        if (this.phase == 2) {
+            scale *= 1.2F;
+        }
+        if (this.activated) {
+            int tier = DifficultyScaleProfile.tierOf(HallDifficultyEventHandler.getCurrentDifficulty()).ordinal();
+            scale *= 1.0F + 0.1F * (tier + 1);
+        }
+        return scale;
+    }
+
+    // ==================== 动作调度 ====================
+
+    private void tickActions() {
+        if (this.deathFieldTicks > 0) {
+            tickDeathField();
+            return;
+        }
+        // 转阶段演出期间彻底停手：否则手里那一招还会继续跑到命中帧，打出来的伤害看起来就像"转阶段在放尾杀"
+        if (this.phaseTicks > 0) {
+            this.actionTicks = 0;
+            this.actionCooldown = 0;
+            this.getNavigation().stop();
+            return;
+        }
+        if (this.actionCooldown > 0) {
+            this.actionCooldown--;
+        }
+        if (this.actionTicks > 0) {
+            tickActionFrame();
+        }
+        LivingEntity target = this.getTarget();
+        if (target == null || !target.isAlive() || this.isNoAi()) return;
+        if (this.phaseTicks > 0 || this.warpTicks > 0) return;
+
+        if (tryAnchorLink()) return;
+        if (this.actionTicks > 0 || this.actionCooldown > 0) return;
+
+        double distance = this.distanceToSqr(target);
+        if (distance > 30.0D * 30.0D) return;   // 太远：交给瞬移，不在原地空放技能
+
+        // update.txt 第 6 条：出生 45 秒内不放技能，只普攻
+        if (this.activated && this.skillOneCooldown <= 0 && distance < 20.0D * 20.0D) {
+            this.skillOneCooldown = SKILL_ONE_COOLDOWN;
+            startAction(7);
+            return;
+        }
+        if (this.activated && this.skillTwoCooldown <= 0 && this.anchorLink == null && distance < 20.0D * 20.0D) {
+            this.skillTwoCooldown = SKILL_TWO_COOLDOWN;
+            startAction(4);
+            return;
+        }
+        if (this.activated && this.skillThreeCooldown <= 0 && distance < 9.0D * 9.0D) {
+            this.skillThreeCooldown = SKILL_THREE_COOLDOWN;
+            startAction(6);
+            return;
+        }
+        // 只有真的够得着才出招：以前 30 格就原地挥空（"打空气"）。
+        // attack_c 的盒子最远够到约 3.5 格，再远就是纯挥空，交给走位靠近。
+        if (distance > 12.0D) {
+            return;                 // 3.5 格以外：走过去，别在原地挥
+        }
+        if (distance <= 9.0D) {     // 3 格内：三套普攻都可能命中
+            int pick = this.random.nextInt(3);
+            startAction(pick == 0 ? 1 : pick == 1 ? 2 : 3);
+        } else {
+            // 3–3.5 格：attack_t 的 2×2 够不着，在 attack_a / attack_c 之间换着用
+            startAction(this.random.nextBoolean() ? 1 : 2);
+        }
+    }
+
+    /** 船锚落地 + 本体空闲 → 瞬移过去、删掉锚、接 skill_2end。 */
+    private boolean tryAnchorLink() {
+        if (this.anchorLink == null) return false;
+        if (!this.anchorLink.isAlive()) {
+            this.anchorLink = null;
+            return false;
+        }
+        if (!this.anchorLink.hasLanded()) return false;
+        if (this.actionCooldown > 0) return false;
+
+        Vec3 pos = this.anchorLink.position();
+        this.teleportTo(pos.x, pos.y + 0.2D, pos.z);
+        this.anchorLink.discard();
+        this.anchorLink = null;
+        startAction(5);      // skill_2end
+        return true;
+    }
+
+    private void startAction(int kind) {
+        String anim = animOf(kind);
+        this.actionKind = kind;
+        this.actionYaw = this.getYRot();
+        this.facingYaw = this.actionYaw;
+        this.actionTicks = animLengthTicks(anim);
+        this.actionCooldown = this.actionTicks + (kind <= 3 ? ACTION_RECOVER_TICKS : SKILL_RECOVER_TICKS);
+        this.getNavigation().stop();
+        try {
+            this.triggerAnim("attack_controller", anim);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    /** 触发动画的实际长度（tick）= {@code collapsar.animation.json} 里的 animation_length × 20。 */
+    private static int animLengthTicks(String anim) {
+        return switch (anim) {
+            case "attack_a" -> 50;
+            case "attack_c" -> 45;
+            case "attack_t" -> 40;
+            case "skill_1" -> 60;
+            case "skill_2" -> 55;
+            case "skill_2end" -> 55;
+            case "skill_3" -> 70;
+            case "phase_c" -> 140;
+            default -> 40;
+        };
+    }
+
+    private static String animOf(int kind) {
+        return switch (kind) {
+            case 1 -> "attack_a";
+            case 2 -> "attack_c";
+            case 3 -> "attack_t";
+            case 4 -> "skill_2";
+            case 5 -> "skill_2end";
+            case 6 -> "skill_3";
+            case 7 -> "skill_1";
+            default -> "attack_a";
+        };
+    }
+
+    /**
+     * 动作帧：每个动作的时间轴都按 {@code update.txt} 的秒数换算成 tick。
+     *
+     * <p>{@code actionTicks} 从动画总长往下数，{@code elapsed} 是从 1 开始的"已出手 tick"，
+     * 所以 0.75s 命中 = {@code elapsed == 15}。</p>
+     */
+    private void tickActionFrame() {
+        this.actionTicks--;
+        int elapsed = animLengthTicks(animOf(this.actionKind)) - this.actionTicks;
+        this.getNavigation().stop();
+        this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+        this.hurtMarked = true;
+
+        switch (this.actionKind) {
+            case 1 -> {                       // attack_a：0.75s 18 伤害 + 突进 0.4 格，1.5s 30 伤害
+                if (elapsed == 15) {
+                    // 血量生物摩擦 0.91，一次给速会被拖成约 11 倍位移：0.04 → 约 0.45 格
+                    this.setDeltaMovement(this.getLookAngle().scale(0.04D));
+                    this.hurtMarked = true;
+                    hitFront(3.0D, 1.0D, 18.0F);
+                } else if (elapsed == 30) {
+                    hitFront(3.0D, 1.0D, 30.0F);
+                }
+            }
+            case 2 -> {                       // attack_c：1.25s 前方 4×3，21 伤害
+                if (elapsed == 25) {
+                    hitFront(4.0D, 1.5D, 21.0F);
+                }
+            }
+            case 3 -> {                       // attack_t：1.5s 前方 2×2，36 伤害
+                if (elapsed == 30) {
+                    hitFront(2.0D, 1.0D, 36.0F);
+                }
+            }
+            case 4 -> {                       // skill_2：2s 投出船锚
+                if (elapsed == 40) {
+                    LivingEntity target = this.getTarget();
+                    Vec3 toward = target != null ? target.position() : this.position().add(this.getLookAngle().scale(6.0D));
+                    this.anchorLink = CollapsarAnchorEntity.launch((ServerLevel) this.level(), this,
+                            this.position().add(0.0D, 1.6D, 0.0D), toward);
+                    // 锚脱手的瞬间，身前立起一道竖直弧形引力透镜
+                    spawnGravityLens();
+                    // 投锚带半步前踏（约 0.4 格）：不然锚飞出去了人还钉在原地，看着像脱手不是出手
+                    this.setDeltaMovement(this.getLookAngle().scale(0.035D));
+                    this.hurtMarked = true;
+                    ApostleSounds.slashCastStart(this.level(), this.position());
+                }
+            }
+            case 5 -> {                       // skill_2end：0.5s / 2s / 2.25s 三段
+                if (elapsed == 10) {
+                    hitFront(2.0D, 1.0D, 20.0F);
+                    spawnGravityLens();
+                    // 落锚第一段砸下去时前扑半步（约 0.35 格），配合气浪读得出"砸"
+                    this.setDeltaMovement(this.getLookAngle().scale(0.03D));
+                    this.hurtMarked = true;
+                } else if (elapsed == 40) {
+                    hitAround(3.0D, 15.0F);
+                } else if (elapsed == 45) {
+                    blastAround(4.0D, 32.0F);
+                    // 爆炸把自己往后掀开一点（约 0.3 格），避免贴脸放完就卡在玩家身上
+                    this.setDeltaMovement(this.getLookAngle().scale(-0.025D));
+                    this.hurtMarked = true;
+                }
+            }
+            case 6 -> {                       // skill_3：1.5s 27+15 爆炸，2.5s 18+位移 0.6 格，2.75s 斩击 12
+                if (elapsed == 30) {
+                    hitFront(2.0D, 1.0D, 27.0F);
+                    blastAround(2.0D, 15.0F);
+                } else if (elapsed == 50) {
+                    this.setDeltaMovement(this.getLookAngle().scale(0.055D));
+                    this.hurtMarked = true;
+                    hitFront(2.0D, 1.0D, 18.0F);
+                } else if (elapsed == 55) {
+                    slashFront(2.0D, 1.0D, 12.0F);
+                }
+            }
+            case 7 -> {                       // skill_1：2s 在头顶 3 格生成半径 2 的黑洞
+                if (elapsed == 40) {
+                    spawnBlackHole();
+                    // 开洞时后撤半步（约 0.3 格）：黑洞压下来的反作用力，别让她站在洞里
+                    this.setDeltaMovement(this.getLookAngle().scale(-0.025D));
+                    this.hurtMarked = true;
+                }
+            }
+            default -> {
+            }
+        }
+
+        // 收招之后有概率闪身拉开距离：手感上是"砍完就退开再找机会"，不会一直糊在玩家脸上
+        if (this.actionTicks <= 0 && this.warpCooldown <= 0
+                && this.random.nextFloat() < WARP_AWAY_CHANCE) {
+            startWarpAway();
+        }
+    }
+
+    // ==================== 死亡力场（二阶段阵亡演出） ====================
+
+    /**
+     * 二阶段阵亡：先倒地 4 秒（无敌、不可移动），随后展开 15 格力场 30 秒。
+     * 力场期间把她打死的生物一旦死亡就立刻复活；否则力场撑满 30 秒后真正死亡。
+     */
     @Override
     public void die(DamageSource source) {
-        if (this.finisherTick > 0) {
+        // 力场演出期间不接受任何"直接死亡"（/kill、SetHealthDeath 之类绕过 hurt 的路径）
+        if (this.deathFieldTicks > 0) {
             this.setHealth(1.0F);
-            this.finisherPendingDeath = true;
-            this.finisherPendingSource = source;
+            return;
+        }
+        // 一阶段不存在"真死"：血量见底一律走转阶段演出（update.txt 第 3 条）。
+        // 少了这一条，任何绕过 hurt 的必杀（/kill、SetHealthDeath、别的模组）都会让她直接死掉。
+        if (this.phase == 1) {
+            this.setHealth(1.0F);
+            if (this.phaseTicks <= 0) {
+                startPhaseTransition();
+            }
+            return;
+        }
+        if (this.phase == 2 && !this.deathFieldUsed) {
+            this.deathFieldUsed = true;
+            this.deathFieldTicks = DEATH_FIELD_DELAY + DEATH_FIELD_DURATION;
+            this.lastKiller = source.getEntity() instanceof LivingEntity killer ? killer.getUUID() : null;
+            this.setHealth(1.0F);
+            this.setDeltaMovement(Vec3.ZERO);
+            this.getNavigation().stop();
+            this.triggerAnim("attack_controller", "phase_c");
+            ApostleSounds.finisherStart(this.level(), this.position());
             return;
         }
         super.die(source);
     }
 
-        /** 血量比例变了才同步到 boss 条。 */
+    @Override
+    public boolean isDeadOrDying() {
+        return this.deathFieldTicks <= 0 && super.isDeadOrDying();
+    }
+
+    private void tickDeathField() {
+        this.deathFieldTicks--;
+        this.setHealth(1.0F);
+        this.getNavigation().stop();
+        this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+        this.hurtMarked = true;
+
+        int elapsed = DEATH_FIELD_DELAY + DEATH_FIELD_DURATION - this.deathFieldTicks;
+        if (elapsed <= DEATH_FIELD_DELAY) {
+            return;      // 倒地阶段
+        }
+
+        int fieldTick = elapsed - DEATH_FIELD_DELAY;
+        // 第一 tick 就炸一次（倒地结束立刻见血），之后每 DEATH_FIELD_INTERVAL tick 一次
+        if (fieldTick == 1 || fieldTick % DEATH_FIELD_INTERVAL == 0) {
+            deathFieldPulse();
+        }
+        if (this.lastKiller != null && this.level() instanceof ServerLevel server) {
+            Entity killer = server.getEntity(this.lastKiller);
+            if (killer == null || !killer.isAlive()) {
+                reviveFromDeathField();
+                return;
+            }
+        }
+        if (this.deathFieldTicks <= 0) {
+            this.deathFieldTicks = 0;
+            this.setHealth(0.0F);
+            super.die(this.skillDamageSource());
+        }
+    }
+
+    private void deathFieldPulse() {
+        AABB box = new AABB(this.getX() - DEATH_FIELD_RADIUS, this.getY() - 4.0D, this.getZ() - DEATH_FIELD_RADIUS,
+                this.getX() + DEATH_FIELD_RADIUS, this.getY() + 6.0D, this.getZ() + DEATH_FIELD_RADIUS);
+        for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, box,
+                e -> e.isAlive() && !isHallInfected(e) && !DamageImmunity.isImmune(e))) {
+            if (victim.distanceToSqr(this) > DEATH_FIELD_RADIUS * DEATH_FIELD_RADIUS) {
+                continue;     // AABB 是方的，按半径再筛一遍
+            }
+            float damage = victim.getMaxHealth() * DEATH_FIELD_RATIO;
+            // 双层结算：hurt() 走护甲、保护附魔、抗性与受击反馈（红屏/音效，能看见"被打到了"），
+            // 再用 SetHealthDeath 补一刀不会被减伤吃掉的百分比真伤；只走 setHealth 时目标毫无反馈。
+            victim.invulnerableTime = 0;
+            victim.hurt(this.skillDamageSource(), damage);
+            if (victim.isAlive()) {
+                SetHealthDeath.apply(victim, damage * 0.5F, this.skillDamageSource());
+            }
+            AnomalyDamage.add(victim, AnomalyType.COLLAPSE, 2);
+        }
+        if (this.level() instanceof ServerLevel server) {
+            server.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 0.5D, this.getZ(),
+                    80, DEATH_FIELD_RADIUS * 0.5D, 1.5D, DEATH_FIELD_RADIUS * 0.5D, 0.6D);
+            server.sendParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY() + 1.0D, this.getZ(),
+                    6, 2.5D, 0.5D, 2.5D, 0.0D);
+            ShockwaveEntity.spawn(server, this.position(), 60.0F, (float) DEATH_FIELD_RADIUS, 12, 1.0F);
+            ApostleSounds.finisherStormPulse(server, this.position(),
+                    1.0F - this.deathFieldTicks / (float) DEATH_FIELD_DURATION);
+        }
+    }
+
+    private void reviveFromDeathField() {
+        this.deathFieldTicks = 0;
+        this.lastKiller = null;
+        this.setHealth(this.getMaxHealth());
+        AnomalyArc.grant(this, ARCS_ON_ACTIVATE);
+        ApostleSounds.finisherEnd(this.level(), this.position());
+    }
+
+    // ==================== 伤害判定 ====================
+
+    private void hitFront(double forward, double width, float damage) {
+        // "前方 3×2" = 从身体前缘往前的 3 格：中心要加上本体半径，否则 2.4 宽的模型永远够不着
+        Vec3 look = this.getLookAngle().scale(BODY_RADIUS + forward * 0.5D);
+        Vec3 center = this.position().add(look);
+        AABB box = new AABB(center.x - width, center.y - 1.0D, center.z - width,
+                center.x + width, center.y + 3.0D, center.z + width);
+        hurtVictims(box, damage, true);
+    }
+
+    private void hitAround(double radius, float damage) {
+        AABB box = new AABB(this.getX() - radius, this.getY() - 2.0D, this.getZ() - radius,
+                this.getX() + radius, this.getY() + 3.0D, this.getZ() + radius);
+        hurtVictims(box, damage, false);
+    }
+
+    private void blastAround(double radius, float damage) {
+        AABB box = new AABB(this.getX() - radius, this.getY() - 2.0D, this.getZ() - radius,
+                this.getX() + radius, this.getY() + 3.0D, this.getZ() + radius);
+        hurtVictims(box, damage, false);
+        explosionVisual(this.position().add(0.0D, 0.5D, 0.0D), (float) radius);
+    }
+
+    private void slashFront(double forward, double width, float damage) {
+        Vec3 center = this.position().add(this.getLookAngle().scale(BODY_RADIUS + forward * 0.5D));
+        hitFront(forward, width, damage);
+        if (this.level() instanceof ServerLevel server) {
+            SwordAuraEntity.spawnApostleSlash(server, center, 1.0F, 12.0F, 1.0F, 14, 1.6F);
+            ApostleSounds.slashHit(server, center, this.attackCount);
+        }
+    }
+
+    private void hurtVictims(AABB box, float baseDamage, boolean percentHealth) {
+        // 每 5 次攻击自身伤害 +5%（update.txt 第 2 条）：一次判定算一次攻击
+        this.attackCount++;
+        // 气浪：每次判定都推一圈冲击波，视觉上就是"刀风/拳头带起一圈空气"
+        attackWave(box, percentHealth ? 0.55F : 0.85F);
+        for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, box,
+                e -> e.isAlive() && !isHallInfected(e) && !DamageImmunity.isImmune(e))) {
+            if (percentHealth) {
+                slashHealthDamage(victim, victim.getMaxHealth() * 0.05F * hitScale());
+            }
+            victim.invulnerableTime = 0;
+            victim.hurt(this.damageSources().mobAttack(this), baseDamage * hitScale());
+            // 叠加损伤：普攻 1 层、技能 2 层，启动后再多给 1 层（损伤会累积，打得越多掉得越快）
+            AnomalyDamage.add(victim, AnomalyType.COLLAPSE,
+                    (percentHealth ? 1 : 2) + (this.activated ? 1 : 0));
+            // 黑洞在世时，其他攻击等量命中洞里的敌人（update.txt 第 12 条）
+            if (insideHole(victim)) {
+                victim.invulnerableTime = 0;
+                victim.hurt(this.skillDamageSource(), baseDamage * hitScale());
+            }
+        }
+    }
+
+    /** 攻击气浪：一圈向外推的冲击波 + 扇形气流粒子，纯视觉，不带伤害。 */
+    private void attackWave(AABB box, float alpha) {
+        if (!(this.level() instanceof ServerLevel server)) return;
+        Vec3 center = new Vec3(box.getCenter().x, this.getY() + 0.8D, box.getCenter().z);
+        float radius = (float) ((box.maxX - box.minX) * 0.5D + 1.5D);
+        // 推得快一点：原来 2.4 的速度要 20 tick 才推到边，气浪跟不上挥刀；
+        // 现在 6.0 大约 8~10 tick 推到头（半径 2.5~3.0 格），life 留 12 tick 让淡出走完。
+        ShockwaveEntity.spawn(server, center, 6.0F, radius, 12, alpha, 0.30F, 0.55F);
+        server.sendParticles(ParticleTypes.SWEEP_ATTACK, center.x, center.y + 0.4D, center.z,
+                8, radius * 0.5D, 0.25D, radius * 0.5D, 0.01D);
+    }
+
+    // ==================== 引力透镜 ====================
+
+    /** 在身前立一道竖直弧形引力透镜，{@link #GRAVITY_LENS_TICKS} tick 后散尽。 */
+    private void spawnGravityLens() {
+        if (!(this.level() instanceof ServerLevel server)) return;
+        Vec3 forward = Vec3.directionFromRotation(0.0F, this.getYRot());
+        Vec3 center = this.position()
+                .add(forward.scale(GRAVITY_LENS_FORWARD))
+                .add(0.0D, 0.9D, 0.0D);
+        this.gravityLenses.add(new GravityLens(center, this.getYRot()));
+        server.playSound(null, BlockPos.containing(center), SoundEvents.CONDUIT_ACTIVATE,
+                SoundSource.HOSTILE, 0.6F, 0.7F);
+    }
+
+    private void tickGravityLenses() {
+        for (int i = this.gravityLenses.size() - 1; i >= 0; i--) {
+            GravityLens lens = this.gravityLenses.get(i);
+            emitGravityLens(lens);
+            if (--lens.ticks <= 0) {
+                this.gravityLenses.remove(i);
+            }
+        }
+    }
+
+    /**
+     * 沿 200° 的竖直圆弧撒粒子：外圈 {@code PORTAL}、内圈 {@code REVERSE_PORTAL}、偶发 {@code END_ROD}。
+     *
+     * <p>没有 shader 可用的近似做法——每 tick 让两层弧各自微微外扩，看上去就是空间被压弯了一圈。</p>
+     */
+    private void emitGravityLens(GravityLens lens) {
+        if (!(this.level() instanceof ServerLevel server)) return;
+        float life = (float) lens.ticks / (float) GRAVITY_LENS_TICKS;
+        float radius = GRAVITY_LENS_RADIUS * (1.0F + 0.12F * (1.0F - life));
+        Vec3 forward = Vec3.directionFromRotation(0.0F, lens.yaw);
+        Vec3 right = new Vec3(forward.z, 0.0D, -forward.x);
+        Vec3 up = new Vec3(0.0D, 1.0D, 0.0D);
+        int steps = 20;
+        for (int i = 0; i <= steps; i++) {
+            double angle = Math.toRadians(-100.0D + 200.0D * (double) i / (double) steps);
+            double sx = Math.sin(angle) * radius;
+            double sy = (Math.cos(angle) - 0.4D) * radius * 0.8D;
+            Vec3 point = lens.center.add(right.scale(sx)).add(up.scale(sy));
+            server.sendParticles(ParticleTypes.PORTAL, point.x, point.y, point.z,
+                    1, 0.0D, 0.0D, 0.0D, 0.0D);
+            if (i % 2 == 0) {
+                Vec3 inner = lens.center.add(right.scale(sx * 0.78D)).add(up.scale(sy * 0.78D));
+                server.sendParticles(ParticleTypes.REVERSE_PORTAL, inner.x, inner.y, inner.z,
+                        1, 0.0D, 0.0D, 0.0D, 0.0D);
+            }
+            if (i % 5 == 0) {
+                server.sendParticles(ParticleTypes.END_ROD, point.x, point.y, point.z,
+                        1, 0.01D, 0.01D, 0.01D, 0.0D);
+            }
+        }
+    }
+
+    /** 一道还在演出的透镜：起点、朝向、剩余 tick。 */
+    private static final class GravityLens {
+        private final Vec3 center;
+        private final float yaw;
+        private int ticks = GRAVITY_LENS_TICKS;
+
+        private GravityLens(Vec3 center, float yaw) {
+            this.center = center;
+            this.yaw = yaw;
+        }
+    }
+
+    private boolean insideHole(LivingEntity victim) {
+        return this.holeTicks > 0 && this.holePos != null
+                && this.holePos.distanceToSqr(victim.position()) <= HOLE_GRAVITY_RADIUS * HOLE_GRAVITY_RADIUS;
+    }
+
+    private void explosionVisual(Vec3 center, float radius) {
+        if (!(this.level() instanceof ServerLevel server)) return;
+        server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y + 0.4D, center.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        server.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y + 0.5D, center.z, 18, 0.9D, 0.5D, 0.9D, 0.0D);
+        server.sendParticles(ParticleTypes.LARGE_SMOKE, center.x, center.y + 0.5D, center.z, 24, 1.1D, 0.6D, 1.1D, 0.02D);
+        server.playSound(null, BlockPos.containing(center), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
+                net.minecraft.sounds.SoundSource.HOSTILE, 2.0F, 0.5F);
+    }
+
+    // ==================== 黑洞 ====================
+
+    private void spawnBlackHole() {
+        if (!(this.level() instanceof ServerLevel server)) return;
+        this.holePos = this.position().add(0.0D, 3.0D, 0.0D);
+        this.holeTicks = HOLE_TICKS;
+        // 引力半径 3 格、碾血 2 格。尾杀（死亡力场）走的是另一套震波/脉冲，不在这里生成黑洞，范围保持原样
+        BlackHoleEntity.spawnSkill(server, this.holePos, HOLE_TICKS,
+                        HOLE_RADIUS, HOLE_GRAVITY_RADIUS, HOLE_KILL_RADIUS, 3.0F, HOLE_TICKS)
+                .setAnomalyAttacker(getUUID());
+        this.blackHoleHumTicks = HOLE_TICKS;
+        ApostleSounds.blackHoleOpen(server, this.holePos);
+    }
+
+    private void tickHole() {
+        if (this.holeTicks <= 0 || this.holePos == null) {
+            return;
+        }
+        this.holeTicks--;
+        if (this.holeTicks % 10 == 0 && this.level() instanceof ServerLevel server) {
+            server.sendParticles(ParticleTypes.PORTAL,
+                    this.holePos.x, this.holePos.y + 0.5D, this.holePos.z, 12, 0.5D, 0.5D, 0.5D, 0.05D);
+        }
+    }
+
+    /** 清掉头顶那个"洞"的状态（转阶段 / 死亡力场 / 移除时用）。 */
+    private void clearHole() {
+        this.holeTicks = 0;
+        this.holePos = null;
+        this.blackHoleHumTicks = 0;
+    }
+
+    private void tickSkillCooldowns() {
+        if (this.blackHoleHumTicks > 0) {
+            if (this.blackHoleHumTicks % 20 == 0 && this.holePos != null) {
+                ApostleSounds.blackHoleHum(this.level(), this.holePos, this.blackHoleHumTicks);
+            }
+            this.blackHoleHumTicks--;
+        }
+        if (this.skillOneCooldown > 0) this.skillOneCooldown--;
+        if (this.skillTwoCooldown > 0) this.skillTwoCooldown--;
+        if (this.skillThreeCooldown > 0) this.skillThreeCooldown--;
+    }
+
+    // ==================== 工具 ====================
+
+    private static boolean isHallInfected(LivingEntity entity) {
+        if (!(entity instanceof IInfectedEntity infected)) return false;
+        return RottenFaction.HALL.matches(infected.getInfectionType());
+    }
+
+    private void slashHealthDamage(LivingEntity victim, float amount) {
+        if (amount <= 0.0F || DamageImmunity.isImmune(victim)) {
+            return;
+        }
+        SetHealthDeath.apply(victim, amount, skillDamageSource());
+    }
+
+    private DamageSource skillDamageSource() {
+        return this.damageSources().indirectMagic(this, this);
+    }
+
     private void tickBossEvent() {
         float max = this.getMaxHealth();
         float progress = max <= 0.0F ? 0.0F : Mth.clamp(this.getHealth() / max, 0.0F, 1.0F);
@@ -363,476 +1387,136 @@ public class CollapsarEntity extends BaseApostleEntity {
         this.bossEvent.removePlayer(player);
     }
 
-    /** 飞行：永远想去"目标上方 HOVER_ABOVE_TARGET 格"且不低于地面 MIN_GROUND_CLEARANCE 格；没有目标就原地保持高度，不漫游。 */
-    private void tickFlight() {
-        // 地面高度每 10 tick 重算一次并缓存：高度图查询要碰区块，每 tick 都做没必要
-        if (--groundHeightCooldown <= 0) {
-            groundHeightCooldown = 10;
-            cachedGroundY = this.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                    this.getBlockX(), this.getBlockZ());
-        }
-        double minY = cachedGroundY + MIN_GROUND_CLEARANCE;
-
-        LivingEntity target = this.getTarget();
-        // 尾杀期间原地悬停：desired 取当前位置 ⇒ 走进下面的死区分支并 halt()，只保留"不低于地面"那条下限。
-        Vec3 desired = (finisherTick > 0)
-                ? this.position()
-                : (target != null && target.isAlive())
-                        ? new Vec3(target.getX(), target.getY() + 9.0D, target.getZ())
-                        : this.position();
-
-        if (desired.y < minY) {
-            desired = new Vec3(desired.x, minY + 1.0D, desired.z);
-        }
-
-        if (desired.distanceToSqr(this.position()) > HOVER_DEADZONE * HOVER_DEADZONE) {
-            this.hoverMoveControl.setWantedPosition(desired.x, desired.y, desired.z, FLY_SPEED);
-        } else {
-            // 到位就停止加力，靠 travel() 里的阻力自然停住：不 halt 的话 MoveControl 会一直朝已到达的点叠加加速度（过冲抖动）。
-            this.hoverMoveControl.halt();
-        }
-
-        // 朝向：唯一写入者（见 registerGoals 里关于 FaceTargetGoal 的说明）
-        updateFacing(target);
-
-        // 无条件停掉路径导航：AbstractRottenEntity#tick 会每 tick 调 navigation.moveTo(target)，那条路径由
-        // FlyingPathNavigation 自己驱动 MoveControl —— 会与上面的悬停指令抢控制权。悬停单位不需要地面寻路。
-        this.getNavigation().stop();
-    }
-
-    /**
-     * 慢速转向。GeckoLib 的模型整体按实体 {@code yRot} 旋转；以前在 HoverMoveControl 里用 atan2 求朝向，悬停到位后
-     * dx/dz 只剩噪声，整个模型每 tick 乱转头。现在只在有目标时朝目标转，水平距离小于 {@link #FACING_DEADZONE} 格不转，
-     * 转向速度限死 {@link #TURN_SPEED} 度/tick 且用 wrapDegrees 走最短弧。
-     */
-    private void updateFacing(LivingEntity target) {
-        Float desiredYaw = null;
-
-        if (target != null && target.isAlive()) {
-            double dx = target.getX() - this.getX();
-            double dz = target.getZ() - this.getZ();
-            if (dx * dx + dz * dz >= FACING_DEADZONE * FACING_DEADZONE) {
-                desiredYaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
-            }
-        } else {
-            Vec3 velocity = this.getDeltaMovement();
-            if (velocity.horizontalDistanceSqr() >= 1.0E-3D) {
-                desiredYaw = (float) (Mth.atan2(velocity.z, velocity.x) * (180.0 / Math.PI)) - 90.0F;
-            }
-        }
-
-        if (desiredYaw == null) return;
-
-        float current = this.getYRot();
-        float step = Mth.clamp(Mth.wrapDegrees(desiredYaw - current), -TURN_SPEED, TURN_SPEED);
-        float next = current + step;
-        this.setYRot(next);
-        // 头 / 身跟着走，避免任何读到它们的逻辑拿到上一帧的旧值
-        this.yHeadRot = next;
-        this.yBodyRot = next;
-    }
-
-    private void serverTickSkills() {
-        // 黑洞在世时的低频嗡鸣：放在 AI 守卫之前，这样"黑洞还在、本体被冻结"时也照样有声音（否则玩家跑远再回来会断一拍）
-        if (blackHoleHumTicks > 0) {
-            if (blackHoleHumTicks % 20 == 0 && anchor != null) {
-                ApostleSounds.blackHoleHum(this.level(), anchor, blackHoleHumTicks);
-            }
-            blackHoleHumTicks--;
-        }
-
-        // 超出模拟距离时基类会把 AI 关掉：这时既不索敌也不该放技能，否则没人看的地方会一直空放技能、白烧 CPU。
-        if (this.isNoAi()) return;
-
-        // 尾杀优先于一切：15 秒内由它接管本 tick，黑洞与 20 连斩都不再起手（进行中的会在 startFinisher 里被放弃）。
-        if (tickFinisher()) return;
-
-        if (blackHoleCooldown > 0) blackHoleCooldown--;
-        if (slashCooldown > 0) slashCooldown--;
-
-        // 两个技能各自推进，没有"同一时间只能放一个"的公共间隔：黑洞前摇与 20 连斩可以完全重叠，威胁是叠乘而不是相加。
-        tickBlackHoleChannel();
-        tickSlashChannel();
-
-        LivingEntity target = this.getTarget();
-        if (target == null || !target.isAlive()) return;
-        if (this.distanceToSqr(target) > 40.0D * 40.0D) return;
-
-        if (blackHoleCooldown <= 0 && windupTicks <= 0 && blackHoleDelay <= 0) {
-            startBlackHoleCast();
-        }
-        if (slashCooldown <= 0 && slashesLeft <= 0) {
-            startSlashSequence();
-        }
-    }
-
-    /** 黑洞技能自己的时间轴：前摇 → 冲击波 → 黑洞落地。 */
-    private void tickBlackHoleChannel() {
-        if (windupTicks > 0) {
-            tickBlackHoleWindup();
-            return;
-        }
-        if (blackHoleDelay > 0 && --blackHoleDelay == 0) {
-            spawnBlackHole();
-        }
-    }
-
-    private void tickSlashChannel() {
-        if (slashesLeft > 0) {
-            tickSlashSequence();
-        }
-    }
-
-    /** 尾杀时间轴（0~5s 冲击波风暴每 2 tick 一发；5~15s 巨型黑洞每 tick 改血 20）；返回 true = 本 tick 由尾杀接管。 */
-    private boolean tickFinisher() {
-        if (finisherTick <= 0) {
-            if (finisherUsed || !finisherReady()) return false;
-            startFinisher();
-        }
-
-        int elapsed = FINISHER_DURATION - finisherTick;
-
-        if (elapsed < FINISHER_STORM_TICKS) {
-            if (elapsed % 2 == 0) {
-                spawnFinisherShockwave();
-            }
-            // 音效单独降频（每 10 tick 一记），别让 50 发冲击波变成 50 次广播
-            if (elapsed % 10 == 0) {
-                ApostleSounds.finisherStormPulse(this.level(), this.position(),
-                        elapsed / (float) FINISHER_STORM_TICKS);
-            }
-        } else if (!finisherHoleSpawned) {
-            spawnFinisherBlackHole();
-        }
-
-        if (--finisherTick <= 0) {
-            finisherTick = 0;
-            finisherHoleSpawned = false;
-            ApostleSounds.finisherEnd(this.level(), this.position());
-
-            // 赊下的致命伤在这里结算：优先用被拦下那次 die() 的来源，其次 lastDamageSource，最后 genericKill（保住击杀归属）。
-            if (finisherPendingDeath) {
-                finisherPendingDeath = false;
-                DamageSource source = finisherPendingSource != null
-                        ? finisherPendingSource
-                        : (this.getLastDamageSource() != null
-                                ? this.getLastDamageSource()
-                                : this.damageSources().genericKill());
-                finisherPendingSource = null;
-                this.setHealth(0.0F);
-                this.die(source);
-            }
-        }
-        return true;
-    }
-
-    private boolean finisherReady() {
-        float max = this.getMaxHealth();
-        return max > 0.0F && this.getHealth() / max <= 0.25F;
-    }
-
-    /** 起手：放弃进行中的黑洞前摇与连斩，锁住尾杀标志（{@code finisherUsed} 一旦置位就存盘，一场战斗只有一次尾杀）。 */
-    private void startFinisher() {
-        finisherUsed = true;
-        finisherTick = FINISHER_DURATION;
-        finisherHoleSpawned = false;
-        finisherPendingDeath = false;
-        finisherPendingSource = null;
-        windupTicks = 0;
-        blackHoleDelay = 0;
-        blackHoleHumTicks = 0;
-        slashesLeft = 0;
-        slashTimer = 0;
-        slashIndex = 0;
-        anchor = null;
-
-        ApostleSounds.finisherStart(this.level(), this.position());
-    }
-
-    /** 风暴的一发：半径 20 的冲击波，以本体为圆心（"本体在坍缩"的视觉表达）。 */
-    private void spawnFinisherShockwave() {
-        if (!(this.level() instanceof ServerLevel serverLevel)) return;
-        ShockwaveEntity.spawn(serverLevel, this.position(),
-                80.0F, 20.0F, 12, 1.0F);
-    }
-
-    /** 巨型黑洞：目标位置落地，每 tick 20 点改血。伤害由 BlackHolePhysicsHandler 施加（实体本身不含伤害逻辑），护甲/无敌帧不参与。 */
-    private void spawnFinisherBlackHole() {
-        if (!(this.level() instanceof ServerLevel serverLevel)) return;
-
-        Vec3 center = anchorForTarget();
-        BlackHoleEntity.spawnSkill(serverLevel, center,
-                FINISHER_BH_LIFETIME,
-                1.2F,
-                48.0F,
-                24.0F,
-                20.0F,
-                FINISHER_BH_LIFETIME).setAnomalyAttacker(getUUID());
-
-        finisherHoleSpawned = true;
-        anchor = center;
-        blackHoleHumTicks = FINISHER_BH_LIFETIME;   // 嗡鸣跟着巨型黑洞走
-        ApostleSounds.finisherCollapse(serverLevel, center);
-    }
-
-    private void startBlackHoleCast() {
-        windupTicks = BH_WINDUP_TICKS;
-        anchor = anchorForTarget();
-        blackHoleCooldown = 200;
-        ApostleSounds.blackHoleCastStart(this.level(), anchor);
-    }
-
-    /** 技能锚点：目标碰撞箱中心（黑洞与末地烛前摇粒子用同一个锚点，玩家看到脚下在充能就知道那里会开洞）。 */
-    private Vec3 anchorForTarget() {
-        LivingEntity target = this.getTarget();
-        if (target != null && target.isAlive()) {
-            return target.getBoundingBox().getCenter();
-        }
-        return this.position();
-    }
-
-    /** 前摇：末地烛粒子聚在目标身上 + 每 10 tick 一次蓄力音；结束时先在锚点放冲击波，再排队生成黑洞。 */
-    private void tickBlackHoleWindup() {
-        // 锚点跟随目标（BH_TRACK_TARGET）：粒子与最终落点都在目标身上
-        if ((true)) {
-            LivingEntity target = this.getTarget();
-            if (target != null && target.isAlive()) {
-                anchor = target.getBoundingBox().getCenter();
-            }
-        }
-        if (anchor == null) anchor = this.position();
-
-        if (this.level() instanceof ServerLevel serverLevel) {
-            // 一次 sendParticles 让原版在客户端展开 count 个粒子 —— 千万不要写 for 循环逐粒子发包。
-            serverLevel.sendParticles(ParticleTypes.END_ROD,
-                    anchor.x, anchor.y + 0.2D, anchor.z,
-                    28,
-                    1.0D, 1.0D, 1.0D,
-                    0.02D);
-        }
-
-        int elapsed = BH_WINDUP_TICKS - windupTicks;
-        if (elapsed % 10 == 0) {
-            ApostleSounds.blackHoleCharge(this.level(), anchor,
-                    elapsed / (float) BH_WINDUP_TICKS);
-        }
-
-        if (--windupTicks <= 0) {
-            // 锚点在这里冻结：黑洞就落在这 3 秒前摇结束时目标所在的位置
-            spawnShockwave();
-            blackHoleDelay = 4;
-        }
-    }
-
-    /** 冲击波：纯视觉，半径 20 格、扩散极快 —— 它只是黑洞的前奏。 */
-    private void spawnShockwave() {
-        if (!(this.level() instanceof ServerLevel serverLevel) || anchor == null) return;
-        ShockwaveEntity.spawn(serverLevel, anchor,
-                80.0F, 20.0F, 12, 1.0F);
-        ApostleSounds.blackHoleShockwave(serverLevel, anchor);
-    }
-
-    /** 黑洞实体本身不含伤害逻辑：伤害由 BlackHolePhysicsHandler 按这里的参数施加。 */
-    private void spawnBlackHole() {
-        if (!(this.level() instanceof ServerLevel serverLevel) || anchor == null) return;
-        BlackHoleEntity.spawnSkill(serverLevel, anchor,
-                60, 0.24F, 24.0F, 6.0F,
-                3.0F, 60).setAnomalyAttacker(getUUID());
-        ApostleSounds.blackHoleOpen(serverLevel, anchor);
-        blackHoleHumTicks = 60;    // 嗡鸣跟着黑洞寿命走
-    }
-
-    private void startSlashSequence() {
-        slashesLeft = SLASH_COUNT;
-        slashIndex = 0;
-        slashTimer = 0;                            // 第一刀立刻出，观感上"起手就有"
-        slashCooldown = SLASH_COOLDOWN;
-        ApostleSounds.slashCastStart(this.level(), this.position());
-    }
-
-    private void tickSlashSequence() {
-        LivingEntity target = this.getTarget();
-
-        if (target == null || !target.isAlive()) {
-            slashesLeft = 0;
-            return;
-        }
-
-        if (slashTimer > 0) {
-            slashTimer--;
-            return;
-        }
-
-        performSlash(target);
-        slashIndex++;
-        slashesLeft--;
-
-        if (slashesLeft <= 0) {
-            slashTimer = 0;
-            ApostleSounds.slashFinish(this.level(), target.getBoundingBox().getCenter());
-        } else {
-            slashTimer = SLASH_INTERVAL;
-        }
-    }
-
-    /** 单次斩击：一道使徒样式剑气 + 按目标最大生命值 5% 改血。伤害按"落点球"结算，只打 getTarget() 的话命中感非常差。 */
-    private void performSlash(LivingEntity target) {
-        if (!(this.level() instanceof ServerLevel serverLevel)) return;
-
-        Vec3 center = target.getBoundingBox().getCenter();
-        Vec3 offset = new Vec3(
-                (this.random.nextDouble() - 0.5D) * 2.0D * SLASH_SPREAD,
-                (this.random.nextDouble() - 0.5D) * SLASH_SPREAD,
-                (this.random.nextDouble() - 0.5D) * 2.0D * SLASH_SPREAD);
-        Vec3 hitPos = center.add(offset);
-
-        SwordAuraEntity.spawnApostleSlash(serverLevel, hitPos,
-                1.0F, SLASH_HEIGHT, SLASH_RADIUS,
-                14, 1.6F);
-
-        // 伤害：落点球内的每个非感染生物各按自身最大生命 5% 改血（改血部分直接 setHealth，另外追加一段原版普通伤害）
-        AABB hitBox = new AABB(hitPos, hitPos).inflate(3.0D);
-        List<LivingEntity> victims = serverLevel.getEntitiesOfClass(LivingEntity.class, hitBox,
-                e -> e.isAlive() && !isHallInfected(e) && !DamageImmunity.isImmune(e));
-        for (LivingEntity victim : victims) {
-            slashHealthDamage(victim, victim.getMaxHealth() * (5.0F / 100.0F));
-            slashHealthDamage(victim, 10.0F);
-            slashPhysicalDamage(victim);
-        }
-        // 兜底：目标万一不在落点球里（被传送、卡进方块），也必须吃到这一刀
-        if (target.isAlive() && !DamageImmunity.isImmune(target) && !victims.contains(target)) {
-            slashHealthDamage(target, target.getMaxHealth() * (5.0F / 100.0F));
-            slashPhysicalDamage(target);
-        }
-
-        ApostleSounds.slashHit(serverLevel, hitPos, slashIndex);
-    }
-
-    /** 使徒同类判定：哪些王庭生物不该被自己的技能打到（腐化系不算同族）。 */
-    private static boolean isHallInfected(LivingEntity entity) {
-        if (!(entity instanceof IInfectedEntity infected)) return false;
-        return RottenFaction.HALL.matches(infected.getInfectionType());
-    }
-
-    /** 技能伤害源：间接魔法，归属本体 —— 与原版唤魔者尖牙一致。 */
-    /**
-     * 斩击改血：直接用原版 {@link net.minecraft.world.entity.LivingEntity#setHealth(float)} 写血量，
-     * 归零时补一次 {@code die(...)}，保证死亡事件、掉落物与成就照常触发。
-     */
-    private void slashHealthDamage(LivingEntity victim, float amount) {
-        if (amount <= 0.0F) {
-            return;
-        }
-        // 改血绕过原版 hurt() 的创造/旁观豁免，这里必须自己拦：否则测试用的创造玩家会被一刀写死。
-        if (DamageImmunity.isImmune(victim)) {
-            return;
-        }
-        float before = victim.getHealth();
-        float value = Math.max(0.0F, before - amount);
-        victim.setHealth(value);
-        // 注意不能用 isDeadOrDying() 做判据：血量刚写成 0 时它已经是 true（dead || health <= 0），
-        // 那样 die() 永远不会被调用——目标会停在 0 血、不掉落也不结算死亡。
-        if (victim.getHealth() <= 0.0F && !victim.isRemoved() && !victim.dead) {
-            DamageSource source = skillDamageSource();
-            victim.setLastHurtByMob(this);
-            victim.getCombatTracker().recordDamage(source, amount);
-            victim.die(source);
-        }
-    }
-
-    private DamageSource skillDamageSource() {
-        return this.damageSources().indirectMagic(this, this);
-    }
-
-    /**
-     * 斩击附带的普通伤害：走原版受击流程（护甲、击退、死亡掉落都由原版处理）。
-     * 先清掉无敌帧，否则刚被改血结算过的目标会把这一段吞掉。
-     */
-    private void slashPhysicalDamage(LivingEntity victim) {
-        if (!victim.isAlive() || victim.isDeadOrDying() || DamageImmunity.isImmune(victim)) {
-            return;
-        }
-        victim.invulnerableTime = 0;
-        victim.hurt(this.damageSources().mobAttack(this), 12.0F);
+    @Override
+    public float getMaxHealth() {
+        return (float) this.getAttributeValue(Attributes.MAX_HEALTH) > 300
+                ? (float) this.getAttributeValue(Attributes.MAX_HEALTH) : 300;
     }
 
     @Override
     protected PathNavigation createNavigation(Level level) {
-        FlyingPathNavigation navigation = new FlyingPathNavigation(this, level);
+        GroundPathNavigation navigation = new GroundPathNavigation(this, level);
         navigation.setCanOpenDoors(false);
         return navigation;
     }
 
+    /**
+     * 基类的 movement_controller 在追击（有活目标）时会切到 {@code run} 动画，
+     * 而 {@code collapsar.animation.json} 只有 {@code walk}，于是追人时看起来"走路动画丢了"。
+     * 这里固定走 {@code walk} 分支（两档移动速度本来就设成同一个值）。
+     */
     @Override
-    public void travel(Vec3 travelVector) {
-        if (!this.isEffectiveAi()) {
-            super.travel(travelVector);
-            return;
-        }
-        this.moveRelative(0.02F, travelVector);
-        this.move(MoverType.SELF, this.getDeltaMovement());
-        // 阻力只在这里施加一次：之前 MoveControl 的 WAIT 分支也乘过一次，两层衰减叠在一起，起停曲线又急又不可预期。
-        this.setDeltaMovement(this.getDeltaMovement().scale(0.80D));
+    public boolean isWalking() {
+        return true;
     }
 
     @Override
     public void checkFallDamage(double y, boolean onGround, net.minecraft.world.level.block.state.BlockState state,
-                                   net.minecraft.core.BlockPos pos) {
-        // 飞行单位不吃摔落伤害
-    }
-
-    /**
-     * 悬停移动控制：朝目标点匀速加力并限速。这里不写朝向（交给 updateFacing）也不写阻力（交给 travel()）。
-     * 不做 {@code canReach} 预判是有意的："目标在墙后面"会让它原地发呆，飞行单位蹭到方块下一 tick 自己纠正。
-     */
-    private static class HoverMoveControl extends MoveControl {
-        private final CollapsarEntity mob;
-
-        HoverMoveControl(CollapsarEntity mob) {
-            super(mob);
-            this.mob = mob;
-        }
-
-        /** 停止加力：{@code operation} 是 MoveControl 的 protected 字段，包一个方法出来比在 tickFlight 里做类型转换干净。 */
-        void halt() {
-            this.operation = Operation.WAIT;
-        }
-
-        @Override
-        public void tick() {
-            if (this.operation != Operation.MOVE_TO) {
-                return;
-            }
-
-            double dx = this.wantedX - this.mob.getX();
-            double dy = this.wantedY - this.mob.getY();
-            double dz = this.wantedZ - this.mob.getZ();
-            double distSqr = dx * dx + dy * dy + dz * dz;
-
-            if (distSqr < 2.5000003E-7D) {
-                this.operation = Operation.WAIT;
-                return;
-            }
-
-            double dist = Math.sqrt(distSqr);
-            Vec3 dir = new Vec3(dx / dist, dy / dist, dz / dist);
-
-            double maxSpeed = Math.max(0.01D, this.speedModifier)
-                    * this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
-            Vec3 delta = this.mob.getDeltaMovement().add(dir.scale(0.03D));
-            double speed = delta.length();
-            if (speed > maxSpeed) {
-                delta = delta.scale(maxSpeed / speed);
-            }
-            this.mob.setDeltaMovement(delta);
-        }
+                                BlockPos pos) {
+        // 不吃摔落伤害：它会从半空出生，转阶段时还会先升空 5 格再落回地面。
     }
 
     @Override
     public void remove(RemovalReason removalReason) {
-        // 只在真死之后允许移除（活着时吞掉所有 remove 调用）。这里必须走 getHealth()：存储里那份是伪装值，
+        // 只在真死之后允许移除（活着时吞掉所有 remove 调用）。
         if (this.getHealth() <= 0.0F) {
             super.remove(removalReason);
+        }
+    }
+
+    /**
+     * 走位：把距离钉在攻击距离上 —— 远了靠过去，贴脸了就退半步，进了环带就站着出招。
+     *
+     * <p>替代 {@code MoveTowardsTargetGoal}：那个 goal 的语义其实是"目标在 within 格内时，走到目标周围 16 格内
+     * 的一个随机点"（1.20.1 用 {@code DefaultRandomPos.getPosTowards(mob, 16, 7, target, PI/2)} 取点），
+     * 落点随机、经常就在玩家脚下，于是这个 2.4 格宽的重装 boss 反而一直往人脸上挤。</p>
+     */
+    private static final class KeepAttackDistanceGoal extends net.minecraft.world.entity.ai.goal.Goal {
+        /** 站位半径（格，中心到中心）：正好落在 attack_a / attack_c / attack_t 的判定范围内。 */
+        private static final double KEEP = 3.0D;
+        /** 超过这个距离（格）才重新靠近：比 KEEP 多留 0.6 格迟滞，免得在边界上反复起步 */
+        private static final double APPROACH = 3.6D;
+        private static final double APPROACH_SQR = APPROACH * APPROACH;
+        /**
+         * 每次重算落点时往玩家身上挪一格。
+         *
+         * <p>直接朝"固定站位环"走的话，玩家稍微一动，环点就绕着玩家转，她会追着那个环点
+         * <b>横切</b>过去，永远到不了玩家身边；改成沿"本体 → 玩家"的直线一段段逼近就不会。</p>
+         */
+        private static final double PURSUIT_STEP = 1.2D;
+        /** 玩家贴到这么近（格）就开始后撤 */
+        private static final double BACK_OFF = 2.0D;
+        private static final double BACK_OFF_SQR = BACK_OFF * BACK_OFF;
+        /** 追击上限（格）：再远就不管了，交给索敌自己丢目标 */
+        private static final double CHASE_SQR = 48.0D * 48.0D;
+
+        private final CollapsarEntity mob;
+        private final double speed;
+        private int recalcTicks;
+
+        KeepAttackDistanceGoal(CollapsarEntity mob, double speed) {
+            this.mob = mob;
+            this.speed = speed;
+            this.setFlags(java.util.EnumSet.of(net.minecraft.world.entity.ai.goal.Goal.Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            LivingEntity target = this.mob.getTarget();
+            if (target == null || !target.isAlive() || this.mob.actionTicks > 0
+                    || this.mob.deathFieldTicks > 0 || this.mob.phaseTicks > 0 || this.mob.warpTicks > 0) {
+                return false;
+            }
+            double dist = this.mob.distanceToSqr(target);
+            return (dist > APPROACH_SQR && dist < CHASE_SQR) || dist < BACK_OFF_SQR;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            LivingEntity target = this.mob.getTarget();
+            if (target == null || !target.isAlive() || this.mob.actionTicks > 0
+                    || this.mob.deathFieldTicks > 0 || this.mob.phaseTicks > 0 || this.mob.warpTicks > 0) {
+                return false;
+            }
+            return this.mob.distanceToSqr(target) < CHASE_SQR && !this.mob.getNavigation().isDone();
+        }
+
+        @Override
+        public void start() {
+            this.recalcTicks = 0;
+        }
+
+        @Override
+        public void tick() {
+            LivingEntity target = this.mob.getTarget();
+            if (target == null) return;
+            if (this.recalcTicks > 0) {
+                this.recalcTicks--;
+                return;
+            }
+            this.recalcTicks = 4;
+            Vec3 ring = this.ringPoint(target);
+            this.mob.getNavigation().moveTo(ring.x, ring.y, ring.z, this.speed);
+        }
+
+        /**
+         * 落点：沿着"目标 → 本体"的连线，远的时候每次靠近 {@link #PURSUIT_STEP} 格（始终直线逼近），
+         * 近的时候退到 {@link #KEEP} 格；两者重合时随机挑一个方向。
+         */
+        private Vec3 ringPoint(LivingEntity target) {
+            Vec3 pos = this.mob.position();
+            Vec3 center = target.position();
+            double dx = pos.x - center.x;
+            double dz = pos.z - center.z;
+            double len = Math.sqrt(dx * dx + dz * dz);
+            if (len < 1.0E-3D) {
+                double angle = this.mob.getRandom().nextDouble() * Math.PI * 2.0D;
+                dx = Math.cos(angle);
+                dz = Math.sin(angle);
+                len = 1.0D;
+            }
+            double want = len > APPROACH ? Math.max(KEEP, len - PURSUIT_STEP) : KEEP;
+            return new Vec3(center.x + dx / len * want, center.y, center.z + dz / len * want);
         }
     }
 }

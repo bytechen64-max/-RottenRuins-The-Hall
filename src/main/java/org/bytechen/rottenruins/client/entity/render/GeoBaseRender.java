@@ -3,6 +3,7 @@ package org.bytechen.rottenruins.client.entity.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import org.bytechen.rottenruins.api.render.IAutoRenderableEntity;
+import org.bytechen.rottenruins.api.render.IRenderScale;
 import org.bytechen.rottenruins.client.entity.IGeoLayerProvider;
 import org.bytechen.rottenruins.client.entity.IGeoModelBehavior;
 import org.bytechen.rottenruins.client.entity.model.GeoBaseModel;
@@ -12,6 +13,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
@@ -39,6 +41,7 @@ public class GeoBaseRender<T extends LivingEntity & IAutoRenderableEntity> exten
         poseStack.pushPose();
         try {
             applyBurstScale(animatable, poseStack, partialTick);
+            applyAnisotropicScale(animatable, poseStack, partialTick);
             super.render(animatable, entityYaw, partialTick, poseStack, bufferSource, packedLight);
         } finally {
             poseStack.popPose();
@@ -62,6 +65,20 @@ public class GeoBaseRender<T extends LivingEntity & IAutoRenderableEntity> exten
         float scale = hall.getBurstScale(partialTick);
         if (Math.abs(scale - 1.0f) < 1.0e-4f) return;
         poseStack.scale(scale, scale, scale);
+    }
+
+    /**
+     * 各向异性形变（瞬移时的「收窄拉长」等）：只走 {@link IRenderScale} 这个扩展点，
+     * 通用渲染器里不认识任何具体生物 —— 新需求只需让对应实体实现接口。
+     */
+    private void applyAnisotropicScale(T animatable, PoseStack poseStack, float partialTick) {
+        if (!(animatable instanceof IRenderScale scaleable)) return;
+        Vec3 scale = scaleable.renderScale(partialTick);
+        if (Math.abs(scale.x - 1.0D) < 1.0E-4D && Math.abs(scale.y - 1.0D) < 1.0E-4D
+                && Math.abs(scale.z - 1.0D) < 1.0E-4D) {
+            return;
+        }
+        poseStack.scale((float) scale.x, (float) scale.y, (float) scale.z);
     }
 
     private void applyPreRenderBehavior(T animatable, PoseStack poseStack, float partialTick) {

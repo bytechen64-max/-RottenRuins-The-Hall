@@ -150,6 +150,7 @@ public class ClientModEventHandler {
         // 放逐舱：模型朝 -Z 要翻 180°、整体缩到 0.62，并叠一层青色描边（见 StormMantaRenderer）
         event.registerEntityRenderer(EntityTypeRegistry.STORM_MANTA.get(),
                 org.bytechen.rottenruins.client.entity.render.impl.StormMantaRenderer::new);
+        registerGeoEntityRenderer(event, EntityTypeRegistry.COLLAPSAR_ANCHOR.get());
         // 风暴潮的水漩涡：模型自身不转，由渲染器整体绕 Y 轴自转（见 StormWhirlpoolRenderer）
         event.registerEntityRenderer(EntityTypeRegistry.STORM_WHIRLPOOL.get(),
                 org.bytechen.rottenruins.client.entity.render.impl.StormWhirlpoolRenderer::new);

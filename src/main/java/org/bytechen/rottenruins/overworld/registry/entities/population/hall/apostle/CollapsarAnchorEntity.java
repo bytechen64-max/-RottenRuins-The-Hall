@@ -1,0 +1,183 @@
+package org.bytechen.rottenruins.overworld.registry.entities.population.hall.apostle;
+
+import java.util.UUID;
+import javax.annotation.Nullable;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.network.NetworkHooks;
+import org.bytechen.rottenruins.api.render.IAutoRenderableEntity;
+import org.bytechen.rottenruins.utils.entity.DamageImmunity;
+import org.bytechen.rottenruins.utils.ModUtils;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.util.GeckoLibUtil;
+
+/**
+ * 萨米使徒的船锚（skill_2 的投掷物）。
+ *
+ * <p>飞行期间播 {@code a3}（旋转）；落地后炸一次（24 点），**留在原地不销毁**并改播 {@code a1}，
+ * 等本体空闲时由本体瞬移过来、再删掉它并接 {@code skill_2end}。10 秒内没落地就自己消失。</p>
+ */
+public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEntity {
+    private static final double SPEED = 1.35D;
+    private static final double BLAST_RADIUS = 3.0D;
+    private static final float BLAST_DAMAGE = 24.0F;
+    private static final int LIFETIME = 200;
+    /** 落地后最多留这么久（tick）：本体一直没空过来就自己消失，免得锚点永远躺在地上。 */
+    private static final int LANDED_LIFETIME = 200;
+
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+
+    @Nullable
+    private UUID ownerId;
+    private boolean landed;
+    private int landedTicks;
+
+    public CollapsarAnchorEntity(EntityType<? extends CollapsarAnchorEntity> type, Level level) {
+        super(type, level);
+        this.noCulling = true;
+    }
+
+    public static CollapsarAnchorEntity launch(ServerLevel level, LivingEntity owner, Vec3 from, Vec3 toward) {
+        CollapsarAnchorEntity anchor = new CollapsarAnchorEntity(
+                org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry.COLLAPSAR_ANCHOR.get(), level);
+        anchor.ownerId = owner.getUUID();
+        anchor.moveTo(from.x, from.y, from.z, owner.getYRot(), 0.0F);
+        Vec3 dir = toward.subtract(from);
+        if (dir.lengthSqr() > 1.0E-4D) {
+            dir = dir.normalize();
+        }
+        anchor.setDeltaMovement(dir.x * SPEED, dir.y * SPEED, dir.z * SPEED);
+        level.addFreshEntity(anchor);
+        anchor.triggerAnim("anchor_controller", "a3");
+        return anchor;
+    }
+
+    /** 是否已经落地：本体据此决定要不要瞬移过来收招。 */
+    public boolean hasLanded() {
+        return this.landed;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide()) {
+            return;
+        }
+        if (this.landed) {
+            if (++this.landedTicks > LANDED_LIFETIME) {
+                this.discard();
+            }
+            return;
+        }
+        if (this.tickCount > LIFETIME) {
+            this.discard();
+            return;
+        }
+        Vec3 motion = this.getDeltaMovement();
+        Vec3 next = this.position().add(motion);
+        if (this.level().getBlockState(net.minecraft.core.BlockPos.containing(next)).isSolid()) {
+            this.land();
+            return;
+        }
+        this.setPos(next.x, next.y, next.z);
+        if (this.onGround()) {
+            this.land();
+        }
+    }
+
+    private void land() {
+        this.landed = true;
+        this.setDeltaMovement(Vec3.ZERO);
+        if (!(this.level() instanceof ServerLevel server)) {
+            return;
+        }
+        AABB box = new AABB(this.position(), this.position()).inflate(BLAST_RADIUS);
+        LivingEntity owner = this.owner();
+        for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class, box,
+                e -> e.isAlive() && !DamageImmunity.isImmune(e) && e != owner)) {
+            victim.invulnerableTime = 0;
+            victim.hurt(this.damageSources().indirectMagic(this, owner), BLAST_DAMAGE);
+        }
+        server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY() + 0.4D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        server.sendParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY() + 0.4D, this.getZ(), 18, 0.9D, 0.5D, 0.9D, 0.0D);
+        server.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.6D, this.getZ(), 24, 1.1D, 0.6D, 1.1D, 0.02D);
+        server.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 2.0F, 0.5F);
+        // 不再把本体拉过来：本体要等自己那一招收完、空闲下来才瞬移（见 CollapsarEntity 的锚点追击逻辑）
+        this.triggerAnim("anchor_controller", "a1");
+    }
+
+    @Nullable
+    private LivingEntity owner() {
+        if (this.ownerId == null || this.level().getServer() == null) {
+            return null;
+        }
+        for (var level : this.level().getServer().getAllLevels()) {
+            if (level.getEntity(this.ownerId) instanceof LivingEntity living) {
+                return living;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public void defineSynchedData() {
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag nbt) {
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag nbt) {
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket() {
+        return NetworkHooks.getEntitySpawningPacket(this);
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        AnimationController<CollapsarAnchorEntity> anchor =
+                new AnimationController<>(this, "anchor_controller", 2, state -> PlayState.STOP);
+        anchor.triggerableAnim("a3", RawAnimation.begin().thenPlay("a3"));
+        anchor.triggerableAnim("a1", RawAnimation.begin().thenPlay("a1"));
+        controllers.add(anchor);
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.cache;
+    }
+
+    @Override
+    public ResourceLocation model() {
+        return ModUtils.modLoc("geo/collapsar_anchor.geo.json");
+    }
+
+    @Override
+    public ResourceLocation texture() {
+        return ModUtils.modLoc("textures/entity/collapsar_anchor.png");
+    }
+
+    @Override
+    public ResourceLocation animation() {
+        return ModUtils.modLoc("animations/collapsar_anchor.animation.json");
+    }
+}

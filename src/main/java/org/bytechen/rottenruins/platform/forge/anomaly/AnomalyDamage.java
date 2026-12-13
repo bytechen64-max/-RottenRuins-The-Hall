@@ -2,6 +2,7 @@ package org.bytechen.rottenruins.platform.forge.anomaly;
 
 import net.minecraft.nbt.CompoundTag;
 import org.bytechen.rottenruins.api.anomaly.AnomalyType;
+import org.bytechen.rottenruins.gameplay.anomaly.AnomalyArc;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -123,6 +124,11 @@ public final class AnomalyDamage {
     public static void trueDamage(LivingEntity entity, float amount) {
         if (entity.level().isClientSide() || amount <= 0.0F) {
             return;
+        }
+        if (org.bytechen.rottenruins.gameplay.anomaly.AnomalyArc.shield(entity) > 0.0F) {
+            if (org.bytechen.rottenruins.gameplay.anomaly.AnomalyArc.absorbAnomaly(entity, amount) <= 0.0F) {
+                return;
+            }
         }
         entity.invulnerableTime = 0;
         entity.setHealth(Math.max(0.0F, entity.getHealth() - amount));

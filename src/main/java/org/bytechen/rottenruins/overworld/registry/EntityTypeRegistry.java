@@ -248,6 +248,10 @@ public class EntityTypeRegistry {
     public static final RegistryObject<EntityType<CrystalDomeEntity>> CRYSTAL_DOME =
             registerNoopEntity("crystal_dome", 14.0f, 8.0f, 1, 10, CrystalDomeEntity::new);
 
+    public static final RegistryObject<EntityType<org.bytechen.rottenruins.overworld.registry.entities.population.hall.apostle.CollapsarAnchorEntity>> COLLAPSAR_ANCHOR =
+            registerNoopEntity("collapsar_anchor", 0.8f, 0.8f, 1, 8,
+                    org.bytechen.rottenruins.overworld.registry.entities.population.hall.apostle.CollapsarAnchorEntity::new);
+
     public static final RegistryObject<EntityType<RampartEntity>> RAMPART =
             registerMob("rampart", 3.0f, 7.0f,
                     (type, level) -> new RampartEntity(type, level, defaultResources("rampart")),

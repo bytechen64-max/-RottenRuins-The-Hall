@@ -5,7 +5,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import org.bytechen.rottenruins.HallMod;
+import org.bytechen.rottenruins.api.anomaly.AnomalyType;
 import org.bytechen.rottenruins.overworld.registry.blockentity.PotentialCraftingTableBlockEntity;
+import org.bytechen.rottenruins.overworld.registry.capability.CapabilityAttacher;
+import org.bytechen.rottenruins.overworld.registry.CapabilityRegistry;
+import org.bytechen.rottenruins.overworld.registry.capability.anomaly.AnomalyCapability;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.EntityAccessor;
 import snownee.jade.api.IBlockComponentProvider;
@@ -34,6 +38,7 @@ public final class JadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(PotentialCraftingProvider.INSTANCE,
                 org.bytechen.rottenruins.overworld.registry.blocks.impl.PotentialCraftingTableBlock.class);
         registration.registerEntityComponent(CustomEffectProvider.INSTANCE, LivingEntity.class);
+        registration.registerEntityComponent(AnomalyProvider.INSTANCE, LivingEntity.class);
     }
 
     public enum PotentialCraftingProvider implements IBlockComponentProvider {
@@ -95,4 +100,52 @@ public final class JadePlugin implements IWailaPlugin {
             }
         }
     }
+    public enum AnomalyProvider implements IEntityComponentProvider {
+        INSTANCE;
+
+        @Override
+        public void appendTooltip(ITooltip tooltip, EntityAccessor accessor, IPluginConfig config) {
+            if (!(accessor.getEntity() instanceof LivingEntity living)) {
+                return;
+            }
+            AnomalyCapability capability = CapabilityAttacher.getCapability(living, CapabilityRegistry.ANOMALY_CAP, null);
+            if (capability == null || !capability.hasAnyAnomaly()) {
+                return;
+            }
+            for (AnomalyType type : new AnomalyType[]{AnomalyType.ACID, AnomalyType.HEAT, AnomalyType.COLLAPSE, AnomalyType.COLD}) {
+                int value = capability.getProgress(type);
+                if (value <= 0) {
+                    continue;
+                }
+                int max = Math.max(1, type.getMaxProgress());
+                tooltip.add(Component.literal(name(type) + " " + value + "/" + max).withStyle(colour(type, value, max)));
+            }
+        }
+
+        @Override
+        public ResourceLocation getUid() {
+            return new ResourceLocation("rotten_ruins", "anomaly");
+        }
+
+        private static String name(AnomalyType type) {
+            return switch (type) {
+                case ACID -> "???";
+                case HEAT -> "???";
+                case COLLAPSE -> "????";
+                case COLD -> "???";
+            };
+        }
+
+        private static ChatFormatting colour(AnomalyType type, int value, int max) {
+            float ratio = Math.min(1.0F, value / (float) max);
+            if (ratio >= 0.8F) {
+                return ChatFormatting.DARK_RED;
+            }
+            if (ratio >= 0.5F) {
+                return ChatFormatting.RED;
+            }
+            return ChatFormatting.GOLD;
+        }
+    }
+
 }

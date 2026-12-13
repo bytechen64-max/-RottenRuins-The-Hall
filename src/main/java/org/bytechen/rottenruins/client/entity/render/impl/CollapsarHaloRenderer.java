@@ -86,7 +86,12 @@ public class CollapsarHaloRenderer {
         double x = Mth.lerp(partialTick, collapsar.xo, collapsar.getX());
         double y = Mth.lerp(partialTick, collapsar.yo, collapsar.getY());
         double z = Mth.lerp(partialTick, collapsar.zo, collapsar.getZ());
-        Vec3 center = new Vec3(x, y + collapsar.getBbHeight() * 0.55D, z);
+        // 瞬移演出期间本体在 renderScale 里缩到 2%：光环必须同步缩，否则会留下"人没了光环还在"的穿帮。
+        // 这里取同一份缩放（x/y 都读，纵向压扁也一起跟），中心高度也跟着降，看起来像整个"塌"掉。
+        Vec3 bodyScale = collapsar.renderScale(partialTick);
+        double scaleX = Mth.clamp(bodyScale.x, 0.0D, 4.0D);
+        double scaleY = Mth.clamp(bodyScale.y, 0.0D, 4.0D);
+        Vec3 center = new Vec3(x, y + collapsar.getBbHeight() * 0.55D * scaleY, z);
 
         Vec3 toCamera = camera.subtract(center);
         if (toCamera.lengthSqr() < 1.0E-6D) return;
@@ -102,11 +107,12 @@ public class CollapsarHaloRenderer {
         // 平面中心：沿视线反方向后退 → 本体挡住光环中心
         Vec3 plane = center.subtract(toCamera.scale(1.15D));
 
-        double r = 2.8D;
-        Vec3 bl = plane.subtract(right.scale(r)).subtract(up.scale(r));
-        Vec3 tl = plane.subtract(right.scale(r)).add(up.scale(r));
-        Vec3 tr = plane.add(right.scale(r)).add(up.scale(r));
-        Vec3 br = plane.add(right.scale(r)).subtract(up.scale(r));
+        double r = 2.8D * scaleX;
+        double rv = 2.8D * scaleY;
+        Vec3 bl = plane.subtract(right.scale(r)).subtract(up.scale(rv));
+        Vec3 tl = plane.subtract(right.scale(r)).add(up.scale(rv));
+        Vec3 tr = plane.add(right.scale(r)).add(up.scale(rv));
+        Vec3 br = plane.add(right.scale(r)).subtract(up.scale(rv));
 
         // 血量是离散同步的插值不了，但比例足够平滑，且同时决定转速与亮度（濒死更躁动）
         float max = collapsar.getMaxHealth();
@@ -117,7 +123,8 @@ public class CollapsarHaloRenderer {
         float time = (collapsar.level().getGameTime() + partialTick) / 20.0F;
 
 
-        float alpha = 0.80F * (0.78F + 0.30F * agitation);
+        // 缩小时一起淡掉（缩到 2% 时只剩两成亮度），避免极小的六芒星在远处还亮着一颗点
+        float alpha = 0.80F * (0.78F + 0.30F * agitation) * (0.20F + 0.80F * (float) scaleX);
         float content = 1.25F * (0.85F + 0.55F * agitation);
 
         // 光影兼容：阴影贴图 pass 里绝不画（否则地上/墙上会多出一整块六芒星阴影）；
