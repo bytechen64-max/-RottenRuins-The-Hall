@@ -1,8 +1,8 @@
 # 构建 → 校验 → 装进 PCL 测试实例
 #
 # 为什么需要这个脚本：`gradlew jar` / `gradlew jarJar` 单独跑**都不够**。
-#   - `jar`          → 只产出 rotten_ruins-<ver>.jar（不含 cloth-config / geckolib）
-#   - `jarJar`       → 产出 -all.jar，但**不会重新混淆**
+#   - `jar`          → 只产出 rotten_ruins-<Minecraft 版本>-forge-<模组版本>.jar（不含 CommonMark）
+#   - `jarJar`       → 产出 -release.jar，但**不会重新混淆**
 #   - `build`        → jar → reobfJar → jarJar → reobfJarJar，这才是能进游戏的产物
 #
 # 没经过 reobfJarJar 的 jar 里是 mojmap 名字（getMainRenderTarget 之类），
@@ -14,7 +14,7 @@ param(
     # 目标实例目录：优先用参数，其次环境变量 RRS_TEST_INSTANCE。
     # 不再写死本机路径 —— 换机器/换实例就失效，且会让人误以为脚本坏了。
     [string]$Instance = $env:RRS_TEST_INSTANCE,
-    # 留空则按 gradle.properties 的 mod_id/mod_version 自动拼：<mod_id>-<version>-all.jar
+    # 留空则按 gradle.properties 拼接：<mod_id>-<Minecraft 版本>-forge-<模组版本>-release.jar
     [string]$ModJarName
 )
 
@@ -31,9 +31,13 @@ Get-Content $propsPath -Encoding UTF8 | ForEach-Object {
 }
 $modId  = $props['mod_id']
 $modVer = $props['mod_version']
-if (-not $modId -or -not $modVer) { throw "gradle.properties 缺少 mod_id / mod_version" }
+$mcVer  = $props['minecraft_version']
+if (-not $modId -or -not $modVer -or -not $mcVer) {
+    throw "gradle.properties 缺少 mod_id、mod_version 或 minecraft_version"
+}
 
-if (-not $ModJarName) { $ModJarName = "$modId-$modVer-all.jar" }
+$releaseJarName = "$modId-$mcVer-forge-$modVer-release.jar"
+if (-not $ModJarName) { $ModJarName = $releaseJarName }
 
 if (-not $Instance) {
     throw "请用 -Instance <实例目录> 指定目标（或设置环境变量 RRS_TEST_INSTANCE）。当前版本: $modId $modVer"
@@ -68,6 +72,15 @@ $dst = Join-Path $Instance "mods\$ModJarName"
 if ((Test-Path $dst) -and -not (Test-Path "$dst.bak")) {
     Copy-Item $dst "$dst.bak"
     Write-Host "   已备份到 $dst.bak"
+}
+if ($ModJarName -eq $releaseJarName) {
+    foreach ($legacyJarName in @("$modId-$modVer-all.jar", "$modId-$modVer-release.jar")) {
+        $legacyJar = Join-Path $Instance "mods\$legacyJarName"
+        if (Test-Path -LiteralPath $legacyJar) {
+            Move-Item -LiteralPath $legacyJar -Destination "$legacyJar.bak"
+            Write-Host "   已备份到 $legacyJar.bak"
+        }
+    }
 }
 
 Write-Host "== 4/4 安装 ==" -ForegroundColor Cyan

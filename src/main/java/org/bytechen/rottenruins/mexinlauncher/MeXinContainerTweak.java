@@ -1,12 +1,12 @@
 package org.bytechen.rottenruins.mexinlauncher;
 
+import cpw.mods.niofs.union.UnionFileSystem;
 import sun.misc.Unsafe;
 
 import java.lang.module.Configuration;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -36,38 +36,40 @@ final class MeXinContainerTweak {
     private static final String SELF_MARKER = "org/bytechen/rottenruins/mexinlauncher/MeXinLuncher.class";
 
     private static Unsafe unsafe;
-    private static boolean done;
+    private static boolean removedFromDiscoverer;
+    private static int patchedLayerCount;
 
     private MeXinContainerTweak() {
     }
 
     /** 幂等；两层都试着摘，失败只记日志不抛。 */
-    static void apply(Path gameDir) {
-        if (done) {
+    static void apply(Path self) {
+        if (removedFromDiscoverer && patchedLayerCount > 0) {
             return;
         }
         if (Boolean.getBoolean("mexin.keepLaunchPlugin")) {
             MeXinLog.info("已通过 -Dmexin.keepLaunchPlugin=true 跳过（本 jar 不会被当模组加载）");
             return;
         }
-        Path self = selfJar(gameDir);
-        boolean dropped = dropFromDiscoverer(self);
-        int layers = dropModuleFromLayers();
-        if (dropped || layers > 0) {
-            done = true;
+        if (self == null) {
+            MeXinLog.warn("定位不到自身 jar，无法从启动插件清单里摘除");
+            return;
         }
-        MeXinLog.info("启动插件摘除：扫描排除表=" + dropped + "，层容器=" + layers + " 个配置已处理");
+        if (!removedFromDiscoverer) {
+            removedFromDiscoverer = dropFromDiscoverer(self);
+        }
+        if (patchedLayerCount == 0) {
+            preloadOwnClasses(self);
+            patchedLayerCount = dropModuleFromLayers();
+        }
+        MeXinLog.info("启动插件摘除：扫描排除表=" + removedFromDiscoverer
+                + "，层容器=" + patchedLayerCount + " 个配置已处理");
     }
 
     // ── 摘除前预加载本包所有类 ──────────────────────────────────────────
     // 摘掉自身模块后，插件层的 ModuleClassLoader 就解析不到本模块里“还没加载”的类了
     // （扫描器、注入器、内部类都属于这类），所以先统统 Class.forName 一遍。
-    static void preloadOwnClasses() {
-        Path self = selfJar(gameDirFromCommandLine());
-        if (self == null) {
-            MeXinLog.warn("预加载跳过：定位不到自身 jar");
-            return;
-        }
+    private static void preloadOwnClasses(Path self) {
         int loaded = 0;
         int failed = 0;
         try (JarFile jar = new JarFile(self.toFile())) {
@@ -95,10 +97,6 @@ final class MeXinContainerTweak {
     // ── 第一步：从 FML 的排除表里摘掉 ──────────────────────────────────
 
     private static boolean dropFromDiscoverer(Path self) {
-        if (self == null) {
-            MeXinLog.warn("定位不到自身 jar，无法从启动插件清单里摘除");
-            return false;
-        }
         try {
             Class<?> discoverer = Class.forName("net.minecraftforge.fml.loading.ModDirTransformerDiscoverer");
             Field foundField = discoverer.getDeclaredField("found");
@@ -201,30 +199,15 @@ final class MeXinContainerTweak {
 
     // ── 自身 jar 与工具 ────────────────────────────────────────────────
 
-    private static Path selfJar(Path gameDir) {
+    static Path selfJar(Path gameDir) {
         try {
             var url = MeXinContainerTweak.class.getProtectionDomain().getCodeSource().getLocation();
             if (url != null) {
-                String text = url.toString();
-                int start = text.indexOf("union:");
-                String path = text;
-                if (start >= 0) {
-                    path = text.substring(start + "union:".length());
-                    int cut = path.length();
-                    int percent = path.indexOf('%');
-                    if (percent >= 0) {
-                        cut = Math.min(cut, percent);
-                    }
-                    int bang = path.indexOf("!/");
-                    if (bang >= 0) {
-                        cut = Math.min(cut, bang);
-                    }
-                    path = path.substring(0, cut);
-                    if (path.length() > 2 && path.charAt(0) == '/' && path.charAt(2) == ':') {
-                        path = path.substring(1);
-                    }
+                // SecureJar 的 union URI 包含文件系统标识，路径中的空格等字符也会被编码。
+                Path candidate = Path.of(url.toURI());
+                if (candidate.getFileSystem() instanceof UnionFileSystem union) {
+                    candidate = union.getPrimaryPath();
                 }
-                Path candidate = Path.of(path);
                 if (Files.isRegularFile(candidate) && hasMarker(candidate)) {
                     return candidate;
                 }

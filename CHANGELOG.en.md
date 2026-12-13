@@ -297,6 +297,14 @@
 
 ### Installation and Upgrading
 
-- Install `rotten_ruins-1.1.0-all.jar`. This release was built with Minecraft 1.20.1, Forge 47.4.20, and Java 17.
-- The release JAR bundles Cloth Config, GeckoLib, and CommonMark. Install Curios 5.4.0 or newer for Minecraft 1.20.1 Forge separately.
+- Install `rotten_ruins-1.1.0-release.jar`. This release was built with Minecraft 1.20.1, Forge 47.4.20, and Java 17.
+- The release JAR bundles CommonMark and three of its extensions. Install Cloth Config 11.1.136 or newer, GeckoLib, and Curios 5.4.0 or newer separately for Minecraft 1.20.1 Forge.
 - For multiplayer, update both the client and server to 1.1.0.
+
+## [1.1.1] - 2026-12-13
+
+### Forge 1.20.1 Loading Fixes
+
+- Fixed a startup issue where Minecraft could open normally while Rotten Ruins was missing from the Mods list and the Creative inventory. MeXin now uses Forge's JAR file system to locate the release JAR, including paths with spaces and percent signs.
+- Fixed an issue that could skip the second attempt after partial startup processing. If MeXin cannot locate the JAR or remove it from Forge's scan exclusion list on the first attempt, it retries once the game directory is available.
+- Replace the previous JAR with `rotten_ruins-1.20.1-forge-1.1.1-release.jar`. For multiplayer, update both the client and server.

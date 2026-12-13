@@ -34,6 +34,13 @@ ordering = "NONE"
 side = "BOTH"
 
 [[dependencies."${mod_id}"]]
+modId = "cloth_config"
+mandatory = true
+versionRange = "[11.1.136,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies."${mod_id}"]]
 modId = "curios"
 mandatory = true
 versionRange = "[5.4.0,)"

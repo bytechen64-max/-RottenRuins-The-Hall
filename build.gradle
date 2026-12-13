@@ -22,7 +22,7 @@ group = mod_group_id
 version = mod_version
 
 base {
-    archivesName = mod_id
+    archivesName = "$mod_id-$minecraft_version-forge"
 }
 
 java {
@@ -149,9 +149,6 @@ dependencies {
 
     compileOnly fg.deobf("me.shedaniel.cloth:cloth-config-forge:12.0.109")
     patchModuleInfo fg.deobf("me.shedaniel.cloth:cloth-config-forge:12.0.109")
-
-    jarJar(group: 'me.shedaniel.cloth', name: 'cloth-config-forge', version: '[12.0.109,13)')
-    jarJar(group: 'software.bernie.geckolib', name: 'geckolib-forge-1.20.1', version: '[4.8.4,4.9)')
 
     // Markdown is available as a library in dev runs and bundled in the release jar.
     def markdownVersion = '0.33.0'
@@ -300,6 +297,9 @@ tasks.named('jar', Jar).configure {
     finalizedBy 'reobfJar'
 }
 
+tasks.named('jarJar', Jar).configure {
+    archiveClassifier = 'release'
+}
 
 
 task sourcesJar(type: Jar, dependsOn: classes) {

@@ -85,18 +85,16 @@ MeXinLuncher implements ITransformationService {
     @Override
     public void onLoad(@NotNull IEnvironment environment, @NotNull Set<String> otherServices)
             throws IncompatibleEnvironmentException {
-        // 摘除前先把本包（launch plugin 层）的类全部预加载：摘掉模块后，
-        // 这个类加载器就再也解析不到本模块里尚未加载的类了。
-        MeXinContainerTweak.preloadOwnClasses();
-        // 把自己从启动插件容器里摘掉，之后 FML 才会把同一个 jar 当模组加载
-        MeXinContainerTweak.apply(environment.getProperty(IEnvironment.Keys.GAMEDIR.get()).orElse(null));
+        // 把自己从启动插件容器里摘掉，之后 FML 才会把同一个 jar 当模组加载。
+        Path self = MeXinContainerTweak.selfJar(environment.getProperty(IEnvironment.Keys.GAMEDIR.get()).orElse(null));
+        MeXinContainerTweak.apply(self);
         // 兼容开关：排查冲突时可 -Dmexin.disable=true 让本服务完全静默（不扫描、不注入）
         if (Boolean.getBoolean("mexin.disable")) {
             MeXinLog.info("已通过 -Dmexin.disable=true 关闭，本次不扫描也不注入");
             return;
         }
         try {
-            for (Path source : collectSources(environment)) {
+            for (Path source : collectSources(environment, self)) {
                 scanSource(source);
             }
             computeSubclasses();
@@ -123,8 +121,9 @@ MeXinLuncher implements ITransformationService {
 
     @Override
     public List<ITransformationService.Resource> beginScanning(@NotNull IEnvironment environment) {
-        // 模组扫描前再摘一次：onLoad 阶段启动插件层的 Configuration 可能还没进 completedLayers
-        MeXinContainerTweak.apply(environment.getProperty(IEnvironment.Keys.GAMEDIR.get()).orElse(null));
+        // onLoad 早于参数解析。到这里可以用 Forge 提供的游戏目录重试定位和摘除。
+        MeXinContainerTweak.apply(MeXinContainerTweak.selfJar(
+                environment.getProperty(IEnvironment.Keys.GAMEDIR.get()).orElse(null)));
         return List.of();
     }
 
@@ -158,13 +157,17 @@ MeXinLuncher implements ITransformationService {
     // 扫描来源
 
     /** 自身输出 + mods 目录 + 原版 jar + java.class.path + 开发环境的 build 输出。 */
-    private static List<Path> collectSources(@NotNull IEnvironment environment) {
+    private static List<Path> collectSources(@NotNull IEnvironment environment, Path self) {
         Set<Path> sources = new LinkedHashSet<>();
-        try {
-            URL own = MeXinLuncher.class.getProtectionDomain().getCodeSource().getLocation();
-            sources.add(Path.of(own.toURI()));
-        } catch (Throwable t) {
-            MeXinLog.warn("定位自身输出失败：" + t);
+        if (self != null) {
+            sources.add(self);
+        } else {
+            try {
+                URL own = MeXinLuncher.class.getProtectionDomain().getCodeSource().getLocation();
+                sources.add(Path.of(own.toURI()));
+            } catch (Throwable t) {
+                MeXinLog.warn("定位自身输出失败：" + t);
+            }
         }
         environment.getProperty(IEnvironment.Keys.GAMEDIR.get()).ifPresent(gameDir -> {
             addJars(gameDir.resolve("mods"), sources);

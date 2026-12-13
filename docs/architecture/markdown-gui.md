@@ -32,4 +32,6 @@ assets/rotten_ruins/markdown/
 
 `platform/forge/client/IntroductionItemClientHandler` 在物理客户端订阅物品右键，只处理本地玩家使用介绍物品的事件，再调用同一个阅读器入口。门禁清单记录对该屏幕的侧入口依赖。
 
-CommonMark Java 和所用的三项扩展通过 ForgeGradle 的 `minecraftLibrary` 接入开发运行，通过 Jar-in-Jar 进入发布用 `-all.jar`。首次构建需从 Maven Central 缓存依赖，之后可用仓库的离线构建命令。[CommonMark Java](https://github.com/commonmark/commonmark-java) · [Forge Jar-in-Jar](https://docs.minecraftforge.net/en/fg-6.x/dependencies/jarinjar/)
+CommonMark Java 和所用的三项扩展通过 ForgeGradle 的 `minecraftLibrary` 接入开发运行，通过 Jar-in-Jar 进入发布用 `-release.jar`。首次构建需从 Maven Central 缓存依赖，之后可用仓库的离线构建命令。[CommonMark Java](https://github.com/commonmark/commonmark-java) · [Forge Jar-in-Jar](https://docs.minecraftforge.net/en/fg-6.x/dependencies/jarinjar/)
+
+发布包只内嵌这四个 CommonMark JAR。Cloth Config、GeckoLib 和 Curios 作为独立前置安装。

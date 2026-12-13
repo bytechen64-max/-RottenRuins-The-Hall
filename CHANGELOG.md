@@ -352,6 +352,14 @@
 
 ### 安装与升级
 
-- 安装 `rotten_ruins-1.1.0-all.jar`。本包使用 Minecraft 1.20.1、Forge 47.4.20 和 Java 17 构建。
-- 发布包内置 Cloth Config、GeckoLib 和 CommonMark。Curios 5.4.0 或更高的 1.20.1 Forge 版本需单独安装。
+- 安装 `rotten_ruins-1.1.0-release.jar`。本包使用 Minecraft 1.20.1、Forge 47.4.20 和 Java 17 构建。
+- 发布包内置 CommonMark 及其三项扩展。请单独安装 Minecraft 1.20.1 Forge 版的 Cloth Config 11.1.136 或以上、GeckoLib 和 Curios 5.4.0 或以上。
 - 多人游戏请将客户端与服务端一起更新至 1.1.0。
+
+## [1.1.1] - 2026-12-13
+
+### Forge 1.20.1 加载修复
+
+- 修复部分实例能正常进入游戏，但模组列表没有「腐朽之疫」、创造物品栏里也没有模组内容的问题。MeXin 现在通过 Forge 的 JAR 文件系统定位发布包，能正确处理路径中的空格和百分号。
+- 修复启动阶段只完成部分处理时跳过重试的问题。首次定位或移除扫描排除项失败后，MeXin 会在 Forge 解析游戏目录后重试，确保模组能进入正常扫描流程。
+- 升级时，用 `rotten_ruins-1.20.1-forge-1.1.1-release.jar` 替换旧版 JAR。多人游戏请同时更新客户端和服务端。
