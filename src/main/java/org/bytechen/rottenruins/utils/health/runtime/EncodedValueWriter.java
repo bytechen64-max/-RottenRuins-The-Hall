@@ -125,12 +125,23 @@ public final class EncodedValueWriter {
 
     public static boolean write(Codec codec, Reader reader, double target, Consumer<String> log) {
         if (codec == null || codec.flat.length == 0) return false;
-        char[] work = codec.flat;
-        char[] orig = work.clone();
+        char[] original = codec.flat.clone();
+        boolean committed = false;
+        try {
+            committed = probe(codec, reader, target, log, original);
+            return committed;
+        } finally {
+            if (!committed && !java.util.Arrays.equals(original, codec.flat)) {
+                restoreAll(codec, codec.flat, original);
+            }
+        }
+    }
 
+    private static boolean probe(Codec codec, Reader reader, double target, Consumer<String> log, char[] orig) {
+        char[] work = codec.flat;
         double base = safeRead(reader);
-        if (Double.isNaN(base)) return false;
-        if (hit(base, target)) return true;
+        if (!Double.isFinite(base)) return false;
+        if (base == target) return true;
 
         char[] observed = observedAlphabet(orig);
         int[] budget = {MAX_PROBES};
@@ -145,7 +156,7 @@ public final class EncodedValueWriter {
                     work[slot] = c;
                     if (!codec.applier.apply(work)) { restore(codec, work, orig, slot); continue; }
                     double v = safeRead(reader);
-                    if (hit(v, target)) {
+                    if (hit(base, v, target)) {
                         if (log != null) log.accept("单格命中：位置 " + slot + " → '" + c + "'");
                         return true;
                     }
@@ -172,7 +183,7 @@ public final class EncodedValueWriter {
 
         if (additiveSearch(codec, reader, target, base, work, orig, effects, sensitive, log)) return true;
 
-        if (pairSearch(codec, reader, target, work, orig, sensitive, observed, budget, log)) return true;
+        if (pairSearch(codec, reader, target, base, work, orig, sensitive, observed, budget, log)) return true;
 
         restoreAll(codec, work, orig);
         if (log != null) log.accept("三轮探测都没命中 " + target + "，已还原");
@@ -221,7 +232,7 @@ public final class EncodedValueWriter {
         }
         for (int i = 0; i < k; i++) work[slots.get(i)] = pick[i];
         if (!codec.applier.apply(work)) { restoreAll(codec, work, orig); return false; }
-        if (hit(safeRead(reader), target)) {
+        if (hit(base, safeRead(reader), target)) {
             if (log != null) log.accept("按位求解命中：" + describePicks(slots, pick));
             return true;
         }
@@ -249,7 +260,7 @@ public final class EncodedValueWriter {
         return false;
     }
 
-    private static boolean pairSearch(Codec codec, Reader reader, double target, char[] work, char[] orig,
+    private static boolean pairSearch(Codec codec, Reader reader, double target, double base, char[] work, char[] orig,
                                       List<Integer> sensitive, char[] observed, int[] budget,
                                       Consumer<String> log) {
         int lim = Math.min(sensitive.size(), 4);
@@ -266,7 +277,7 @@ public final class EncodedValueWriter {
                             if (budget[0]-- <= 0) return false;
                             work[s2] = c2;
                             if (!codec.applier.apply(work)) { restore(codec, work, orig, s2); continue; }
-                            if (hit(safeRead(reader), target)) {
+                            if (hit(base, safeRead(reader), target)) {
                                 if (log != null) {
                                     log.accept("双格命中：位置 " + s1 + " → '" + c1
                                             + "'，位置 " + s2 + " → '" + c2 + "'");
@@ -315,8 +326,8 @@ public final class EncodedValueWriter {
         codec.applier.apply(work);
     }
 
-    private static boolean hit(double v, double target) {
-        return !Double.isNaN(v) && Math.abs(v - target) <= EPS;
+    private static boolean hit(double base, double value, double target) {
+        return HealthValues.reached((float) base, (float) target, (float) value);
     }
 
     private static double safeRead(Reader reader) {

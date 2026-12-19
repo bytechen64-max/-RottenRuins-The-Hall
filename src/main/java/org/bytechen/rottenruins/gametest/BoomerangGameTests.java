@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
@@ -12,6 +13,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import org.bytechen.rottenruins.api.boomerang.IBoomerangItem;
+import org.bytechen.rottenruins.gameplay.boomerang.BoomerangAim;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.RegisterItem;
 import org.bytechen.rottenruins.overworld.registry.entities.projectile.BoomerangEntity;
@@ -19,6 +22,41 @@ import org.bytechen.rottenruins.overworld.registry.entities.projectile.Boomerang
 @GameTestHolder("rotten_ruins_boomerang_tests")
 @PrefixGameTestTemplate(false)
 public final class BoomerangGameTests {
+    @GameTest(template = "empty", batch = "boomerang")
+    public static void cosmicRangeAndReturn(GameTestHelper helper) {
+        Player player = player(helper);
+        player.setXRot(-90);
+        BoomerangEntity projectile = BoomerangEntity.create(helper.getLevel(), player,
+                new ItemStack(RegisterItem.COSMIC_BOOMERANG.get()));
+        Vec3 origin = projectile.position();
+        double furthest = 0;
+        for (int tick = 0; tick < 45 && !projectile.isRemoved(); tick++) {
+            projectile.tick();
+            furthest = Math.max(furthest, projectile.position().distanceTo(origin));
+        }
+        helper.assertTrue(Math.abs(furthest - 30.0D) < 1.0e-5D, "The cosmic throw must turn at 30 blocks");
+        helper.assertTrue(projectile.isRemoved() && projectile.position().distanceTo(origin) <= 0.75D,
+                "The cosmic boomerang must return after reaching its range");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "boomerang")
+    public static void cosmicImpactSetsHealthToZero(GameTestHelper helper) {
+        Player player = player(helper);
+        var cow = EntityType.COW.create(helper.getLevel());
+        cow.setPos(player.position().add(0, 0.5, 2.5));
+        cow.invulnerableTime = 20;
+        helper.getLevel().addFreshEntity(cow);
+        BoomerangEntity projectile = BoomerangEntity.create(helper.getLevel(), player,
+                new ItemStack(RegisterItem.COSMIC_BOOMERANG.get()));
+        for (int tick = 0; tick < 3 && !projectile.isReturning(); tick++) projectile.tick();
+        helper.assertTrue(projectile.isReturning() && cow.getHealth() == 0.0F && cow.isDeadOrDying(),
+                "A cosmic hit must set health to zero during hurt cooldown and turn back");
+        projectile.discard();
+        cow.discard();
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", batch = "boomerang")
     public static void survivalLaunchAndCooldown(GameTestHelper helper) {
         Player player = player(helper);
@@ -117,12 +155,93 @@ public final class BoomerangGameTests {
         BoomerangEntity projectile = BoomerangEntity.create(helper.getLevel(), player, new ItemStack(RegisterItem.HALL_BOOMERANG.get()));
         projectile.setPos(player.position().add(0, 12, 0));
         projectile.setDeltaMovement(new Vec3(0, 0.9, 0));
-        for (int i = 0; i < 16; i++) projectile.tick();
+        IBoomerangItem behavior = (IBoomerangItem) projectile.getItem().getItem();
+        int outboundTicks = behavior.outboundTicks(projectile.getItem());
+        for (int i = 0; i < outboundTicks; i++) projectile.tick();
         helper.assertTrue(projectile.isReturning(), "Unobstructed flight must turn back after outbound duration");
         player.discard();
         projectile.tick();
         helper.assertTrue(projectile.isRemoved(), "A projectile without its owner must be removed");
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "boomerang")
+    public static void returnTurnsAndCatches(GameTestHelper helper) {
+        Player player = player(helper);
+        BoomerangEntity projectile = throwWithView(helper, player, -8, 0);
+        projectile.setPos(projectile.position().add(0, 0, 9));
+        Vec3 outbound = projectile.getDeltaMovement().normalize();
+        projectile.beginReturn();
+        projectile.tick();
+        Vec3 returning = projectile.getDeltaMovement().normalize();
+        double alignment = outbound.dot(returning);
+        helper.assertTrue(alignment > 0.7D && alignment < 0.99D,
+                "The first return step must turn without reversing direction");
+        for (int i = 0; i < 32 && !projectile.isRemoved(); i++) projectile.tick();
+        helper.assertTrue(projectile.isRemoved()
+                        && projectile.position().distanceTo(player.getEyePosition().add(0, -0.15D, 0)) <= 0.75D,
+                "An unobstructed curved return must reach the catch point well before expiry");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "boomerang")
+    public static void neutralThrowFliesStraightOutAndBack(GameTestHelper helper) {
+        Player player = player(helper);
+        player.setPos(player.position().add(0, 12, 0));
+        player.setXRot(-15);
+        BoomerangEntity projectile = throwWithView(helper, player, -4, 0);
+        Vec3 origin = projectile.position();
+        Vec3 direction = projectile.getDeltaMovement().normalize();
+
+        for (int i = 0; i < 32 && !projectile.isRemoved(); i++) {
+            Vec3 before = projectile.position();
+            projectile.tick();
+            if (projectile.isRemoved()) break;
+
+            Vec3 displacement = projectile.position().subtract(before);
+            helper.assertTrue(displacement.cross(direction).lengthSqr() < 1.0e-10D,
+                    "Neutral flight must stay on the launch line, including its pitch");
+            double alongLine = displacement.dot(direction);
+            helper.assertTrue(projectile.isReturning() ? alongLine < 0 : alongLine > 0,
+                    "Neutral flight must reverse along the line immediately when return starts");
+        }
+        helper.assertTrue(projectile.isReturning() && projectile.isRemoved()
+                        && projectile.position().distanceTo(origin) <= 0.75D,
+                "Neutral flight must reach the catch point");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "boomerang")
+    public static void throwFollowsViewTurnPastThreshold(GameTestHelper helper) {
+        helper.assertTrue(outboundYawChange(helper, 179, -173) > 1, "Right turn across yaw wrap must curve right");
+        helper.assertTrue(outboundYawChange(helper, -179, 173) < -1, "Left turn across yaw wrap must curve left");
+        helper.assertTrue(Math.abs(outboundYawChange(helper, 179, -178)) < 0.01F,
+                "A small turn across yaw wrap must fly straight");
+        helper.assertTrue(Math.abs(outboundYawChange(helper, 0, -4)) < 0.01F,
+                "The threshold itself must fly straight");
+        helper.succeed();
+    }
+
+    private static float outboundYawChange(GameTestHelper helper, float previousYaw, float throwYaw) {
+        Player player = player(helper);
+        BoomerangEntity projectile = throwWithView(helper, player, previousYaw, throwYaw);
+        projectile.setPos(projectile.position().add(0, 12, 0));
+        float initialYaw = projectile.getYRot();
+        player.setYRot(previousYaw);
+        for (int i = 0; i < 5; i++) projectile.tick();
+        float change = Mth.wrapDegrees(projectile.getYRot() - initialYaw);
+        projectile.discard();
+        return change;
+    }
+
+    private static BoomerangEntity throwWithView(GameTestHelper helper, Player player, float previousYaw, float throwYaw) {
+        player.setYRot(previousYaw);
+        BoomerangAim.sample(player);
+        player.setYRot(throwYaw);
+        BoomerangEntity projectile = BoomerangEntity.create(helper.getLevel(), player,
+                new ItemStack(RegisterItem.HALL_BOOMERANG.get()));
+        BoomerangAim.clear(player.getUUID());
+        return projectile;
     }
 
     private static Player player(GameTestHelper helper) {

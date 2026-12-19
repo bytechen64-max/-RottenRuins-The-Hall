@@ -12,6 +12,10 @@ public class SoundData extends SoundDefinitionsProvider {
 
     @Override
     public void registerSounds() {
+        add(SoundEventRegistry.BLACK_FLASH.get(),
+                definition().subtitle("subtitles." + HallMod.MODID + ".black_flash")
+                        .with(sound(ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "black_flash"))));
+
         // 群系背景音乐（长音乐建议 stream 流式加载）
         add(SoundEventRegistry.BIOME_MUSIC.get(),
                 definition().with(

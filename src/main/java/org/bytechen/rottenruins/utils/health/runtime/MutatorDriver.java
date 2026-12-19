@@ -104,7 +104,7 @@ public final class MutatorDriver {
     private static Result tryCandidate(Object carrier, int slot, Health health, MutatorFinder.Candidate c, float target,
                                        Consumer<String> log, Verdict out) {
         float before = health.read();
-        if (Float.isNaN(before)) return null;
+        if (!Float.isFinite(before)) return null;
 
         for (Attempt a : attemptsFor(c, before, target)) {
             float now = health.read();
@@ -114,13 +114,13 @@ public final class MutatorDriver {
             }
 
             InvokeResult inv = invoke(carrier, slot, c, a.arg(), log);
-            if (!inv.ok) {
-                out.kind = Kind.THREW;
-                continue;
-            }
             float after = health.read();
-            if (Float.isNaN(after)) continue;
-            if (Math.abs(after - now) < EPS) {
+            if (!Float.isFinite(after)) return null;
+            if (after == now) {
+                if (!inv.ok) {
+                    out.kind = Kind.THREW;
+                    continue;
+                }
                 out.kind = inv.rejected ? Kind.REJECTED : Kind.NO_EFFECT;
                 if (log != null) {
                     log.accept("原语无效果（" + a.mode() + "）：" + c.display() + "(" + a.arg() + ")"
@@ -131,12 +131,12 @@ public final class MutatorDriver {
             }
 
             String method = c.display();
-            if (Math.abs(after - target) <= EPS) {
+            if (HealthValues.reached(now, target, after)) {
                 if (log != null) log.accept("原语命中（" + a.mode() + "）：" + method + "(" + a.arg() + ") → " + after);
                 return new Result(true, false, method, a.mode(), before, after, target);
             }
             boolean down = target < now;
-            boolean movedRight = down ? after < now - EPS : after > now + EPS;
+            boolean movedRight = down ? after < now : after > now;
             if (movedRight) {
                 float change = Math.abs(after - now);
                 float wanted = Math.abs(target - now);
@@ -147,7 +147,8 @@ public final class MutatorDriver {
                                 + now + " → " + after + "，请求的跨度只有 " + wanted
                                 + " —— 像是重载/表示不匹配，换下一个候选");
                     }
-                    return null;
+                    if (restore(carrier, slot, health, c, now, log)) return null;
+                    return new Result(false, false, method, a.mode() + "/overshoot", before, after, target);
                 }
                 if (log != null) {
                     log.accept("原语部分生效（" + a.mode() + "）：" + c.display() + "(" + a.arg() + ") "

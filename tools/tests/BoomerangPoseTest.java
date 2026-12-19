@@ -19,12 +19,15 @@ public final class BoomerangPoseTest {
             for (Vector3f direction : new Vector3f[] {new Vector3f(0, 0, 1), new Vector3f(1, .4F, -1),
                     new Vector3f(0, 1, 0), new Vector3f(0, -1, 0)}) {
                 Vector3f forward = new Vector3f(direction).normalize();
-                Vector3f up = Math.abs(forward.y) > .98F ? new Vector3f(0, 0, 1) : new Vector3f(0, 1, 0);
-                Vector3f expectedNormal = new Vector3f(forward).cross(up).normalize().cross(forward).normalize();
+                float yaw = (float) Math.toDegrees(Math.atan2(-forward.x, forward.z));
+                float pitch = (float) Math.toDegrees(Math.atan2(-forward.y, Math.hypot(forward.x, forward.z)));
+                float radians = (float) Math.toRadians(yaw);
+                Vector3f expectedNormal = new Vector3f(-(float) Math.cos(radians), 0, -(float) Math.sin(radians))
+                        .cross(forward).normalize();
                 for (long seed : new long[] {0, -1, 0x123456789ABCDEFL}) {
                     Vector3f lastNormal = null;
                     for (float age = 0; age < 30; age += .25F) {
-                        var rotation = BoomerangPose.rotation(profile, direction, age, seed);
+                        var rotation = BoomerangPose.rotation(profile, yaw, pitch, 0, age, seed);
                         var n = profile.normal();
                         Vector3f normal = rotation.transform(new Vector3f((float)n.x(), (float)n.y(), (float)n.z()));
                         check(normal.isFinite() && normal.dot(expectedNormal) > .97F,
@@ -38,6 +41,13 @@ public final class BoomerangPoseTest {
                     }
                 }
             }
+            var n = profile.normal();
+            Vector3f normal = new Vector3f((float) n.x(), (float) n.y(), (float) n.z());
+            Vector3f before = BoomerangPose.rotation(profile, 179.9F, -78.4F, 14, 10, 0)
+                    .transform(new Vector3f(normal));
+            Vector3f after = BoomerangPose.rotation(profile, -179.9F, -78.6F, 14, 10, 0)
+                    .transform(new Vector3f(normal));
+            check(before.distance(after) < .01F, "Banked pose must stay continuous across yaw wrap and steep pitch");
         }
         System.out.println("BoomerangPoseTest passed: rotated flat models, sword compatibility, vertical flight, stable spin, display cancellation");
     }

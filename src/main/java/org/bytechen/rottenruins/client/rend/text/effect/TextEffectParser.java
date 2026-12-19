@@ -29,9 +29,7 @@ public final class TextEffectParser {
             if (index < 0) return false;
             int close = findMarkerEnd(text, index + 2);
             if (close > 0) {
-                String body = text.substring(index + 2, close);
-                String namespace = TextEffectIds.NAMESPACE + ":";
-                if (body.startsWith(namespace) || body.equals("/") || body.startsWith("/")) {
+                if (text.startsWith(TextEffectIds.OPEN_PREFIX, index) || text.startsWith("/", index + 2)) {
                     return true;
                 }
             }

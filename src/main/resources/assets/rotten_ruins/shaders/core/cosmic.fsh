@@ -339,6 +339,13 @@ void main(void) {
         col = vec4(mix(vec3(0.01,0.005,0.03), vec3(0.03,0.012,0.08), depthFade), 1.0);
         col.rgb += getRichNebula(fPos, time);
         col.rgb += getAurora(fPos, time)*0.5;
+    } else if (useType == 19) {
+        vec2 uv = (texCoord0 - maskUvMin) / max(maskUvSize, vec2(1.0e-6));
+        float cloud = fbm6(vec3(uv * 4.6, time * 0.003));
+        float ribbon = exp(-6.0 * abs(uv.y - uv.x + 0.8 * (cloud - 0.5)));
+        vec3 blue = mix(vec3(0.005, 0.018, 0.12), vec3(0.025, 0.24, 0.69),
+                        smoothstep(0.25, 0.76, cloud));
+        col = vec4(blue + vec3(0.08, 0.32, 0.39) * ribbon, 1.0);
     } else if (useType == 16) {
         // PINK_BLUE_DUAL — 灰黑底
         col = vec4(0.035, 0.028, 0.04, 1.0);
@@ -461,6 +468,10 @@ void main(void) {
                 starC=vec3(0.7+rand2*0.3, 0.5+rand1*0.3, 0.8+rand3*0.2);
                 starC*=twinkle*(0.8+distFade*0.4)*1.1;
                 starC+=vec3(0.1,0.04,0.2)*(1.0-distFade)*0.25;
+            } else if (useType == 19) {
+                starC = mix(vec3(0.32, 0.73, 1.0), vec3(0.96, 1.0, 1.0),
+                            smoothstep(0.28, 0.91, tcol.r));
+                starC *= (0.55 + 0.65 * twinkle) * (0.65 + 0.55 * distFade);
             } else if (useType == 16) {
                 // PINK_BLUE — 粉蓝双色
                 float ch=fract(rand1*0.37+rand2*0.53);

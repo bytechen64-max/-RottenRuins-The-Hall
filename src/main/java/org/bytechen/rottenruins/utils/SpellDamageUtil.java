@@ -17,6 +17,10 @@ import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import org.bytechen.rottenruins.api.magic.MagicDamageEvent;
 import org.bytechen.rottenruins.utils.entity.DirectHealth;
+import org.bytechen.rottenruins.utils.entity.HealthAccess;
+import org.bytechen.rottenruins.utils.entity.SetHealthDieUnti;
+import org.bytechen.rottenruins.utils.health.runtime.HealthController;
+import org.bytechen.rottenruins.utils.health.runtime.HealthValues;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -133,7 +137,7 @@ public final class SpellDamageUtil {
             return false;
         }
         amount = magic.getAmount();
-        if (amount <= 0f) {
+        if (!Float.isFinite(amount) || amount <= 0f) {
             return false;
         }
 
@@ -142,23 +146,43 @@ public final class SpellDamageUtil {
             return false;
         }
         amount = hurtEvent.getAmount();
-        if (amount <= 0f) {
+        if (!Float.isFinite(amount) || amount <= 0f) {
             return false;
         }
         LivingDamageEvent damageEvent = new LivingDamageEvent(target, source, amount);
-        MinecraftForge.EVENT_BUS.post(damageEvent);
+        if (useHealthWrite) {
+            LivingDamageEvent previous = DIRECT_PRE_DAMAGE.get();
+            DIRECT_PRE_DAMAGE.set(damageEvent);
+            try {
+                MinecraftForge.EVENT_BUS.post(damageEvent);
+            } finally {
+                if (previous == null) DIRECT_PRE_DAMAGE.remove();
+                else DIRECT_PRE_DAMAGE.set(previous);
+            }
+        } else {
+            MinecraftForge.EVENT_BUS.post(damageEvent);
+        }
         amount = damageEvent.getAmount();
-        if (amount <= 0f) {
+        if (!Float.isFinite(amount) || amount <= 0f) {
             return false;
         }
 
         float applied;
         if (useHealthWrite) {
-            float before = target.getHealth();
-            float after = before - amount;   // 不钳制：允许 <= 0，避免浮点残值打不死
-            DirectHealth.setHealth(target, after);
-            applied = amount;
-            if (after <= 0f) {
+            float before = HealthAccess.read(target);
+            if (!Float.isFinite(before)) {
+                damageEvent.setAmount(0.0F);
+                return false;
+            }
+            float after = (float) Math.max(-Float.MAX_VALUE, (double) before - amount);
+            LivingEntity attacker = !damageEvent.isCanceled() && source.getEntity() instanceof LivingEntity living
+                    ? living : null;
+            HealthController.Outcome result = SetHealthDieUnti.applyDamage(
+                    target, attacker, source, after, !damageEvent.isCanceled());
+            applied = HealthValues.damage(result.before(), result.after());
+            damageEvent.setAmount(applied);
+            if (applied > 0.0F && HealthValues.lethal(result.after()) && !HealthAccess.deathStarted(target)
+                    && !result.strategy().startsWith("NATIVE_HURT ")) {
                 finishOff(target, source);
             }
         } else {
@@ -170,6 +194,12 @@ public final class SpellDamageUtil {
 
         MinecraftForge.EVENT_BUS.post(new MagicDamageEvent.Post(caster, spell, target, source, applied));
         return true;
+    }
+
+    private static final ThreadLocal<LivingDamageEvent> DIRECT_PRE_DAMAGE = new ThreadLocal<>();
+
+    public static boolean isDirectPreDamage(LivingDamageEvent event) {
+        return DIRECT_PRE_DAMAGE.get() == event;
     }
 
     private static float vanillaApply(@NotNull LivingEntity target, @NotNull DamageSource source, float amount) {

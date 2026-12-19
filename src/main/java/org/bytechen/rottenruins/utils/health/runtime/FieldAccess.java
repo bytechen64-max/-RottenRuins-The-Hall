@@ -10,8 +10,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class FieldAccess {
 
-    private static final Map<String, VarHandle> HANDLES = new ConcurrentHashMap<>();
-    private static final Map<String, Long> OFFSETS = new ConcurrentHashMap<>();
+    private static final Map<Field, VarHandle> HANDLES = new ConcurrentHashMap<>();
+    private static final Map<Field, Long> OFFSETS = new ConcurrentHashMap<>();
 
     private FieldAccess() {}
 
@@ -25,12 +25,16 @@ public final class FieldAccess {
                 try {
                     long off = offsetOf(f, target == null);
                     Object base = target == null ? UnsafeSupport.staticFieldBase(f) : target;
-                    switch (desc == null ? "F" : desc) {
+                    switch (Type.getDescriptor(f.getType())) {
                         case "F": return UnsafeSupport.getFloat(base, off);
                         case "D": return UnsafeSupport.getDouble(base, off);
                         case "I": return UnsafeSupport.getInt(base, off);
                         case "J": return UnsafeSupport.getLong(base, off);
-                        default: return UnsafeSupport.getInt(base, off);
+                        case "S": return UnsafeSupport.getShort(base, off);
+                        case "B": return UnsafeSupport.getByte(base, off);
+                        case "C": return (char) UnsafeSupport.getShort(base, off);
+                        case "Z": return UnsafeSupport.getByte(base, off) != 0;
+                        default: return UnsafeSupport.getObject(base, off);
                     }
                 } catch (Throwable ignored) {
                 }
@@ -80,14 +84,14 @@ public final class FieldAccess {
     private static boolean writeVarHandle(Field f, Class<?> owner, String name, String type,
                                           Object target, boolean statik, double value) {
         try {
-            String key = owner.getName() + '#' + name + ':' + type + (statik ? ":static" : "");
-            VarHandle vh = HANDLES.get(key);
+            VarHandle vh = HANDLES.get(f);
             if (vh == null) {
-                Class<?> fieldType = MemberResolver.typeOf(type, owner.getClassLoader());
+                Class<?> fieldType = f.getType();
+                owner = f.getDeclaringClass();
                 MethodHandles.Lookup lk = MethodHandles.privateLookupIn(owner, MethodHandles.lookup());
                 vh = statik ? lk.findStaticVarHandle(owner, name, fieldType)
                             : lk.findVarHandle(owner, name, fieldType);
-                HANDLES.put(key, vh);
+                HANDLES.put(f, vh);
             }
             Object boxed = box(type, value);
             vh.set(statik ? null : target, boxed);
@@ -120,12 +124,36 @@ public final class FieldAccess {
     }
 
     private static long offsetOf(Field f, boolean statik) {
-        String key = f.getDeclaringClass().getName() + '#' + f.getName() + (statik ? ":static" : "");
-        Long cached = OFFSETS.get(key);
+        Long cached = OFFSETS.get(f);
         if (cached != null) return cached;
         long off = statik ? UnsafeSupport.staticFieldOffset(f) : UnsafeSupport.objectFieldOffset(f);
-        OFFSETS.put(key, off);
+        OFFSETS.put(f, off);
         return off;
+    }
+
+    static boolean restore(Class<?> owner, String name, String desc, Object receiver, Object previous) {
+        if (java.util.Objects.equals(previous, read(owner, name, desc, receiver))) return true;
+        Field field = MemberResolver.findField(owner, name, desc);
+        if (field == null) return false;
+        try {
+            field.setAccessible(true);
+            field.set(receiver, previous);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            if (previous instanceof Long exact && UnsafeSupport.available()) {
+                try {
+                    boolean statik = java.lang.reflect.Modifier.isStatic(field.getModifiers());
+                    Object base = statik ? UnsafeSupport.staticFieldBase(field) : receiver;
+                    UnsafeSupport.putLong(base, offsetOf(field, statik), exact);
+                    return true;
+                } catch (RuntimeException unavailable) {
+                    return false;
+                }
+            }
+            double value = previous instanceof Number n ? n.doubleValue()
+                    : previous instanceof Character c ? c : Boolean.TRUE.equals(previous) ? 1 : 0;
+            return previous != null && write(owner, name, desc, receiver, value, AccessStrength.UNSAFE);
+        }
     }
 
     public static Object box(String type, double value) {

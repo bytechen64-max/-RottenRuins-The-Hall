@@ -43,6 +43,14 @@ public final class TextEffectIds {
     public static final String SHAKE = "shake";
     public static final String WAVE = "wave";
     public static final String GLITCH = "glitch";
+    public static final String CROWN = "crown";
+    public static final String EMBER = "ember";
+    public static final String FROST = "frost";
+    public static final String ECLIPSE = "eclipse";
+    public static final String TIDE = "tide";
+    public static final String RIFT = "rift";
+    public static final String VENOM = "venom";
+    public static final String ASTRAL = "astral";
     public static final String RESET = "reset";
 
     // ── 默认调色板（王庭主题）─────────────────────────────────────

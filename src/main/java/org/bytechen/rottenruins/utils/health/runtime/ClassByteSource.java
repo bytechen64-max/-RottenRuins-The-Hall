@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ClassByteSource implements ClassResolver {
 
     private final ClassLoader loader;
+    private final Map<Class<?>, ClassNode> liveCache = new ConcurrentHashMap<>();
     private final Map<String, ClassNode> cache = new ConcurrentHashMap<>();
 
     public ClassByteSource(ClassLoader loader) {
@@ -34,6 +35,29 @@ public final class ClassByteSource implements ClassResolver {
         }
         if (node != null) cache.put(internalName, node);
         return node;
+    }
+
+    ClassNode findLive(Class<?> type) {
+        ClassNode cached = liveCache.get(type);
+        if (cached != null) return cached;
+        String name = BytecodeTarget.internalNameOf(type);
+        try {
+            HealthBytecode snapshot = type.getDeclaredAnnotation(HealthBytecode.class);
+            if (snapshot != null && snapshot.value().length() <= 48_000) {
+                byte[] bytes = java.util.Base64.getDecoder().decode(snapshot.value());
+                ClassNode node = parse(new java.io.ByteArrayInputStream(bytes));
+                if (node != null && name.equals(node.name)) {
+                    cache.put(name, node);
+                    liveCache.put(type, node);
+                    return node;
+                }
+            }
+        } catch (RuntimeException | LinkageError | java.lang.annotation.AnnotationFormatError ignored) {
+            // Raw class resources are also available when MeXin is disabled.
+        }
+        ClassNode resource = find(name);
+        if (resource != null) liveCache.put(type, resource);
+        return resource;
     }
 
     private static ClassNode parse(InputStream in) {

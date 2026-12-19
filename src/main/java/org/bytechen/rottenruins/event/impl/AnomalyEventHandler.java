@@ -3,6 +3,7 @@ package org.bytechen.rottenruins.event.impl;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.gameplay.anomaly.AnomalyEngine;
 import org.bytechen.rottenruins.platform.forge.anomaly.ForgeAnomalyServices;
+import org.bytechen.rottenruins.utils.entity.SetHealthDieUnti;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -34,7 +35,7 @@ public final class AnomalyEventHandler {
     // Capture first, settle after vanilla damage and every event listener have finished.
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onLivingDamage(LivingDamageEvent event) {
-        ForgeAnomalyServices.enqueue(event);
+        if (!SetHealthDieUnti.isNativeFallback(event.getEntity())) ForgeAnomalyServices.enqueue(event);
     }
 
     @SubscribeEvent

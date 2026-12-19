@@ -4,8 +4,6 @@ public final class RevertWatch {
 
     public static final int STABLE_TICKS_REQUIRED = 3;
 
-    private static final float EPS = 0.005f;
-
     private RevertWatch() {}
 
     public static final class State {
@@ -42,17 +40,18 @@ public final class RevertWatch {
     public record Decision(Action action, String note) {}
 
     public static Decision step(State s, float now) {
-        if (Float.isNaN(now)) return new Decision(Action.FORGET, null);
+        if (!Float.isFinite(now)) return new Decision(Action.FORGET, null);
 
-        if (Math.abs(now - s.target) < EPS) {
+        if (HealthValues.reached(s.revertValue, s.target, now)) {
             if (++s.stableTicks >= STABLE_TICKS_REQUIRED) return new Decision(Action.DONE, null);
             return new Decision(Action.STABLE_WAIT, null);
         }
         s.stableTicks = 0;
 
-        boolean backToBefore = Math.abs(now - s.revertValue) < EPS;
-        boolean pulledBack = !backToBefore
-                && Math.abs(now - s.revertValue) < Math.abs(s.target - s.revertValue);
+        boolean backToBefore = now == s.revertValue;
+        boolean pulledBack = !backToBefore && (s.target < s.revertValue
+                ? now > s.target && now < s.revertValue
+                : now < s.target && now > s.revertValue);
 
         String note = null;
         if (pulledBack && !s.reportedPullback) {

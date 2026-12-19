@@ -1,42 +1,28 @@
 package org.bytechen.rottenruins.client.gui;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import org.bytechen.rottenruins.api.text.TextEffectIds;
 import org.bytechen.rottenruins.api.text.TextEffectText;
+import org.bytechen.rottenruins.client.rend.SplendidingShaders;
 import org.bytechen.rottenruins.client.rend.text.effect.TextEffectSettings;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 import java.util.Locale;
 
-/**
- * § 文本特效预览屏 —— {@code /rrsfx screen} 打开：把 8 种效果并排画在同一屏上、每帧重绘，
- * 用"哪几行在动"定位链路断在哪一环（全不动 = 钩子没接管；只有颜色类动 = 位移层没通）。
- * 自绘而非原版控件：每行要画的是带标记的字符串本身，且需要固定两列、悬停高亮与逐帧重绘。
- */
+/** /rrsfx screen 默认展示字形预设，保留原有的基础效果页。 */
 @OnlyIn(Dist.CLIENT)
 public final class TextEffectPreviewScreen extends Screen {
 
-
-
-
-    private static final int ROWS_TOP = 45;
-
-    /** 行高：9px 字高 + 4px 行距；8 行共 104px。 */
-    private static final int ROW_HEIGHT = 13;
-
-
+    private static final int ROWS_TOP = 62;
+    private static final int ROW_HEIGHT = 16;
     private static final int HINT_BOTTOM_GAP = 30;
-
-
     private static final int PANEL_MARGIN = 8;
-
-    /** 内容区最大宽度：再宽只是留白变多，样本本身不需要那么长。 */
-
-    /** 面板比样本区每边多出的像素：位移效果可能让字形超出 1~2px，留出来才不会贴到边框。 */
     private static final int PANEL_PADDING = 6;
 
     /** 刻意选长句：渐变要够长才看得出过渡，抖动/波浪要够多字才看得出相邻字的相位差。 */
@@ -50,13 +36,50 @@ public final class TextEffectPreviewScreen extends Screen {
     /** 一行样本：label 是自己拼的 [rrs:xxx] 外观串，sample 是 TextEffectText 生成的真实标记文本。 */
     private record Row(String label, String sample) {}
 
-    /** 8 行样本：内容不随运行时配置变化，开屏时构建一次即可。 */
-    private final List<Row> rows;
+    private final List<Row> presets = List.of(
+            preset(TextEffectIds.CROWN, "王庭鎏金", "当第七顶王冠坠入尘土"),
+            preset(TextEffectIds.EMBER, "焚骨余烬", "灰烬中仍有一颗心在燃烧"),
+            preset(TextEffectIds.FROST, "永冬霜棱", "冰封之海下传来钟声"),
+            preset(TextEffectIds.ECLIPSE, "赤环日蚀", "黑日升起，群鸦噤声"),
+            preset(TextEffectIds.TIDE, "深海幽潮", "沉没的祭坛随月潮苏醒"),
+            preset(TextEffectIds.RIFT, "断界错频", "裂隙  SIGNAL LOST"),
+            preset(TextEffectIds.VENOM, "腐疫垂涎", "孢子在你的血管里生根"),
+            preset(TextEffectIds.ASTRAL, "星轨幻梦", "群星在梦境的彼端重逢"));
+    private final List<Row> basics = buildRows();
+    private List<Row> rows = presets;
+    private Button presetTab;
+    private Button basicTab;
+
+    private static Row preset(String id, String name, String text) {
+        return new Row(label(id), TextEffectText.preset(name + "  " + text, id));
+    }
 
     public TextEffectPreviewScreen() {
-        // 标题的 lang 值自带 §[rrs:grad:…] 标记，本身就是第 0 号样本 —— 标题不动就说明钩子没生效。
         super(Component.translatable("rotten_ruins.gui.textfx.title"));
-        this.rows = buildRows();
+    }
+
+    @Override
+    protected void init() {
+        presetTab = addRenderableWidget(Button.builder(Component.literal("01   字形预设"), b -> select(presets))
+                .bounds(width / 2 - 102, 34, 100, 18).build());
+        basicTab = addRenderableWidget(Button.builder(Component.literal("02   基础效果"), b -> select(basics))
+                .bounds(width / 2 + 2, 34, 100, 18).build());
+        select(rows);
+    }
+
+    private void select(List<Row> page) {
+        rows = page;
+        presetTab.active = rows != presets;
+        basicTab.active = rows != basics;
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT) {
+            select(rows == presets ? basics : presets);
+            return true;
+        }
+        return super.keyPressed(key, scanCode, modifiers);
     }
 
     /** 最后一行演示效果叠加：颜色类与位移类 span 在解析计划里是两条独立通道，shake 包 gradient 可同时生效。 */
@@ -92,13 +115,13 @@ public final class TextEffectPreviewScreen extends Screen {
         int panelTop = ROWS_TOP - PANEL_PADDING;
         int panelBottom = ROWS_TOP + this.rows.size() * ROW_HEIGHT + 4;
         guiGraphics.fill(leftX - PANEL_PADDING, panelTop,
-                leftX + contentW + PANEL_PADDING, panelBottom, 0x66000000);
+                leftX + contentW + PANEL_PADDING, panelBottom, 0xD810101A);
         guiGraphics.renderOutline(leftX - PANEL_PADDING, panelTop,
-                contentW + PANEL_PADDING * 2, panelBottom - panelTop, 0x33FFFFFF);
+                contentW + PANEL_PADDING * 2, panelBottom - panelTop, 0x665D5874);
 
         guiGraphics.drawCenteredString(this.font, this.title, centerX, 10, 0xFFFFFF);
         guiGraphics.drawCenteredString(this.font, Component.literal(engineLine()), centerX, 21, 0xFFFFFF);
-        guiGraphics.drawCenteredString(this.font, Component.literal(paletteLine()), centerX, 31, 0xFFFFFF);
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         int labelX = leftX + 2;
         int sampleX = leftX + 108;
@@ -120,6 +143,17 @@ public final class TextEffectPreviewScreen extends Screen {
             guiGraphics.drawString(this.font, Component.literal(row.sample()), sampleX, rowY, 0xFFFFFF, true);
         }
 
+        // 高分辨率下放大悬停行，方便查看字内的渐变和描边。
+        if (height >= 276) {
+            String sample = rows.get(Math.max(0, hoveredRow)).sample();
+            float scale = Math.min(3F, (width - 32F) / Math.max(1, font.width(sample)));
+            guiGraphics.pose().pushPose();
+            guiGraphics.pose().translate(centerX, (panelBottom + height - HINT_BOTTOM_GAP) * 0.5F - 4F * scale, 0);
+            guiGraphics.pose().scale(scale, scale, 1);
+            guiGraphics.drawCenteredString(font, sample, 0, 0, 0xFFFFFF);
+            guiGraphics.pose().popPose();
+        }
+
         guiGraphics.drawCenteredString(this.font,
                 Component.translatable("rotten_ruins.gui.textfx.hint"),
                 centerX, this.height - HINT_BOTTOM_GAP, 0xAAAAAA);
@@ -129,16 +163,11 @@ public final class TextEffectPreviewScreen extends Screen {
 
     /** 引擎状态行（总开关 / 钩子旁路 / 时间源 / 每帧动画字形预算）；每帧重建而不缓存，/rrsfx on|off 才能即时反映。 */
     private static String engineLine() {
-        return "§8engine " + onOff(TextEffectSettings.enabled())
-                + "§8 · hooks " + onOff(TextEffectSettings.hooksEnabled())
-                + "§8 · clock " + (TextEffectSettings.useGameTime() ? "§7GAME" : "§7WALL")
-                + "§8 · glyphs §f" + TextEffectSettings.maxAnimatedGlyphs();
-    }
-
-    /** 调色板行：顺便演示 {@link TextEffectText#hex(int)} 的输出格式（{@code #RRGGBB}）。 */
-    private static String paletteLine() {
-        return "§8palette " + TextEffectText.hex(GRAD_FROM) + "§8→" + TextEffectText.hex(GRAD_TO)
-                + "§8 · pale " + TextEffectText.hex(PALE);
+        return "§7FX " + onOff(TextEffectSettings.enabled())
+                + "§7 · hooks " + onOff(TextEffectSettings.hooksEnabled())
+                + "§7 · GLSL " + (SplendidingShaders.glyphFinishShader == null ? "§6N/A" : "§aOK")
+                + "§7 · " + (TextEffectSettings.useGameTime() ? "GAME" : "WALL")
+                + " · glyphs §f" + TextEffectSettings.maxAnimatedGlyphs();
     }
 
     /** 底部运行时状态：ON/OFF + 全局强度/速度倍率（与 {@code /rrsfx off} 对照时看这一行）。 */

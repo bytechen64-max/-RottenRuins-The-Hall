@@ -237,6 +237,7 @@ client-forge | client/rend/gui/CollapsarBossBar.java -> net.minecraftforge.fml.c
 client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.api.distmarker.Dist
 client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.api.distmarker.OnlyIn
 client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.client.event.RenderGuiOverlayEvent
+client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.client.event.RenderLevelStageEvent
 client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.client.gui.overlay.VanillaGuiOverlay
 client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.event.TickEvent
 client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.event.level.LevelEvent
@@ -305,6 +306,8 @@ common-client | event/ClientEventHelpers.java -> org.bytechen.rottenruins.client
 common-client | event/ClientEventHelpers.java -> org.bytechen.rottenruins.client.entity.layer.CorruptionPlayerLayer
 common-client | event/ClientEventHelpers.java -> org.bytechen.rottenruins.client.entity.layer.GlowLayer
 common-client | event/ClientEventHelpers.java -> org.bytechen.rottenruins.client.entity.model.GeoBaseModel
+# Dist.CLIENT mod setup registers the worn badge with the Curios client renderer registry.
+common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.CollapsarBadgeRenderer
 common-client | event/ClientModEventHandler.java -> net.minecraft.client.gui.screens.MenuScreens
 common-client | event/ClientModEventHandler.java -> net.minecraft.client.renderer.ItemBlockRenderTypes
 common-client | event/ClientModEventHandler.java -> net.minecraft.client.renderer.RenderType
@@ -491,6 +494,18 @@ common-client | mixin/TextEffectStringDecomposerMixin.java -> org.bytechen.rotte
 common-client | mixin/TextEffectStringDecomposerMixin.java -> org.bytechen.rottenruins.client.rend.text.effect.TextEffectDetector
 common-client | mixin/TextEffectStringDecomposerMixin.java -> org.bytechen.rottenruins.client.rend.text.effect.TextEffectSettings
 common-client | mixin/TextEffectStringDecomposerMixin.java -> org.bytechen.rottenruins.client.rend.text.effect.TextEffectStats
+# § 字形预设仅由 rotten_ruins.mixins.json 的 client 段接入。Font 绘制时借用当前字形与顶点缓冲，
+# Forge 的 VertexConsumerWrapper 只在客户端包装单个字形，公共文本 API 仍只构造字符串。
+# 仅上述客户端 Font 钩子在 NORMAL 模式选择字体渲染层及其顶点编码器。着色器通过既有客户端 MOD 总线注册。
+common-client | mixin/TextEffectStringRenderOutputMixin.java -> net.minecraft.client.gui.Font
+common-client | mixin/TextEffectStringRenderOutputMixin.java -> net.minecraft.client.renderer.RenderType
+common-client | mixin/TextEffectStringRenderOutputMixin.java -> org.bytechen.rottenruins.client.rend.text.effect.GlyphShaderType
+common-client | mixin/TextEffectStringRenderOutputMixin.java -> org.bytechen.rottenruins.client.rend.text.effect.GlyphShaderVertices
+client-forge | client/rend/text/effect/GlyphShaderVertices.java -> net.minecraftforge.client.model.pipeline.VertexConsumerWrapper
+client-forge | client/rend/text/effect/GlyphFinishRenderer.java -> net.minecraftforge.client.model.pipeline.VertexConsumerWrapper
+common-client | mixin/TextEffectStringRenderOutputMixin.java -> com.mojang.blaze3d.vertex.VertexConsumer
+common-client | mixin/TextEffectStringRenderOutputMixin.java -> net.minecraft.client.gui.font.glyphs.BakedGlyph
+common-client | mixin/TextEffectStringRenderOutputMixin.java -> org.bytechen.rottenruins.client.rend.text.effect.GlyphFinishRenderer
 common-client | mixin/TextEffectStringRenderOutputMixin.java -> org.bytechen.rottenruins.client.rend.text.effect.GlyphEffectSink
 common-client | mixin/TextEffectStringRenderOutputMixin.java -> org.bytechen.rottenruins.client.rend.text.effect.GlyphEffectState
 common-client | mixin/accessor/AccessorAbstractContainerScreen.java -> net.minecraft.client.gui.screens.inventory.AbstractContainerScreen

@@ -222,59 +222,37 @@ public final class Recoder {
         float before = health.read();
         if (Float.isNaN(before)) return null;
 
+        Object template = null;
+        boolean attempted = false;
+        boolean committed = false;
         try {
-            Object template = container.get(key);
+            template = container.get(key);
             if (template == null || !r.valueType.isInstance(template)) return null;
-
-            Object encoded;
-            try {
-                r.encoder.setAccessible(true);
-                encoded = r.encoder.invoke(null, coerce(target, r.encoder.getParameterTypes()[0]));
-            } catch (Throwable t) {
-                if (log != null) log.accept("编码 " + target + " 失败：" + t);
-                return null;
-            }
+            r.encoder.setAccessible(true);
+            Object encoded = r.encoder.invoke(null, coerce(target, r.encoder.getParameterTypes()[0]));
             if (encoded == null) return null;
-
             float preview = decode(r.decoder, r.slots.get(r.targetSlot), null, encoded);
-            if (Float.isNaN(preview) || Math.abs(preview - target) > 0.01f) {
-                if (log != null) {
-                    log.accept("目标 " + target + " 表示不出来（编码器有损：解回来是 " + preview + "），已跳过、未改数据");
-                }
-                return null;
-            }
+            if (!HealthValues.reached(before, target, preview)) return null;
 
             Object rebuilt = build(r, template, r.targetSlot, encoded);
-            if (!container.put(key, rebuilt)) {
-                if (log != null) log.accept("重建值写不进容器");
-                return null;
-            }
-
+            attempted = true;
+            if (!container.put(key, rebuilt)) return null;
             float after = health.read();
-            if (!Float.isNaN(after) && Math.abs(after - target) <= EPS) {
-                if (log != null) log.accept("重建命中：" + before + " → " + after + "（目标 " + target + "）");
-                return new Result(true, before, after, target, r.describe());
-            }
-
-            restore(container, key, r, template, health, log, after);
+            if (!HealthValues.reached(before, target, after)) return null;
+            committed = true;
+            if (log != null) log.accept("Recode wrote " + before + " -> " + after);
+            return new Result(true, before, after, target, r.describe());
+        } catch (Throwable failure) {
+            if (log != null) log.accept("Recode failed: " + failure);
             return null;
-        } catch (Throwable t) {
-            if (log != null) log.accept("重建失败：" + t);
-            return null;
-        }
-    }
-
-    private static void restore(Container container, Object key, Recipe r, Object template, Health health,
-                                Consumer<String> log, float observed) {
-        try {
-            Object back = build(r, template, -1, null);
-            container.put(key, back);
-            float now = health.read();
-            if (log != null) {
-                log.accept("重建后读数是 " + observed + "（目标不符），已还原为 " + now);
+        } finally {
+            if (attempted && !committed) {
+                try {
+                    if (!container.put(key, template) && log != null) log.accept("Recode rollback rejected");
+                } catch (RuntimeException | LinkageError failure) {
+                    if (log != null) log.accept("Recode rollback failed: " + failure);
+                }
             }
-        } catch (Throwable t) {
-            if (log != null) log.accept("还原失败：" + t);
         }
     }
 

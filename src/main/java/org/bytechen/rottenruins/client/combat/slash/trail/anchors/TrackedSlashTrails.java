@@ -196,7 +196,8 @@ public final class TrackedSlashTrails {
             var shader=SlashTrailShaders.shader;var e=state.effect;
             shader.safeGetUniform("TrailTime").set((float)((now%24000)/20));
             shader.safeGetUniform("TrailShape").set(e.coreWidth(),e.fill(),e.glow(),e.noise());
-            shader.safeGetUniform("TrailStyle").set(e.brightness(),e.flowSpeed(),e.tailPower(),0);
+            float front = (float) Math.max(0, Math.min(1, (now-state.cutStart) / Math.max(.001, state.cutEnd-state.cutStart)));
+            shader.safeGetUniform("TrailStyle").set(e.brightness(),e.flowSpeed(),e.tailPower(),front);
         }
         VertexConsumer vertices=BUFFERS.getBuffer(material.renderer().equals(SlashTrail.SHADER)?SlashTrailRenderType.shader():SlashTrailRenderType.texture(material.texture()));
         int color=material.color();float r=((color>>16)&255)/255F,g=((color>>8)&255)/255F,b=(color&255)/255F,opacity=(color>>>24)/255F*state.effect.opacity();
@@ -236,7 +237,7 @@ public final class TrackedSlashTrails {
             Vector3f velocity=new Vector3f((float)(tip.x()-old.x()),(float)(tip.y()-old.y()),(float)(tip.z()-old.z()));
             if(velocity.lengthSquared()>1e-8)velocity.normalize().mul(.025F);
             Vector3f center=new Vector3f((float)(root.x()+(tip.x()-root.x())*along),(float)(root.y()+(tip.y()-root.y())*along),(float)(root.z()+(tip.z()-root.z())*along)).fma((float)age,velocity);
-            center.y+=(float)(age*.006);float size=(.012F+(hash%7)*.002F)*(1-(float)(age/life)*.6F);
+            center.y+=(float)(age*.006);float size=(.022F+(hash%7)*.0035F)*(1-(float)(age/life)*.6F);
             Vector3f right=new Vector3f(size,0,0),up=new Vector3f(0,size,0);
             var rotation=Minecraft.getInstance().gameRenderer.getMainCamera().rotation();right.rotate(rotation);up.rotate(rotation);
             float alpha=opacity*.85F*TrailRibbonGeometry.fade(age,life);

@@ -1,55 +1,43 @@
 package org.bytechen.rottenruins.mixin;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.font.glyphs.BakedGlyph;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Style;
 import org.bytechen.rottenruins.client.rend.text.effect.GlyphEffectSink;
 import org.bytechen.rottenruins.client.rend.text.effect.GlyphEffectState;
+import org.bytechen.rottenruins.client.rend.text.effect.GlyphFinishRenderer;
+import org.joml.Matrix4f;
+import org.bytechen.rottenruins.client.rend.text.effect.GlyphShaderType;
+import org.bytechen.rottenruins.client.rend.text.effect.GlyphShaderVertices;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * <b>T2 钩子</b>：逐字位移的唯一落点 —— 在 {@code Font$StringRenderOutput.accept} 的
- * HEAD 把 pending 偏移加到 {@code x/y} 上，RETURN 再减回去。
- *
- * <h3>为什么不改 {@code Font.renderChar}、不发顶点</h3>
- * <p>{@code renderChar} 是唯一发字形顶点的地方；项目历史上"接管 renderChar"曾导致整段文字
- * 消失（见 {@code FlowingNameColors} 的类注释）。这里<b>一个顶点都不自己发</b>、也不改
- * {@code renderChar} 的任何字节：只是给原版即将使用的绘制坐标加一个临时偏移，画完立刻还原。
- * 偏移不影响 {@code accept} 末尾的 advance 累加，所以宽度/折行完全不变。</p>
- *
- * <h3>为什么状态挂在 sink 实例上，而不是 ThreadLocal</h3>
- * <p>解析层在调用 {@code sink.accept(...)} 前后 set/clear；状态与"这一次调用"天然配对，
- * 不会被别的 mod 包的 sink 或嵌套绘制串味。outline 那条 lambda 包装路径拿不到本实例时，
- * 由解析层的 scoped ThreadLocal 兜底（见 {@code TextEffectDecomposer}）。</p>
- *
- * <h3>异常/提前返回的兜底</h3>
- * <p>{@code accept} 正常路径只有末尾一个 return（HEAD/RETURN 都能到）；即便别的 mod 在中间
- * cancel，{@code StringRenderOutput} 也是每次 {@code renderText} 新建的实例，残留偏移不会
- * 跨绘制调用。{@code finish()} 前再兜底还原一次，避免"背景效果条"用到被偏移的 x。</p>
- */
+/** 位移只在 accept 内有效，字宽、粗体和字形绘制仍由原版控制。 */
 @Mixin(targets = "net.minecraft.client.gui.Font$StringRenderOutput")
 public abstract class TextEffectStringRenderOutputMixin implements GlyphEffectSink {
+    @Shadow float x;
+    @Shadow float y;
+    @Shadow @Final private boolean dropShadow;
+    @Shadow @Final private Font.DisplayMode mode;
+    @Unique private boolean rrs$useShader;
 
     @Shadow
-    float x;
+    private void addEffect(BakedGlyph.Effect effect) {
+        throw new AssertionError();
+    }
 
-    @Shadow
-    float y;
-
-    @Unique
-    private GlyphEffectState rrs$pending;
-
-    @Unique
-    private float rrs$savedX;
-
-    @Unique
-    private float rrs$savedY;
-
-    @Unique
-    private boolean rrs$shifted;
+    @Unique private GlyphEffectState rrs$pending;
+    @Unique private GlyphFinishRenderer rrs$renderer;
+    @Unique private float rrs$dx;
+    @Unique private float rrs$dy;
 
     @Override
     public void rrs$setPending(GlyphEffectState state) {
@@ -62,41 +50,63 @@ public abstract class TextEffectStringRenderOutputMixin implements GlyphEffectSi
     }
 
     @Inject(method = "accept(ILnet/minecraft/network/chat/Style;I)Z", at = @At("HEAD"))
-    private void rrs$shiftByPending(int index, Style style, int codePoint,
-                                    CallbackInfoReturnable<Boolean> cir) {
-        GlyphEffectState state = this.rrs$pending;
-        if (state == null) {
-            // outline 的 lambda 包装路径：解析层把状态放在 ThreadLocal 兜底里。
-            state = GlyphEffectSink.currentPending();
-        }
-        if (state == null || state.isZero()) return;
+    private void rrs$shiftByPending(int index, Style style, int codePoint, CallbackInfoReturnable<Boolean> cir) {
+        GlyphEffectState state = rrs$pending != null ? rrs$pending : GlyphEffectSink.currentPending();
+        if (state == null) return;
+        rrs$dx = state.dx();
+        rrs$dy = state.dy();
+        x += rrs$dx;
+        y += rrs$dy;
+    }
 
-        this.rrs$savedX = this.x;
-        this.rrs$savedY = this.y;
-        this.rrs$shifted = true;
-        this.x += state.dx;
-        this.y += state.dy;
+    // 原版选定图集后才选择渲染层。阴影、描边、透视文字保留原有路径。
+    @ModifyArg(method = "accept(ILnet/minecraft/network/chat/Style;I)Z", index = 0, require = 0,
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/MultiBufferSource;"
+                    + "getBuffer(Lnet/minecraft/client/renderer/RenderType;)Lcom/mojang/blaze3d/vertex/VertexConsumer;"))
+    private RenderType rrs$glyphLayer(RenderType original) {
+        if (dropShadow || mode != Font.DisplayMode.NORMAL || rrs$pending == null
+                || rrs$pending.finish() == null || rrs$pending.finish().amp() <= 0F) return original;
+        RenderType layer = GlyphShaderType.forFont(original);
+        rrs$useShader = layer != original;
+        return layer;
+    }
+
+    // 仅装饰主字形的顶点消费者。
+    @ModifyArg(method = "accept(ILnet/minecraft/network/chat/Style;I)Z", index = 7, require = 0,
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;renderChar("
+                    + "Lnet/minecraft/client/gui/font/glyphs/BakedGlyph;ZZFFFLorg/joml/Matrix4f;"
+                    + "Lcom/mojang/blaze3d/vertex/VertexConsumer;FFFFI)V"))
+    private VertexConsumer rrs$decorate(BakedGlyph glyph, boolean bold, boolean italic, float boldOffset,
+                                        float glyphX, float glyphY, Matrix4f pose, VertexConsumer vertices,
+                                        float r, float g, float b, float alpha, int light) {
+        if (dropShadow || rrs$pending == null || rrs$pending.finish() == null) return vertices;
+        if (rrs$useShader) return new GlyphShaderVertices(vertices, rrs$pending.finish());
+        rrs$renderer = new GlyphFinishRenderer(vertices, rrs$pending.finish(), glyph, italic, glyphX,
+                glyphY, alpha, pose, light, this::addEffect);
+        rrs$pending.finish().echoes(rrs$renderer);
+        return rrs$renderer;
     }
 
     @Inject(method = "accept(ILnet/minecraft/network/chat/Style;I)Z", at = @At("RETURN"))
-    private void rrs$restoreAfterAccept(int index, Style style, int codePoint,
-                                        CallbackInfoReturnable<Boolean> cir) {
+    private void rrs$restoreAfterAccept(int index, Style style, int codePoint, CallbackInfoReturnable<Boolean> cir) {
+        if (rrs$renderer != null) rrs$renderer.details(x);
         rrs$restore();
-        this.rrs$pending = null;
     }
 
     @Inject(method = "finish(IF)F", at = @At("HEAD"))
-    private void rrs$restoreBeforeFinish(int backgroundColor, float startX,
-                                         CallbackInfoReturnable<Float> cir) {
+    private void rrs$restoreBeforeFinish(int backgroundColor, float startX, CallbackInfoReturnable<Float> cir) {
         rrs$restore();
-        this.rrs$pending = null;
     }
 
     @Unique
     private void rrs$restore() {
-        if (!this.rrs$shifted) return;
-        this.x = this.rrs$savedX;
-        this.y = this.rrs$savedY;
-        this.rrs$shifted = false;
+        // accept 已将 getAdvance(bold) 加到 x。只抵消临时偏移，不能把 x 重置为入参。
+        x -= rrs$dx;
+        y -= rrs$dy;
+        rrs$dx = 0;
+        rrs$dy = 0;
+        rrs$useShader = false;
+        rrs$renderer = null;
+        rrs$pending = null;
     }
 }

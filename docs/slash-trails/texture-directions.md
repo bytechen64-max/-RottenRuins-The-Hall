@@ -2,7 +2,7 @@
 
 ![方向图](slash-crescent-directions.png)
 
-图按当前 `TrackedSlashTrails.draw` 的真实 UV 标注，原始贴图保持不变。
+图按 `TrackedSlashTrails.draw` 的真实 UV 标注。
 
 | PNG 的边 | 三维刀光上的位置 |
 |---|---|
@@ -17,9 +17,9 @@
 
 四种挥砍共用同一套 UV。屏幕上的左右、上下和斜向由世界网格运动决定，无须为反向挥砍另画或翻转 PNG。
 
-建议下侧画主要亮边，上侧向透明过渡；左侧拖尾淡而细，右侧较饱满。三维网格已经负责把条带展开成扇面，PNG 可按长条材质绘制。当前旧贴图的亮边集中在上侧，与这个建议相反；标注图如实展示原图，没有自动翻转用户素材。
+建议下侧画主要亮边，上侧向透明过渡；左侧拖尾淡而细，右侧较饱满。三维网格已经负责把条带展开成扇面，PNG 可按长条材质绘制。新版贴图已将主亮边放在下侧。
 
-当前原图为 `src/main/resources/assets/rotten_ruins/textures/effect/slash_crescent.png`，64×16 RGBA。保留透明背景和最近邻采样，避免把棋盘格画进正式图片。白色/浅灰素材便于通过效果 JSON 的颜色参数染色，PNG 自带颜色会与该颜色相乘。
+当前原图为 `src/main/resources/assets/rotten_ruins/textures/effect/slash_crescent.png`，128×32 RGBA。保留透明背景和最近邻采样，避免把棋盘格画进正式图片。白色/浅灰素材便于通过效果 JSON 的颜色参数染色，PNG 自带颜色会与该颜色相乘。
 
 本说明针对 `renderer: "texture"`；`renderer: "shader"` 的主刀光由 GLSL 生成，不读取这张 PNG 的亮边形状。
 

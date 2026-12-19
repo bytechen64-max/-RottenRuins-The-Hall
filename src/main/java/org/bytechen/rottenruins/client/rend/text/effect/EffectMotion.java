@@ -68,7 +68,7 @@ public final class EffectMotion {
 
     // ── 确定性哈希（同一 (ordinal, bucket) 恒定）──────────────────
 
-    private static float hash01(int a, int b, int salt) {
+    static float hash01(int a, int b, int salt) {
         return (hash(a, b, salt) & 0x7FFFFFFF) / (float) 0x7FFFFFFF;
     }
 

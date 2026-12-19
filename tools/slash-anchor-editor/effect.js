@@ -93,7 +93,7 @@ function scene(now){requestAnimationFrame(scene);if(!effect||!gl)return;
  const day=$('day').checked;gl.clearColor(...(day?[.44,.64,.86,1]:[.035,.055,.09,1]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
  const target=[0,1.35,-1.25],eye=view==='first'?[0,1.5,0]:vadd(target,[Math.sin(yaw)*Math.cos(pitch)*distance,Math.sin(pitch)*distance,Math.cos(yaw)*Math.cos(pitch)*distance]);
  gl.uniformMatrix4fv(loc.ModelViewMat,false,lookAt(eye,view==='first'?[0,1.5,-2]:target));gl.uniformMatrix4fv(loc.ProjMat,false,perspective(w/h));gl.uniform4f(loc.ColorModulator,1,1,1,1);gl.uniform1f(loc.TrailTime,time/20);
- gl.uniform4f(loc.TrailShape,effect.coreWidth,effect.fill,effect.glow,effect.noise);gl.uniform4f(loc.TrailStyle,effect.brightness,effect.flowSpeed,effect.tailPower,0);
+ gl.uniform4f(loc.TrailShape,effect.coreWidth,effect.fill,effect.glow,effect.noise);gl.uniform4f(loc.TrailStyle,effect.brightness,effect.flowSpeed,effect.tailPower,Math.min(1,time/cutTicks()));
  const ground=[];quad(ground,[[-9,0,-9],[-9,0,6],[9,0,6],[9,0,-9]],day?[.27,.33,.23,1]:[.08,.12,.18,1]);draw(ground,3);
  const grid=[];for(let i=-8;i<=8;i++){vertex(grid,[i,.002,-8],[.2,.27,.35,1]);vertex(grid,[i,.002,6],[.2,.27,.35,1]);vertex(grid,[-8,.002,i],[.2,.27,.35,1]);vertex(grid,[8,.002,i],[.2,.27,.35,1]);}draw(grid,3,white,gl.LINES);
  const tint=[1,3,5].map(i=>parseInt(effect.color.slice(i,i+2),16)/255),trail=[],airTrail=[],sparks=[],end=Math.min(1,time/cutTicks()),start=Math.max(0,(time-effect.lifetimeTicks)/cutTicks()),count=48;
@@ -112,7 +112,7 @@ function scene(now){requestAnimationFrame(scene);if(!effect||!gl)return;
  gl.depthMask(false);if(effect.refraction>0){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,sceneTexture);gl.copyTexImage2D(gl.TEXTURE_2D,0,gl.RGB,0,0,w,h,0);gl.uniform1i(loc.ScreenTexture,1);gl.uniform2f(loc.AirScreenSize,w,h);gl.uniform4f(loc.AirStyle,effect.refraction,effect.dispersion,effect.noise,time/20);draw(airTrail,4);}draw(trail,effect.renderer==='texture'?1:0,trailTexture);
  const right=norm(cross(sub(view==='first'?[0,1.5,-2]:target,eye),[0,1,0])),up=norm(cross(right,sub(view==='first'?[0,1.5,-2]:target,eye)));
  for(let i=0;i<Math.round(28*effect.particles);i++){const birth=i/Math.max(1,28*effect.particles),age=time-birth*cutTicks();if(age<0||age>Math.min(5,effect.lifetimeTicks))continue;
-  const [root,tip]=anchorsAt(birth),along=.5+(Math.sin(i*17.13)*.5+.5)*.46;let p=vadd(root,mul(sub(tip,root),along));p=vadd(p,mul(direction(),age*.025));p[1]+=age*.006;const size=.013+(i%7)*.002,a=effect.opacity*.85*smooth(1-age/Math.min(5,effect.lifetimeTicks));
+  const [root,tip]=anchorsAt(birth),along=.5+(Math.sin(i*17.13)*.5+.5)*.46;let p=vadd(root,mul(sub(tip,root),along));p=vadd(p,mul(direction(),age*.025));p[1]+=age*.006;const size=(.022+(i%7)*.0035)*(1-.6*age/Math.min(5,effect.lifetimeTicks)),a=effect.opacity*.85*smooth(1-age/Math.min(5,effect.lifetimeTicks));
   quad(sparks,[vadd(p,vadd(mul(right,-size),mul(up,-size))),vadd(p,vadd(mul(right,size),mul(up,-size))),vadd(p,vadd(mul(right,size),mul(up,size))),vadd(p,vadd(mul(right,-size),mul(up,size)))],[...tint,a],[[0,0],[1,0],[1,1],[0,1]]);
  }draw(sparks,2,sparkTexture);gl.depthMask(true);
  // Rigid, uniformly scaled sprite model with front/back faces and pixel contour thickness.

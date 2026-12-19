@@ -7,15 +7,19 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class MemberResolver {
 
-    private static final Map<String, Field> FIELDS = new ConcurrentHashMap<>();
-    private static final Map<String, Method> METHODS = new ConcurrentHashMap<>();
-    private static final Map<String, Class<?>> CLASSES = new ConcurrentHashMap<>();
+    private static final Map<MemberKey, Field> FIELDS = new ConcurrentHashMap<>();
+    private static final Map<MemberKey, Method> METHODS = new ConcurrentHashMap<>();
+    private static final Map<ClassKey, Class<?>> CLASSES = new ConcurrentHashMap<>();
+
+    private record MemberKey(Class<?> owner, String name, String desc) {}
+
+    private record ClassKey(ClassLoader loader, String internalName) {}
 
     private MemberResolver() {}
 
     public static Class<?> load(String internalName, ClassLoader loader) {
         if (internalName == null) return null;
-        String key = internalName;
+        ClassKey key = new ClassKey(loader, internalName);
         Class<?> cached = CLASSES.get(key);
         if (cached != null) return cached;
         String binary = internalName.replace('/', '.');
@@ -35,7 +39,7 @@ public final class MemberResolver {
 
     public static Field findField(Class<?> owner, String name, String desc) {
         if (owner == null || name == null) return null;
-        String key = owner.getName() + '#' + name + ':' + desc;
+        MemberKey key = new MemberKey(owner, name, desc);
         Field cached = FIELDS.get(key);
         if (cached != null) return cached;
         for (Class<?> c = owner; c != null; c = c.getSuperclass()) {
@@ -55,7 +59,7 @@ public final class MemberResolver {
 
     public static Method findMethod(Class<?> owner, String name, String desc) {
         if (owner == null || name == null || desc == null) return null;
-        String key = owner.getName() + '#' + name + desc;
+        MemberKey key = new MemberKey(owner, name, desc);
         Method cached = METHODS.get(key);
         if (cached != null) return cached;
         Class<?>[] params = paramTypes(desc, owner.getClassLoader());

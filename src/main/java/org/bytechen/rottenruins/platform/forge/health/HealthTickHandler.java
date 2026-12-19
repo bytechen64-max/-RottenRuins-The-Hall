@@ -2,9 +2,11 @@ package org.bytechen.rottenruins.platform.forge.health;
 
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.utils.health.HealthEngine;
+import org.bytechen.rottenruins.utils.entity.HealthAccess;
 import org.bytechen.rottenruins.utils.health.runtime.HealthController;
 
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -25,9 +27,15 @@ public final class HealthTickHandler {
             return;
         }
         try {
-            HealthController.INSTANCE.tickServer();
+            for (HealthController.DeferredDeath death : HealthController.INSTANCE.tickServer()) {
+                HealthAccess.kill(death.entity(), death.source());
+            }
         } catch (Throwable failure) {
             HealthEngine.LOGGER.debug("[改血引擎] tick 异常", failure);
         }
+    }
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        HealthController.INSTANCE.clearWatches();
     }
 }

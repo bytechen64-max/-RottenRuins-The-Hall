@@ -7,6 +7,12 @@
       }
     ]
   },
+  "black_flash": {
+    "sounds": [
+      "rotten_ruins:black_flash"
+    ],
+    "subtitle": "subtitles.rotten_ruins.black_flash"
+  },
   "collapse_burst": {
     "sounds": [
       "rotten_ruins:collapse_burst"

@@ -6,6 +6,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.bytechen.rottenruins.utils.entity.DamageImmunity;
 import org.bytechen.rottenruins.utils.entity.DirectHealth;
+import org.bytechen.rottenruins.utils.entity.HealthAccess;
+import org.bytechen.rottenruins.utils.health.runtime.HealthValues;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
 
 /**
@@ -24,6 +26,9 @@ public final class VoidSwordGuard {
     private record TargetTick(int tick, LivingEntity target) {}
 
     private VoidSwordGuard() {}
+
+    private static final ThreadLocal<java.util.Set<LivingEntity>> ACTIVE = ThreadLocal.withInitial(
+            () -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
 
     /** 主手是不是虚空剑。只看主手 —— 这是一把主手武器，副手拿着不该触发。 */
     public static boolean isWielding(Player player) {
@@ -58,29 +63,32 @@ public final class VoidSwordGuard {
         return true;
     }
 
-    /** 真正的结算：清无敌帧 → 写 -1 → 归因 → 补刀 → 特效。拆出来是因为补刀路（forceSelectionOnHurt）不该再抢 tick。 */
+    /** 归因先于写血，显式处决继续保留强制收尾。 */
     static boolean apply(Player attacker, LivingEntity target) {
-        if (DamageImmunity.isImmune(target)) {
+        if (DamageImmunity.isImmune(target) || !HealthAccess.onServerThread(target) || target.isRemoved()
+                || HealthAccess.deathStarted(target)) {
             return false;
         }
-        DamageSource source = attacker.damageSources().playerAttack(attacker);
-
-        // ① 清无敌帧：不清的话目标 20 tick 内挨过任何一下，接下来的 hurt 会被原版直接吃掉
-        DirectHealth.clearHurtGuard(target);
-
-        // ② 直写血量到 -1：绕过护甲/抗性/无敌帧/抗改血实现
-        boolean wrote = DirectHealth.setHealthToMinusOne(target);
-
-        if (!wrote) {
-            writeHealthDirect(target, KILL_HEALTH);
+        java.util.Set<LivingEntity> active = ACTIVE.get();
+        if (!active.add(target)) {
+            return false;
         }
-
-        attributeKill(attacker, target);
-
-        boolean died = finishOff(target, source);
-        playFeedback(attacker, target, died);
-
-        return died || wrote;
+        try {
+            DamageSource source = attacker.damageSources().playerAttack(attacker);
+            DirectHealth.clearHurtGuard(target);
+            attributeKill(attacker, target);
+            boolean wrote = DirectHealth.setHealthToMinusOne(target, source);
+            if (!wrote && !HealthAccess.deathStarted(target) && !HealthValues.lethal(HealthAccess.read(target))) {
+                writeHealthDirect(target, KILL_HEALTH);
+                HealthAccess.kill(target, source);
+            }
+            boolean died = HealthAccess.deathStarted(target) || finishOff(target, source);
+            playFeedback(attacker, target, died);
+            return died;
+        } finally {
+            active.remove(target);
+            if (active.isEmpty()) ACTIVE.remove();
+        }
     }
 
     /** 在 {@code LivingHurtEvent} 上兜底：伤害被别的模组取消时把伤害补回来；不改 {@code setAmount}（金额减免是另一回事）。 */
@@ -127,13 +135,13 @@ public final class VoidSwordGuard {
             target.hurt(source, Float.MAX_VALUE);
         } catch (Throwable ignored) {
         }
-        if (target.isAlive()) {
+        if (!HealthAccess.deathStarted(target) && !target.isRemoved()) {
             try {
                 target.kill();
             } catch (Throwable ignored) {
             }
         }
-        return !target.isAlive();
+        return HealthAccess.deathStarted(target);
     }
 
     /** 命中反馈：一道虚空剑气 + 一声重击，纯表现层，失败也不影响斩杀。

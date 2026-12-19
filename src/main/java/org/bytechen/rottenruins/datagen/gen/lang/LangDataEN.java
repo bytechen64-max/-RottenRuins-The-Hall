@@ -28,6 +28,11 @@ public class LangDataEN extends LanguageProvider {
         add("tooltip.rotten_ruins.boomerang.damage", "Throw damage: %s");
         add("tooltip.rotten_ruins.boomerang.cooldown", "Throw cooldown: %s s");
         add(RegisterItem.HALL_BOOMERANG.get(), "Hall Boomerang");
+        add(RegisterItem.COLLAPSAR_BADGE.get(), "Collapsar Prism Badge");
+        add("item.rotten_ruins.collapsar_badge.desc", "§[rrs:astral]After the Great Collapse, the stars left their colors to you.§[/]");
+        add("item.rotten_ruins.collapsar_badge.passive", "Damage taken is reduced by a flat 2 points (including direct health writes).");
+        add(RegisterItem.COSMIC_BOOMERANG.get(), "Cosmic Boomerang");
+        add("tooltip.rotten_ruins.cosmic_boomerang.hit", "Range %s blocks · Black Flash sets the target’s health to zero");
         add(EntityTypeRegistry.BOOMERANG.get(), "Hall Boomerang");
         add("gui.rotten_ruins.potential_crafting.start", "Craft");
         add("gui.rotten_ruins.potential_crafting.crafting", "Crafting…");
@@ -758,6 +763,7 @@ public class LangDataEN extends LanguageProvider {
         add("rotten_ruins.gui.markdown.invalid", "Invalid document ID %s");
 
         // ---- Sound subtitles (see SoundData) ----
+        add("subtitles." + HallMod.MODID + ".black_flash", "Cosmic Boomerang unleashes Black Flash");
         // White Nova detonation (collapse skill), played by CollapseEntity on SPAWN -> MAINTAIN.
         add("subtitles." + HallMod.MODID + ".collapse_burst", "Collapse detonates");
         // Body-explosion sound: same subtitle text as corruption's rip_body, hall namespace.
@@ -917,14 +923,15 @@ public class LangDataEN extends LanguageProvider {
         sourceAdvancement("all_plates","All Elements Accounted For","Obtain all seven elemental mana plates over time");
         add(AdvancementProviderData.titleKey(AdvancementProviderData.VOID_ESSENCE_PATH), "Big Flavor, No Extra Salt");
         add(AdvancementProviderData.descriptionKey(AdvancementProviderData.VOID_ESSENCE_PATH), "Mmh. Strong stuff.");
+
+        add("command.rotten_ruins.bell.empty", "§8%1$s's bell rang hollow §7(ring %2$s, %3$s active, cap %4$s)");
+        add("command.rotten_ruins.bell.activated", "§b%2$s §7was lit by the bell §8(%1$s, §b%3$s§8/8 active)");
+        add("command.rotten_ruins.bell.reset", "§7Reset the Silent Bell of §f%1$s");
     }
 
     private void sourceAdvancement(String name,String title,String description) {
         String path=AdvancementProviderData.sourcePath(name);
         add(AdvancementProviderData.titleKey(path),title);
         add(AdvancementProviderData.descriptionKey(path),description);
-        add("command.rotten_ruins.bell.empty", "§8%1$s's bell rang hollow §7(ring %2$s, %3$s active, cap %4$s)");
-        add("command.rotten_ruins.bell.activated", "§b%2$s §7was lit by the bell §8(%1$s, §b%3$s§8/8 active)");
-        add("command.rotten_ruins.bell.reset", "§7Reset the Silent Bell of §f%1$s");
     }
 }

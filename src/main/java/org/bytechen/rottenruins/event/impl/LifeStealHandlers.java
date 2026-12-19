@@ -9,6 +9,8 @@ import net.minecraftforge.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.overworld.registry.RegisterAttributes;
 import org.bytechen.rottenruins.utils.entity.DirectDamageHooks;
+import org.bytechen.rottenruins.utils.entity.SetHealthDieUnti;
+import org.bytechen.rottenruins.utils.SpellDamageUtil;
 
 /**
  * 生命汲取：造成伤害后按 {@code 实际伤害 × life_steal} 回复自身。
@@ -23,6 +25,7 @@ public final class LifeStealHandlers {
 
     @SubscribeEvent
     public static void onLivingDamage(LivingDamageEvent event) {
+        if (SpellDamageUtil.isDirectPreDamage(event) || SetHealthDieUnti.isNativeFallback(event.getEntity())) return;
         apply(event.getEntity(), event.getSource().getEntity(), event.getAmount());
     }
 

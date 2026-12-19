@@ -111,6 +111,8 @@ public class LootTableData extends LootTableProvider {
 
             // —— 使徒级：王庭材料 + 虚空产物 ——
             this.add(EntityTypeRegistry.COLLAPSAR.get(), hallDrops()
+                    .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                            .add(LootItem.lootTableItem(RegisterItem.COLLAPSAR_BADGE.get())))
                     .withPool(materialDrop(RegisterItem.VOID_SHARD.get(), 0, 1))
                     .withPool(rareDrop(RegisterItem.VOID_RUNE.get()))
                     .withPool(coldMaterialDrop()));

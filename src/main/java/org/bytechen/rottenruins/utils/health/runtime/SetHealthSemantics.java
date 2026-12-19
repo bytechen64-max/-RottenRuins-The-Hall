@@ -2,8 +2,6 @@ package org.bytechen.rottenruins.utils.health.runtime;
 
 public final class SetHealthSemantics {
 
-    private static final float EPS = 0.005f;
-
     public enum Verdict {
 
         SET_VALUE,
@@ -16,9 +14,9 @@ public final class SetHealthSemantics {
     private SetHealthSemantics() {}
 
     public static Verdict judge(float before, float target, float after) {
-        if (Float.isNaN(before) || Float.isNaN(after)) return Verdict.NO_EFFECT;
-        if (Math.abs(after - target) <= EPS) return Verdict.SET_VALUE;
-        if (Math.abs(after - before) <= EPS) return Verdict.NO_EFFECT;
+        if (!Float.isFinite(before) || !Float.isFinite(after)) return Verdict.NO_EFFECT;
+        if (HealthValues.reached(before, target, after)) return Verdict.SET_VALUE;
+        if (after == before) return Verdict.NO_EFFECT;
         return Math.abs(after - target) < Math.abs(before - target)
                 ? Verdict.NO_EFFECT
                 : Verdict.ADDITIVE;

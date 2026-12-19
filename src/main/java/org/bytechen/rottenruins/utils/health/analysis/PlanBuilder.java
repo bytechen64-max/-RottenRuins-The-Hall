@@ -78,10 +78,45 @@ public final class PlanBuilder {
                     }
                     return;
                 }
+                if (s.a != null && s.a.isSelfContained() && s.args.isEmpty() && s.name.equals("get")) {
+                    String type = switch (s.owner) {
+                        case "java/util/concurrent/atomic/AtomicInteger" -> "I";
+                        case "java/util/concurrent/atomic/AtomicLong" -> "J";
+                        default -> null;
+                    };
+                    if (type != null) {
+                        out.add(WritePlan.atomicValue(s.a, type, want));
+                        return;
+                    }
+                }
+                if (s.statik && s.args.size() == 2 && ("java/lang/Math".equals(s.owner)
+                        || "java/lang/StrictMath".equals(s.owner)) && ("min".equals(s.name) || "max".equals(s.name))) {
+                    Sym left = s.args.get(0);
+                    Sym right = s.args.get(1);
+                    boolean upper = s.name.equals("min");
+                    if (runtimeEvaluable(right)) enumerate(left, OutExpr.bounded(want, right, upper), boxedHint, depth + 1, out);
+                    if (runtimeEvaluable(left)) enumerate(right, OutExpr.bounded(want, left, upper), boxedHint, depth + 1, out);
+                    return;
+                }
                 inlineCall(s, want, boxedHint, depth, out);
                 return;
             }
             case OP: {
+                String element = switch (s.op) {
+                    case Opcodes.FALOAD -> "F";
+                    case Opcodes.DALOAD -> "D";
+                    case Opcodes.IALOAD -> "I";
+                    case Opcodes.LALOAD -> "J";
+                    case Opcodes.SALOAD -> "S";
+                    case Opcodes.BALOAD -> "B";
+                    case Opcodes.CALOAD -> "C";
+                    case Opcodes.AALOAD -> boxedHint;
+                    default -> null;
+                };
+                if (element != null && s.a.isSelfContained() && s.b.isSelfContained()) {
+                    out.add(WritePlan.arrayElement(s.a, s.b, element, want));
+                    return;
+                }
                 if (OpNames.isUnary(s.op) && s.a != null) {
                     String fam = family(s.op);
                     enumerate(s.a, OutExpr.op(neg(fam), fam, want, null), boxedHint, depth + 1, out);
@@ -243,7 +278,7 @@ public final class PlanBuilder {
         if (n.contains("max") || n.contains("total") || n.contains("cap")
                 || n.contains("default") || n.contains("base") || n.contains("limit")) s -= 80;
         switch (p.loc) {
-            case FIELD -> s += 20;
+            case FIELD, ARRAY_ELEMENT, ATOMIC_VALUE -> s += 20;
             case MAP_ENTRY -> s += 25;
             case ENTITY_DATA -> s += 45;
             case STATIC_FIELD -> s += 5;

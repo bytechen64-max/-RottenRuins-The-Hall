@@ -122,8 +122,10 @@ public class MySword extends SwordItem implements ISlashWeapon {
 
 `SlashTrailRenderers.register(rendererKey, drawer)` 可注册新的刀光绘制器，再在 `SlashTrail.renderer` 中选择该 key。内置两种：
 
-- `SlashTrail.TEXTURE`：64×16 像素风透明贴图，最近邻采样，按武器 ARGB 染色。
-- `SlashTrail.SHADER`：独立 GLSL 程序化亮边与条纹，不采样刀光贴图。
+- `SlashTrail.TEXTURE`：128×32 像素风透明贴图，最近邻采样，按武器 ARGB 染色。
+- `SlashTrail.SHADER`：独立 GLSL 程序化刃线，带有跟随出刀进度的高光、分叉细纹和消散的内缘。
+
+凋零之刃在客户端单独注册 `rotten_ruins:withered_particles`。出刀时用灵魂火和灵魂粒子勾画刃口，幽匿灵魂和少量烟雾形成拖尾。第一人称降低粒子密度，收招时已有粒子自然消散。
 
 `SlashTrail` 继续选择材质、贴图和染色。内置刀光现在由物品模型锚点的实际渲染历史生成；第一、第三人称独立采样，都在世界阶段按场景深度绘制。锚点决定范围和寿命，旧的 `width/radius` 保留供自定义绘制器使用。配置路径、编辑工具及详细参数见 [刀光锚点编辑器](slash-anchor-editor.md)。
 

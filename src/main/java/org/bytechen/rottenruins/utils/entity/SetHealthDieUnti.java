@@ -1,11 +1,17 @@
 package org.bytechen.rottenruins.utils.entity;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import org.bytechen.rottenruins.utils.health.HealthEngine;
+import org.bytechen.rottenruins.utils.health.runtime.HealthController;
+import org.bytechen.rottenruins.utils.health.runtime.HealthValues;
 
 import static net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID;
 
@@ -15,33 +21,98 @@ import static net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID;
  */
 public final class SetHealthDieUnti {
 
+    private static final ThreadLocal<Set<LivingEntity>> NATIVE_DAMAGE = new ThreadLocal<>();
+
     private SetHealthDieUnti() {}
 
     /** 钳到 {@code [0, maxHealth]} 后写入。 */
     public static void setHealth(LivingEntity target, @Nullable LivingEntity source, float count) {
-        if (target == null) {
+        if (!canWrite(target, count)) {
             return;
         }
-        float before = HealthAccess.read(target);
-        HealthAccess.write(target, Mth.clamp(count, 0.0F, target.getMaxHealth()));
-        finish(target, source, before);
+        applyDirect(target, source, damageSource(target, source), Mth.clamp(count, 0.0F, target.getMaxHealth()));
     }
     public static void setDataHealth(LivingEntity target, @Nullable LivingEntity source, float count) {
-        if (target == null) {
+        if (!canWrite(target, count)) {
             return;
         }
         float before = HealthAccess.read(target);
-        target.entityData.set(DATA_HEALTH_ID,count);
-        finish(target, source, before);
+        count = HealthEngine.fireModification(target, before, count);
+        target.entityData.set(DATA_HEALTH_ID, count);
+        finish(target, source, damageSource(target, source), before, HealthAccess.read(target), true);
     }
     /** 不钳制直接写原始血量（可写负值，避免 1.0E-7 这种残血让生物不死）。 */
     public static void setData(LivingEntity target, @Nullable LivingEntity source, float count) {
-        if (target == null) {
+        if (!canWrite(target, count)) {
             return;
         }
-        float before = HealthAccess.read(target);
-        HealthAccess.write(target, count);
-        finish(target, source, before);
+        applyDirect(target, source, damageSource(target, source), count);
+    }
+
+    public static HealthController.Outcome applyDirect(LivingEntity target, @Nullable LivingEntity attacker,
+                                                        DamageSource source, float value) {
+        if (!canWrite(target, value)) {
+            return new HealthController.Outcome(false, "INVALID", Float.NaN, Float.NaN, value);
+        }
+        HealthController.Outcome result = HealthAccess.writeResult(target, value);
+        finish(target, attacker, source, result.before(), result.after(), true);
+        return result;
+    }
+
+    /**
+     * Applies damage via direct storage, with one native hit for any unaccepted remainder.
+     * Exact health setters and explicit executions continue to choose their own fallback.
+     */
+    public static HealthController.Outcome applyDamage(LivingEntity target, @Nullable LivingEntity attacker,
+                                                        DamageSource source, float value, boolean allowNativeFallback) {
+        if (!canWrite(target, value) || isNativeFallback(target)) {
+            return new HealthController.Outcome(false, "INVALID", Float.NaN, Float.NaN, value);
+        }
+        HealthController.Outcome result = HealthAccess.writeResult(target, value);
+        boolean usedNativeDamage = false;
+        if (!result.success() && allowNativeFallback && !"ROLLBACK_FAILED".equals(result.strategy())
+                && !target.isRemoved() && !HealthAccess.deathStarted(target)) {
+            float amount = HealthValues.remainingDamage(result.before(), value, result.after());
+            if (amount > 0.0F) {
+                float after = tryNativeDamage(target, source, amount);
+                if (Float.isFinite(after) && after != result.after()) {
+                    usedNativeDamage = true;
+                    result = new HealthController.Outcome(HealthValues.reached(result.before(), value, after),
+                            "NATIVE_HURT after " + result.strategy(), result.before(), after, value);
+                }
+            }
+        }
+        finish(target, attacker, source, result.before(), result.after(), !usedNativeDamage);
+        return result;
+    }
+
+    /** Native-event accounting is deferred to the same verified settlement as the direct portion. */
+    public static boolean isNativeFallback(LivingEntity target) {
+        Set<LivingEntity> targets = NATIVE_DAMAGE.get();
+        return targets != null && targets.contains(target);
+    }
+
+    private static float tryNativeDamage(LivingEntity target, DamageSource source, float amount) {
+        Set<LivingEntity> targets = NATIVE_DAMAGE.get();
+        if (targets == null) {
+            targets = Collections.newSetFromMap(new IdentityHashMap<>());
+            NATIVE_DAMAGE.set(targets);
+        }
+        targets.add(target);
+        try {
+            target.hurt(source, amount);
+        } catch (RuntimeException | LinkageError failure) {
+            org.bytechen.rottenruins.utils.ModUtils.LOGGER.debug("[HealthAccess] Native damage fallback failed", failure);
+        } finally {
+            targets.remove(target);
+            if (targets.isEmpty()) NATIVE_DAMAGE.remove();
+        }
+        return HealthAccess.read(target);
+    }
+
+    private static boolean canWrite(@Nullable LivingEntity target, float value) {
+        return HealthAccess.onServerThread(target) && !target.isRemoved()
+                && !target.dead && Float.isFinite(value);
     }
 
     /**
@@ -55,22 +126,15 @@ public final class SetHealthDieUnti {
      * @param amount 要扣的血量（点，正数）
      */
     public static void damage(LivingEntity target, @Nullable LivingEntity source, float amount) {
-        if (target == null || amount <= 0.0F) {
-            return;
-        }
-        if (isExempt(target)) {
+        if (!canWrite(target, amount) || amount <= 0.0F || DamageImmunity.isImmune(target)) {
             return;
         }
         DamageSource hurtSource = damageSource(target, source);
         triggerHurt(target, hurtSource);
         float before = HealthAccess.read(target);
-        HealthAccess.write(target, Math.max(0.0F, before - amount));
-        finish(target, source, before);
-    }
-
-    /** 创造 / 旁观玩家豁免真伤。 */
-    private static boolean isExempt(LivingEntity target) {
-        return target instanceof Player player && (player.isCreative() || player.isSpectator());
+        if (Float.isFinite(before) && before > 0.0F) {
+            applyDamage(target, source, hurtSource, Math.max(0.0F, before - amount), true);
+        }
     }
 
     /**
@@ -89,19 +153,29 @@ public final class SetHealthDieUnti {
 
     /** 血量已归零就补一次真实死亡：掉落表、死亡事件、Boss 血条都要靠 {@code die()} 才会走。 */
     public static void dieIfDead(LivingEntity target, @Nullable LivingEntity source) {
-        if (target == null || target.isRemoved() || target.dead) {
+        if (!HealthAccess.onServerThread(target) || target.isRemoved() || target.dead) {
             return;
         }
-        if (HealthAccess.read(target) > 0.0F) {
+        if (!HealthValues.lethal(HealthAccess.read(target))) {
             return;
         }
         HealthAccess.kill(target, damageSource(target, source));
     }
 
-    private static void finish(LivingEntity target, @Nullable LivingEntity source, float before) {
-        report(target, source, before - HealthAccess.read(target));
-        target.lastDamageSource = damageSource(target, source);
-        dieIfDead(target, source);
+    private static void finish(LivingEntity target, @Nullable LivingEntity attacker,
+                               DamageSource source, float before, float after, boolean settleDeath) {
+        float accepted = HealthValues.damage(before, after);
+        if (accepted > 0.0F || HealthValues.lethal(after)) {
+            target.lastDamageSource = source;
+            if (settleDeath && attacker != null && HealthValues.lethal(after) && !HealthAccess.deathStarted(target)) {
+                target.setLastHurtByMob(attacker);
+                if (attacker instanceof Player player) target.setLastHurtByPlayer(player);
+            }
+        }
+        report(target, attacker, accepted);
+        if (settleDeath && HealthValues.lethal(after)) {
+            HealthAccess.kill(target, source);
+        }
     }
 
     private static DamageSource damageSource(LivingEntity target, @Nullable LivingEntity source) {

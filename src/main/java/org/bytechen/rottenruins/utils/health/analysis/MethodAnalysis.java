@@ -247,10 +247,14 @@ public final class MethodAnalysis {
             case Opcodes.LLOAD: case Opcodes.DLOAD:
                 f.pushVal(f.local(((VarInsnNode) in).var), 2); return true;
             case Opcodes.IALOAD: case Opcodes.FALOAD: case Opcodes.AALOAD: case Opcodes.BALOAD:
-            case Opcodes.CALOAD: case Opcodes.SALOAD:
-                f.popSlots(2); f.pushVal(Alt.UNKNOWN, 1); return true;
-            case Opcodes.LALOAD: case Opcodes.DALOAD:
-                f.popSlots(2); f.pushVal(Alt.UNKNOWN, 2); return true;
+            case Opcodes.CALOAD: case Opcodes.SALOAD: {
+                Alt index = f.popVal();
+                f.pushVal(Alt.binary(op, f.popVal(), index), 1); return true;
+            }
+            case Opcodes.LALOAD: case Opcodes.DALOAD: {
+                Alt index = f.popVal();
+                f.pushVal(Alt.binary(op, f.popVal(), index), 2); return true;
+            }
             case Opcodes.ISTORE: case Opcodes.FSTORE: case Opcodes.ASTORE:
             case Opcodes.LSTORE: case Opcodes.DSTORE:
                 f.setLocal(((VarInsnNode) in).var, f.popVal()); return true;

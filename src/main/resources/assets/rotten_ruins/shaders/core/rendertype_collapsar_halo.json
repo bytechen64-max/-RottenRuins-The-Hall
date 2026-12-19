@@ -2,7 +2,7 @@
   "blend": {
     "func": "add",
     "srcrgb": "srcalpha",
-    "dstrgb": "one"
+    "dstrgb": "1-srcalpha"
   },
   "depthtest": {
     "function": "lequal"

@@ -28,21 +28,21 @@ def main():
     text(945,145,'U = 1：收刀 / 较新轨迹',23,cyan)
     arrow((524,163),(912,163),cyan)
     text(208,187,'上边：V = 0 · 刀根方向 / 刀光内缘',22,orange)
-    x0,y0,cell=208,230,16
+    x0,y0,cell=208,230,8
     source=Image.open(SOURCE).convert('RGBA')
-    for y in range(16):
-        for x in range(64):
+    for y in range(32):
+        for x in range(128):
             c='#3b4654' if (x+y)%2 else '#2d3744'
             d.rectangle((x0+x*cell,y0+y*cell,x0+(x+1)*cell-1,y0+(y+1)*cell-1),fill=c)
     scaled=source.resize((1024,256),Image.Resampling.NEAREST)
     canvas.paste(scaled,(x0,y0),scaled)
-    for x in range(65):d.line((x0+x*cell,y0,x0+x*cell,y0+256),fill='#506070')
-    for y in range(17):d.line((x0,y0+y*cell,x0+1024,y0+y*cell),fill='#506070')
+    for x in range(129):d.line((x0+x*cell,y0,x0+x*cell,y0+256),fill='#506070')
+    for y in range(33):d.line((x0,y0+y*cell,x0+1024,y0+y*cell),fill='#506070')
     arrow((141,238),(141,478),orange)
     text(55,310,'V 向下',20,orange)
     text(208,493,'下边：V = 1 · 刀尖方向 / 刀光外缘（建议放主要亮边）',22,orange)
     for x,y,letter in [(190,225,'A'),(1250,225,'B'),(1250,489,'C'),(190,489,'D')]:badge(x,y,letter)
-    text(48,552,'旧图提示：当前亮边在图片上侧，实际映射会靠近内缘；重画时建议把主亮边移到下侧。',23,orange)
+    text(48,552,'贴图下侧的亮边贴合刀尖，上方的碎光沿刃面向刀根方向散开。',23,orange)
     d.rounded_rectangle((32,610,698,1014),radius=18,fill='#1a2839')
     text(55,632,'怎么画',28,bold=True)
     lines=['下侧：明亮刀锋；向上：渐淡的扇面。','左侧：淡而细的尾迹；右侧：较饱满的主体。','背景保持透明，像素边缘用硬笔，不模糊。','四种挥砍共用这张图，无需按屏幕方向翻转。','弧形由三维网格展开，PNG 不用画成大弯月。']
@@ -67,7 +67,7 @@ def main():
     text(951,945,'下边 → 外弧 / 刀尖',21,cyan)
     arrow((1060,797),(1060,908),orange)
     text(1080,838,'由内向外',20,orange)
-    text(48,1035,'原图：64 × 16 · RGBA PNG · 棋盘格仅用于显示透明区域，不能画进正式贴图。',22,muted)
+    text(48,1035,'原图：128 × 32 · RGBA PNG · 棋盘格仅用于显示透明区域，不能画进正式贴图。',22,muted)
     OUT.parent.mkdir(parents=True,exist_ok=True);canvas.save(OUT)
     print(OUT)
 

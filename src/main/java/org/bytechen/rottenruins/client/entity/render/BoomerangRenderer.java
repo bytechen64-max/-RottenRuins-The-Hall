@@ -8,7 +8,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.util.Mth;
 import org.bytechen.rottenruins.client.rend.slash.BladeGeometry;
 import org.bytechen.rottenruins.client.rend.slash.BladeModelGeometry;
 import org.joml.Matrix3f;
@@ -30,11 +29,9 @@ public final class BoomerangRenderer extends EntityRenderer<BoomerangEntity> {
                 .orElseGet(() -> new BladeGeometry.Profile(new BladeGeometry.Vec(1, 0, 0),
                         new BladeGeometry.Vec(0, 1, 0), new BladeGeometry.Vec(0, 0, 1),
                         new BladeGeometry.Vec(0, 0, 0), 0.5));
-        var direction = net.minecraft.world.phys.Vec3.directionFromRotation(
-                Mth.lerp(partialTick, entity.xRotO, entity.getXRot()),
-                Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot()));
         long seed = entity.getUUID().getMostSignificantBits() ^ entity.getUUID().getLeastSignificantBits();
-        var rotation = BoomerangPose.rotation(geometry, direction.toVector3f(), entity.tickCount + partialTick, seed);
+        var rotation = BoomerangPose.rotation(geometry, entity.renderYaw(partialTick), entity.renderPitch(partialTick),
+                entity.renderBank(partialTick), entity.tickCount + partialTick, seed);
         PoseStack display = new PoseStack();
         model.applyTransform(ItemDisplayContext.FIXED, display, false);
         Matrix4f transform = new Matrix4f().rotate(rotation);

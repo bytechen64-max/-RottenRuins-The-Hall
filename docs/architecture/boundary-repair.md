@@ -7,6 +7,17 @@
 现有实体实现契约，投掷／命中／返航的回调时机和投掷数值不变。
 原实体／物品仍在历史内容目录，本轮没有为了改名移动队友正在调整的文件。
 
+后续的飞行调整由 `gameplay/boomerang/BoomerangMotion` 计算去程弯曲、阻力和返程转向。
+实体继续负责服务端扫掠碰撞与阶段切换，并在客户端保留相邻姿态样本供渲染插值。
+Forge 的玩家 tick 入口提供近期视角样本，`BoomerangAim` 在发射时判定去程弧线方向。
+王庭回旋镖的飞行参数见 [回旋镖物品](../boomerang-items.md)。
+
+`IBoomerangItem.applyHit` 提供单次命中结算入口。寰宇回旋镖调用 `SetHealthDieUnti.applyDirect`，
+通过 `gui_shader` 将黑闪发给投掷者。主通道协议 6 为屏幕效果增加可选世界坐标
+`originX/Y/Z`。客户端在 `AFTER_ENTITIES` 用当前视图与投影矩阵计算碰撞点的屏幕坐标，
+在快捷栏绘制前播放冲击。依赖清单中的 `GuiShaderRenderer → RenderLevelStageEvent`
+仅用于客户端获取本帧世界投影。物品星空使用 cosmic 样式 19。
+
 ## 剧情记忆与传输
 
 - `core/story/StoryMemory` 保存 flags、previous、cooldowns、一次性标记与已记录键，脱离 NBT。

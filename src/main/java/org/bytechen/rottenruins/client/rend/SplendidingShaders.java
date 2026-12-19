@@ -16,6 +16,7 @@ import net.minecraftforge.client.event.RegisterShadersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.bytechen.rottenruins.client.rend.glint.OutlineMaskRenderType;
+import org.bytechen.rottenruins.client.rend.text.effect.GlyphShaderType;
 import org.jetbrains.annotations.Nullable;
 
 @SuppressWarnings("removal")
@@ -23,9 +24,12 @@ import org.jetbrains.annotations.Nullable;
 public class SplendidingShaders {
 
     // ── shader instances ──
+    @Nullable
+    public static ShaderInstance glyphFinishShader;
     public static ShaderInstance lightningOutlineShader;
     public static ShaderInstance itemGlintShader;
     public static ShaderInstance shockwaveShader;
+    @Nullable public static ShaderInstance blackFlashShader;
 
     // ── 物品描边：屏幕空间剪影遮罩 + 环形膨胀（见 ItemOutlinePipeline）──
     // 旧的"放大壳"实现整体移除：纯色 / gradient / warp_fbm 三个独立 outline
@@ -95,6 +99,8 @@ public class SplendidingShaders {
     public static ShaderInstance collapsarBarShader;
     /** 坍缩使徒的背部六芒星光环（参考 glorb/field 彩虹噪声 + 六芒星 SDF）。 */
     public static ShaderInstance collapsarHaloShader;
+    /** 坍缩彩章：Beta3 坍缩使徒的彩虹光环原版，供玩家背部饰品独立使用。 */
+    public static ShaderInstance collapsarBadgeHaloShader;
     public static ShaderInstance blackHoleShader;
     /** 天穹裁决的垂直光柱（自主发光体积光束，纯 Local 空间，不需要场景拷贝）。 */
     public static ShaderInstance verdictBeamShader;
@@ -208,6 +214,25 @@ public class SplendidingShaders {
 
     @SubscribeEvent
     public static void onRegisterShaders(RegisterShadersEvent event) {
+        blackFlashShader = null;
+        try {
+            event.registerShader(new ShaderInstance(event.getResourceProvider(),
+                    ModUtils.modLoc("black_flash"), DefaultVertexFormat.POSITION_TEX),
+                    shader -> blackFlashShader = shader);
+        } catch (Exception ex) {
+            HallMod.LOGGER.error("Failed to load black flash screen shader", ex);
+        }
+        // 仅分节符预设使用。重载失败时不能继续持有已释放的程序。
+        glyphFinishShader = null;
+        GlyphShaderType.clearCache();
+        try {
+            event.registerShader(new ShaderInstance(event.getResourceProvider(),
+                    ModUtils.modLoc("glyph_finish"), DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP),
+                    shader -> glyphFinishShader = shader);
+        } catch (Exception ex) {
+            HallMod.LOGGER.error("[TextFX] 字形着色器加载失败，回退到顶点渐变", ex);
+        }
+
         // lightning outline
         try {
             event.registerShader(
@@ -535,6 +560,17 @@ public class SplendidingShaders {
             // 必须走 LOGGER 而不是 printStackTrace()：printStackTrace 只写 stderr，
             // 不会进 run/logs/latest.log —— 上次光环消失就是被这一条坑了半天。
             HallMod.LOGGER.error("[Shaders] 加载 rendertype_collapsar_halo 失败，光环将不可见", t);
+        }
+
+        // 坍缩彩章：沿用 Beta3 彩虹光环的原始着色器，与 Boss 当前的黑白版本分开加载。
+        try {
+            event.registerShader(
+                    new ShaderInstance(event.getResourceProvider(),
+                            ModUtils.modLoc("collapsar_badge_halo"),
+                            DefaultVertexFormat.POSITION_TEX),
+                    shader -> collapsarBadgeHaloShader = shader);
+        } catch (Throwable t) {
+            HallMod.LOGGER.error("[Shaders] 加载 collapsar_badge_halo 失败，彩章的背部彩虹光环将不可见", t);
         }
 
         // 天穹裁决的垂直光柱 —— 自主发光体积光束

@@ -2,16 +2,11 @@ package org.bytechen.rottenruins.client.rend.text;
 
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.FormattedCharSink;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import org.bytechen.rottenruins.client.rend.text.effect.EffectColor;
-import org.bytechen.rottenruins.client.rend.text.effect.EffectMotion;
 import org.bytechen.rottenruins.client.rend.text.effect.EffectPlan;
-import org.bytechen.rottenruins.client.rend.text.effect.EffectSpan;
-import org.bytechen.rottenruins.client.rend.text.effect.GlyphEffectSink;
 import org.bytechen.rottenruins.client.rend.text.effect.GlyphEffectState;
 import org.bytechen.rottenruins.client.rend.text.effect.TextEffectClock;
 import org.bytechen.rottenruins.client.rend.text.effect.TextEffectDetector;
@@ -52,9 +47,6 @@ public final class TextEffectVisualOrder {
      */
     public static FormattedCharSequence wrap(FormattedText text, FormattedCharSequence original) {
         if (text == null || original == null || original == FormattedCharSequence.EMPTY) return null;
-        // 总开关关闭时不需要逐帧 overlay：T1 已在视觉顺序构建阶段把标记剥离成零宽（纯文本降级），
-        // 这里返回 null 让原版 FCS 原样使用即可。
-        if (!TextEffectSettings.enabled()) return null;
         if (!TextEffectDetector.hasMarkers(text)) return null;
 
         String full = flatten(text);
@@ -69,6 +61,8 @@ public final class TextEffectVisualOrder {
 
     private static boolean acceptWithEffects(FormattedCharSequence original, EffectPlan plan,
                                              FormattedCharSink sink) {
+        if (!TextEffectSettings.enabled()) return original.accept(sink);
+        int limit = TextEffectSettings.maxAnimatedGlyphs();
         float time = TextEffectClock.seconds();
         float speed = TextEffectSettings.speed();
         float intensity = TextEffectSettings.intensity();
@@ -81,28 +75,8 @@ public final class TextEffectVisualOrder {
                 return sink.accept(index, style, codePoint);
             }
 
-            Style out = style;
-            EffectSpan colorSpan = plan.colorSpanAt(current);
-            if (colorSpan != null) {
-                int rgb = EffectColor.colorFor(colorSpan, current, time, speed);
-                if (rgb >= 0) out = style.withColor(TextColor.fromRgb(rgb));
-            }
-
-            GlyphEffectState state = null;
-            EffectSpan motionSpan = plan.motionSpanAt(current);
-            if (motionSpan != null) {
-                EffectMotion.Offset offset = EffectMotion.offsetFor(motionSpan, current, time, speed);
-                if (offset != null) {
-                    state = new GlyphEffectState(offset.dx * intensity, offset.dy * intensity);
-                }
-            }
-
-            GlyphEffectSink.setIfPossible(sink, state);
-            try {
-                return sink.accept(index, out, codePoint);
-            } finally {
-                GlyphEffectSink.clearIfPossible(sink);
-            }
+            return GlyphEffectState.accept(sink, index, style, codePoint, plan, current,
+                    time, speed, intensity, limit);
         });
     }
 

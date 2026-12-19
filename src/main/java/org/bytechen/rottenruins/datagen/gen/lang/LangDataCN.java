@@ -26,6 +26,11 @@ public class LangDataCN extends LanguageProvider {
         add("tooltip.rotten_ruins.boomerang.damage", "投掷伤害：%s");
         add("tooltip.rotten_ruins.boomerang.cooldown", "投掷冷却：%s 秒");
         add(RegisterItem.HALL_BOOMERANG.get(), "王庭回旋镖");
+        add(RegisterItem.COLLAPSAR_BADGE.get(), "坍缩彩章");
+        add("item.rotten_ruins.collapsar_badge.desc", "§[rrs:astral]大坍缩后，群星把颜色留给了你。§[/]");
+        add("item.rotten_ruins.collapsar_badge.passive", "受到伤害固定减少 2 点（所有伤害哦）。");
+        add(RegisterItem.COSMIC_BOOMERANG.get(), "寰宇回旋镖");
+        add("tooltip.rotten_ruins.cosmic_boomerang.hit", "射程 %s 格 · 命中即击杀");
         add(EntityTypeRegistry.BOOMERANG.get(), "王庭回旋镖");
         add("gui.rotten_ruins.potential_crafting.start", "开始合成");
         add("gui.rotten_ruins.potential_crafting.crafting", "合成中…");
@@ -740,6 +745,7 @@ public class LangDataCN extends LanguageProvider {
         add("rotten_ruins.gui.markdown.invalid", "无效的文档 ID %s");
 
         // ---- 音效字幕（见 SoundData）----
+        add("subtitles." + HallMod.MODID + ".black_flash", "寰宇回旋镖：黑闪爆发");
         // 白星核爆发（坍缩技能），由 CollapseEntity 在 SPAWN → MAINTAIN 那一 tick 播放。
         add("subtitles." + HallMod.MODID + ".collapse_burst", "坍缩爆发");
         // 爆体音效：与 corruption 的 rip_body 同一条字幕文案，只是命名空间换成 hall。
@@ -894,14 +900,15 @@ public class LangDataCN extends LanguageProvider {
         // 【味大，无需多盐】：吃掉虚空精粹
         add(AdvancementProviderData.titleKey(AdvancementProviderData.VOID_ESSENCE_PATH), "味大，无需多盐");
         add(AdvancementProviderData.descriptionKey(AdvancementProviderData.VOID_ESSENCE_PATH), "嗯啊，劲啊");
+
+        add("command.rotten_ruins.bell.empty", "§8%1$s 的钟声空响 §7（第 %2$s 响，已激活 %3$s 个，本档上限 %4$s）");
+        add("command.rotten_ruins.bell.activated", "§b%2$s §7被钟声点亮 §8（%1$s，已激活 §b%3$s§8/8）");
+        add("command.rotten_ruins.bell.reset", "§7已重置 §f%1$s §7的缄默之钟");
     }
 
     private void sourceAdvancement(String name,String title,String description) {
         String path=AdvancementProviderData.sourcePath(name);
         add(AdvancementProviderData.titleKey(path),title);
         add(AdvancementProviderData.descriptionKey(path),description);
-        add("command.rotten_ruins.bell.empty", "§8%1$s 的钟声空响 §7（第 %2$s 响，已激活 %3$s 个，本档上限 %4$s）");
-        add("command.rotten_ruins.bell.activated", "§b%2$s §7被钟声点亮 §8（%1$s，已激活 §b%3$s§8/8）");
-        add("command.rotten_ruins.bell.reset", "§7已重置 §f%1$s §7的缄默之钟");
     }
 }

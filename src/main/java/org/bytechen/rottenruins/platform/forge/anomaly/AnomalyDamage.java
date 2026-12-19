@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.platform.forge.anomaly;
 
+import org.bytechen.rottenruins.utils.entity.HealthAccess;
+
 import net.minecraft.nbt.CompoundTag;
 import org.bytechen.rottenruins.api.anomaly.AnomalyType;
 import org.bytechen.rottenruins.gameplay.anomaly.AnomalyArc;
@@ -122,7 +124,8 @@ public final class AnomalyDamage {
 
     /** 真伤统一走特殊伤害类型（有击杀归属、正常掉落）。 */
     public static void trueDamage(LivingEntity entity, float amount) {
-        if (entity.level().isClientSide() || amount <= 0.0F) {
+        if (!HealthAccess.onServerThread(entity) || !Float.isFinite(amount) || amount <= 0.0F
+                || entity.isRemoved() || entity.dead) {
             return;
         }
         if (org.bytechen.rottenruins.gameplay.anomaly.AnomalyArc.shield(entity) > 0.0F) {
@@ -131,10 +134,10 @@ public final class AnomalyDamage {
             }
         }
         entity.invulnerableTime = 0;
-        entity.setHealth(Math.max(0.0F, entity.getHealth() - amount));
-        if (entity.getHealth() <= 0.0F && !entity.isRemoved() && !entity.dead) {
-            entity.die(entity.damageSources().magic());
-        }
+        float before = HealthAccess.read(entity);
+        if (!Float.isFinite(before)) return;
+        HealthAccess.writeUsingSetter(entity, Math.max(0.0F, before - amount));
+        HealthAccess.kill(entity, entity.damageSources().magic());
     }
 
     /** 每 20 tick 的常态效果。 */

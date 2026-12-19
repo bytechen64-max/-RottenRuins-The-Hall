@@ -60,6 +60,13 @@ public final class ValueEvaluator implements RuntimeLookup {
             case OP: {
                 Object a = eval(s.a, depth + 1);
                 Object b = s.b == null ? null : eval(s.b, depth + 1);
+                if (s.op >= org.objectweb.asm.Opcodes.IALOAD && s.op <= org.objectweb.asm.Opcodes.SALOAD) {
+                    if (a != null && a.getClass().isArray() && b instanceof Number index) {
+                        int i = index.intValue();
+                        return i >= 0 && i < java.lang.reflect.Array.getLength(a) ? java.lang.reflect.Array.get(a, i) : null;
+                    }
+                    return null;
+                }
                 return Arith.apply(s.op, a, b);
             }
             case CAST: {

@@ -4,7 +4,7 @@ import org.objectweb.asm.Opcodes;
 
 public final class OutExpr {
 
-    public enum K { TARGET, CONST, RUNTIME, OP }
+    public enum K { TARGET, CONST, RUNTIME, OP, BOUND }
 
     public final K kind;
     public final int op;
@@ -34,6 +34,10 @@ public final class OutExpr {
         return new OutExpr(K.OP, opcode, type, null, null, a, b);
     }
 
+    public static OutExpr bounded(OutExpr value, Sym boundary, boolean upper) {
+        return new OutExpr(K.BOUND, 0, null, upper, boundary, value, null);
+    }
+
     public boolean isConstant() { return kind == K.CONST; }
 
     public double eval(double target, RuntimeLookup lookup) {
@@ -41,21 +45,26 @@ public final class OutExpr {
             case TARGET: return target;
             case CONST: return num(cst);
             case RUNTIME: return num(lookup == null ? null : lookup.eval(runtime));
+            case BOUND: {
+                double wanted = a.eval(target, lookup);
+                double bound = num(lookup == null ? null : lookup.eval(runtime));
+                return ((boolean) cst ? wanted <= bound : wanted >= bound) ? wanted : Double.NaN;
+            }
             case OP: {
                 double x = a == null ? 0 : a.eval(target, lookup);
                 double y = b == null ? 0 : b.eval(target, lookup);
-                return apply(op, type, x, y);
+                return Double.isFinite(x) && Double.isFinite(y) ? apply(op, type, x, y) : Double.NaN;
             }
             default: return target;
         }
     }
 
     public static double num(Object o) {
-        if (o == null) return 0;
+        if (o == null) return Double.NaN;
         if (o instanceof Number n) return n.doubleValue();
         if (o instanceof Boolean b) return b ? 1 : 0;
         if (o instanceof Character c) return c;
-        return 0;
+        return Double.NaN;
     }
 
     private static double apply(int op, String type, double x, double y) {
@@ -121,6 +130,7 @@ public final class OutExpr {
             case TARGET: return "T";
             case CONST: return String.valueOf(cst);
             case RUNTIME: return runtime == null ? "?" : runtime.toString();
+            case BOUND: return a + ((boolean) cst ? " <= " : " >= ") + runtime;
             case OP: return "(" + OpNames.of(op) + " " + a + " " + b + ")";
             default: return "?";
         }

@@ -26,9 +26,13 @@ public class BoomerangItem extends Item implements IBoomerangItem {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
-        tooltip.add(tooltipLine("damage", number(ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(throwDamage(stack)))));
+        tooltip.add(damageTooltip(stack));
         tooltip.add(tooltipLine("cooldown", number(ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(
                 Math.max(1, cooldownTicks(stack)) / 20.0D))));
+    }
+
+    protected Component damageTooltip(ItemStack stack) {
+        return tooltipLine("damage", number(ItemStack.ATTRIBUTE_MODIFIER_FORMAT.format(throwDamage(stack))));
     }
 
     private static Component tooltipLine(String suffix, Object... values) {

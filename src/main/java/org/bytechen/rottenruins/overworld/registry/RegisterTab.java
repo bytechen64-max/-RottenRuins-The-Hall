@@ -249,6 +249,7 @@ public class RegisterTab {
                         RegisterItem.DOMERITE_SHOVEL.get(),
                         RegisterItem.DOMERITE_HOE.get(),
                         RegisterItem.HALL_BOOMERANG.get(),
+                        RegisterItem.COSMIC_BOOMERANG.get(),
                         RegisterItem.VOID_SWORD.get(),
                         RegisterItem.DEATH_DAGGER.get(),
                         RegisterItem.TRUE_COPPER.get(),
@@ -269,7 +270,8 @@ public class RegisterTab {
                         // 饰品：铭刻之钟 / 集荷项链
                         items(output,
                         RegisterItem.INSCRIBED_BELL.get(),
-                        RegisterItem.CHARGE_GATHERING_NECKLACE.get());
+                        RegisterItem.CHARGE_GATHERING_NECKLACE.get(),
+                        RegisterItem.COLLAPSAR_BADGE.get());
                         // 腐化工具与注射器
                         items(output,
                         CorruptionItems.CRUDE_SWORD.get(),

@@ -34,7 +34,11 @@ public final class DirectDamageHooks {
             return;
         }
         for (Listener listener : LISTENERS) {
-            listener.onDirectDamage(target, source, amount);
+            try {
+                listener.onDirectDamage(target, source, amount);
+            } catch (RuntimeException | LinkageError failure) {
+                com.mojang.logging.LogUtils.getLogger().debug("Direct damage listener failed", failure);
+            }
         }
     }
 }

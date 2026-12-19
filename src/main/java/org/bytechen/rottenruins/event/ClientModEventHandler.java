@@ -1,5 +1,7 @@
 package org.bytechen.rottenruins.event;
 
+import org.bytechen.rottenruins.client.entity.render.impl.CollapsarBadgeRenderer;
+import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.client.ClientPacketHandlers;
 import org.bytechen.rottenruins.client.MagicClientHandler;
@@ -264,6 +266,7 @@ public class ClientModEventHandler {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
+        CuriosRendererRegistry.register(RegisterItem.COLLAPSAR_BADGE.get(), CollapsarBadgeRenderer::new);
         event.enqueueWork(()->net.minecraft.client.gui.screens.MenuScreens.register(
                 org.bytechen.rottenruins.overworld.registry.SourceMenus.SOURCE_MACHINE.get(),
                 org.bytechen.rottenruins.client.gui.SourceMachineScreen::new));

@@ -1,18 +1,24 @@
 package org.bytechen.rottenruins.utils.health.runtime;
 
 import com.mojang.logging.LogUtils;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import org.bytechen.rottenruins.utils.health.HealthEngine;
 import org.bytechen.rottenruins.utils.health.analysis.HealthAnalyzer;
 import org.bytechen.rottenruins.utils.health.analysis.Names;
 import org.bytechen.rottenruins.utils.health.analysis.Sym;
 import org.bytechen.rottenruins.utils.health.analysis.WritePlan;
 import org.slf4j.Logger;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.WeakHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +29,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class HealthController {
 
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final float EPSILON = 0.01f;
+    private static final int CHECKS_PER_TICK = 64;
+    private static final int REWRITES_PER_TICK = 8;
+    private static final long RETRY_BUDGET_NANOS = 2_000_000L;
 
     public static final HealthController INSTANCE = new HealthController();
 
@@ -49,16 +57,30 @@ public final class HealthController {
 
     private final Set<Class<?>> reported = ConcurrentHashMap.newKeySet();
 
-    private final Map<LivingEntity, Watch> watches =
-            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private final Map<LivingEntity, Watch> watches = new WeakHashMap<>();
+    private final Map<SynchedEntityData, Watch> trackedData = new WeakHashMap<>();
+    private final Set<Watch> pending = new LinkedHashSet<>();
+    private volatile boolean observing;
+    private final ThreadLocal<Set<LivingEntity>> writing = new ThreadLocal<>();
 
     private static final class Watch {
+        final WeakReference<LivingEntity> entity;
         final RevertWatch.State state;
+        final long expiry;
+        DamageSource lethalSource;
+        float observedWrite = Float.NaN;
+        float healStart = Float.NaN;
+        float hurtStart = Float.NaN;
+        boolean extended;
 
-        Watch(float target, float revertValue, int attemptsLeft, int holdTicks) {
-            this.state = new RevertWatch.State(target, revertValue, attemptsLeft, holdTicks);
+        Watch(LivingEntity entity, Outcome result, int attempts, int holdTicks) {
+            this.entity = new WeakReference<>(entity);
+            this.state = new RevertWatch.State(result.requested(), result.before(), attempts, holdTicks);
+            this.expiry = entity.level().getGameTime() + Math.max(8L, (long) attempts + holdTicks + 6);
         }
     }
+
+    public record DeferredDeath(LivingEntity entity, DamageSource source) {}
 
     private HealthController() {}
 
@@ -99,6 +121,7 @@ public final class HealthController {
         public final List<WritePlan> plans;
         public final String failure;
 
+        private volatile WritePlan lastPlan;
         public volatile String lastStrategy = "未使用";
 
         Profile(Class<?> type, Class<?> analyzed, HealthAnalyzer.Result result, String failure) {
@@ -122,6 +145,10 @@ public final class HealthController {
         ClassByteSource source = byteSource;
         if (source == null) return new Profile(type, type, null, "引擎尚未初始化");
 
+        for (Class<?> parent = type.getSuperclass(); parent != null && LivingEntity.class.isAssignableFrom(parent);
+             parent = parent.getSuperclass()) {
+            source.findLive(parent);
+        }
         BytecodeTarget.Choice choice = BytecodeTarget.choose(type, source);
         if (choice == null) {
             return new Profile(type, type, null,
@@ -169,7 +196,7 @@ public final class HealthController {
         }
 
         public boolean partial() {
-            return !success && !Float.isNaN(requested) && Math.abs(after - before) > 0.005f;
+            return !success && Float.isFinite(before) && Float.isFinite(after) && after != before;
         }
 
         public String describe() {
@@ -183,7 +210,7 @@ public final class HealthController {
     public float readHealth(LivingEntity entity) {
         try {
             return entity.getHealth();
-        } catch (Throwable t) {
+        } catch (RuntimeException | LinkageError t) {
             return Float.NaN;
         }
     }
@@ -199,7 +226,7 @@ public final class HealthController {
     private float readHealthSettled(LivingEntity entity, float expected) {
         float v = readHealth(entity);
         for (int i = 0; i < 5; i++) {
-            if (Float.isNaN(v) || Math.abs(v - expected) < EPSILON) return v;
+            if (!Float.isFinite(v) || v == expected) return v;
             Thread.onSpinWait();
             float again = readHealth(entity);
             if (!Float.isNaN(again)) v = again;
@@ -212,59 +239,153 @@ public final class HealthController {
     }
 
     private Outcome setHealth(LivingEntity entity, float target, boolean sticky) {
-        if (entity == null) return new Outcome(false, "无效目标", Float.NaN, Float.NaN);
+        if (entity == null || !Float.isFinite(target) || entity.isRemoved() || entity.level().isClientSide()) return new Outcome(false, "无效目标", Float.NaN, Float.NaN);
+        if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel level)
+                || !level.getServer().isSameThread()) {
+            return new Outcome(false, "WRONG_THREAD", Float.NaN, Float.NaN, target);
+        }
         float before = readHealth(entity);
-        if (Float.isNaN(before)) return new Outcome(false, "读取血量失败", Float.NaN, Float.NaN);
-        if (Math.abs(before - target) < EPSILON) return new Outcome(true, "已是目标值", before, before);
-
-        if (!enabled) {
-            entity.setHealth(target);
-            return new Outcome(true, "SET_HEALTH(引擎已关闭)", before, readHealth(entity));
+        if (!Float.isFinite(before)) return new Outcome(false, "UNREADABLE", before, before, target);
+        Set<LivingEntity> active = writing.get();
+        if (active == null) {
+            active = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+            writing.set(active);
         }
-
-        Outcome outcome = writeOnce(entity, target, before);
-        if (outcome.success() && sticky && stickyWriteAttempts > 0) {
-            watches.put(entity, new Watch(target, before, stickyWriteAttempts, stickyHoldTicks));
+        if (!active.add(entity)) return new Outcome(false, "REENTRANT", before, before, target);
+        try {
+            // 对外请求先经过血量修改事件；粘性重试（sticky=false）沿用已调整的目标，不重复触发监听器。
+            if (sticky) target = HealthEngine.fireModification(entity, before, target);
+            if (before == target) {
+                if (sticky) forget(entity);
+                return new Outcome(true, "ALREADY_SET", before, before, target);
+            }
+            Outcome written;
+            if (enabled) {
+                written = writeOnce(entity, target, before);
+            } else {
+                entity.setHealth(target);
+                written = new Outcome(false, "SET_HEALTH_DISABLED", before, before, target);
+            }
+            float after = readHealthSettled(entity, target);
+            boolean reached = !"ROLLBACK_FAILED".equals(written.strategy())
+                    && HealthValues.reached(before, target, after);
+            Outcome outcome = new Outcome(reached, written.strategy(), before, after, target);
+            if (sticky && (after != before || reached)) {
+                forget(entity);
+                boolean lethalClamp = !"ROLLBACK_FAILED".equals(written.strategy()) && target <= 0.0F
+                        && before > 0.0F && HealthValues.lethal(after);
+                if (enabled && (reached || lethalClamp) && !entity.dead && !entity.isRemoved()
+                        && (stickyWriteAttempts > 0 || stickyHoldTicks > 0)) {
+                    watch(entity, reached ? outcome : new Outcome(true, written.strategy(), before, after, after));
+                }
+            }
+            return outcome;
+        } finally {
+            active.remove(entity);
+            if (active.isEmpty()) writing.remove();
         }
-        return outcome;
+    }
+
+    private synchronized void watch(LivingEntity entity, Outcome result) {
+        Watch watch = new Watch(entity, result, stickyWriteAttempts, stickyHoldTicks);
+        watches.put(entity, watch);
+        trackedData.put(entity.getEntityData(), watch);
+        pending.add(watch);
+        observing = true;
+    }
+
+    public synchronized void forget(LivingEntity entity) {
+        Watch watch = watches.remove(entity);
+        if (watch != null) {
+            trackedData.remove(entity.getEntityData());
+            pending.remove(watch);
+        }
+        observing = !pending.isEmpty() || !watches.isEmpty();
+    }
+
+    public synchronized void clearWatches() {
+        watches.clear();
+        trackedData.clear();
+        pending.clear();
+        observing = false;
+    }
+
+    public boolean isObserving() {
+        return observing;
+    }
+
+    public synchronized void trackLethalRetry(LivingEntity entity, DamageSource source) {
+        Watch watch = watches.get(entity);
+        if (watch != null && watch.state.target <= 0.0F) watch.lethalSource = source;
+    }
+
+    public synchronized void observeSetter(LivingEntity entity, float requested) {
+        Watch watch = watches.get(entity);
+        if (watch != null && !isWritingHealth(entity)) watch.observedWrite = requested;
+    }
+
+    public synchronized void observeDataWrite(SynchedEntityData data, float value) {
+        Watch watch = trackedData.get(data);
+        LivingEntity entity = watch == null ? null : watch.entity.get();
+        if (entity != null && !isWritingHealth(entity)) watch.observedWrite = value;
+    }
+
+    public synchronized void observeHealStart(LivingEntity entity) {
+        Watch watch = watches.get(entity);
+        if (watch != null && !isWritingHealth(entity)) watch.healStart = readHealth(entity);
+    }
+
+    public synchronized void observeHealEnd(LivingEntity entity) {
+        Watch watch = watches.get(entity);
+        if (watch != null && !isWritingHealth(entity) && readHealth(entity) > watch.healStart) forget(entity);
+    }
+
+    public synchronized void observeHurtStart(LivingEntity entity) {
+        Watch watch = watches.get(entity);
+        if (watch != null && !isWritingHealth(entity)) watch.hurtStart = readHealth(entity);
+    }
+
+    public synchronized void observeHurtEnd(LivingEntity entity) {
+        Watch watch = watches.get(entity);
+        if (watch != null && !isWritingHealth(entity) && readHealth(entity) < watch.hurtStart) forget(entity);
+    }
+
+    /** 当前线程是否正在由本引擎写入该实体；原版 setter 参数钩子据此避免二次派发。 */
+    public boolean isWritingHealth(LivingEntity entity) {
+        Set<LivingEntity> active = writing.get();
+        return active != null && active.contains(entity);
     }
 
     private Outcome writeOnce(LivingEntity entity, float target, float before) {
         Profile profile = profile(entity.getClass());
-        int planIndex = 0;
-        for (WritePlan plan : profile.plans) {
-            if (planIndex++ >= 4) break;
-            Object snapshot = applier.snapshot(plan, entity);
-            AccessStrength s = strength;
-            boolean applied = false;
-            int mirrored = 0;
-            while (s != null) {
-                int result = allowMirrorSync
-                        ? applier.applyWithMirror(plan, entity, target, s, before)
-                        : (applier.apply(plan, entity, target, s) ? 0 : -1);
-                if (result >= 0) { applied = true; mirrored = result; break; }
-
-                s = allowEscalation ? FieldAccess.escalate(s) : null;
-            }
-            if (applied) {
-                float after = readHealthSettled(entity, target);
-                if (Math.abs(after - target) < EPSILON) {
-                    profile.lastStrategy = "ANALYZED#" + (planIndex - 1) + "/" + s + " " + plan.describe()
-                            + (mirrored > 0 ? "  (+" + mirrored + " 张镜像表)" : "");
-                    return new Outcome(true, profile.lastStrategy, before, after);
-                }
-
-                applier.restore(plan, entity, snapshot);
-            }
+        WritePlan preferred = profile.lastPlan;
+        if (preferred != null) {
+            Outcome cached = tryPlan(entity, profile, preferred, target, before);
+            if (cached != null) return cached;
+            profile.lastPlan = null;
+        }
+        for (int i = 0; i < Math.min(profile.plans.size(), 8); i++) {
+            WritePlan plan = profile.plans.get(i);
+            if (plan == preferred) continue;
+            Outcome result = tryPlan(entity, profile, plan, target, before);
+            if (result != null) return result;
         }
 
         if (!allowFallbacks) {
             return new Outcome(false, "无可用的写入方案", before, readHealth(entity));
         }
 
-        if (mapSweep(entity, target, before)) {
-            profile.lastStrategy = "MAP_SWEEP";
-            return new Outcome(true, profile.lastStrategy, before, readHealth(entity));
+        if (profile.result != null) {
+            try (WriteJournal journal = new WriteJournal()) {
+                int written = applier.mapSweep(entity, profile.result.returns, profile.result.declaringClass,
+                        entity.getClass().getClassLoader(), before, target, journal);
+                if (written > 0 && HealthValues.reached(before, target, readHealthSettled(entity, target))) {
+                    journal.commit();
+                    profile.lastStrategy = "MAP_SWEEP";
+                    return new Outcome(true, profile.lastStrategy, before, readHealth(entity));
+                }
+                if (!journal.rollback()) return rollbackFailed(entity, before, target);
+            }
         }
 
         if (allowEncodedProbe) {
@@ -275,49 +396,61 @@ public final class HealthController {
             }
         }
 
-        if (writeParentHealthField(entity, target)) {
-            float afterField = readHealthSettled(entity, target);
-            if (Math.abs(afterField - target) < EPSILON) {
-                profile.lastStrategy = "PARENT_HEALTH_FIELD";
-                return new Outcome(true, profile.lastStrategy, before, afterField);
+        try (WriteJournal journal = new WriteJournal()) {
+            if (writeParentHealthField(entity, target, journal)) {
+                float afterField = readHealthSettled(entity, target);
+                if (HealthValues.reached(before, target, afterField)) {
+                    journal.commit();
+                    profile.lastStrategy = "PARENT_HEALTH_FIELD";
+                    return new Outcome(true, profile.lastStrategy, before, afterField);
+                }
             }
+            if (!journal.rollback()) return rollbackFailed(entity, before, target);
         }
 
         if (!additiveSetHealth.contains(entity.getClass())) {
+            float setterBefore = readHealth(entity);
             try {
                 entity.setHealth(target);
             } catch (Throwable ignored) {
             }
             float after = readHealthSettled(entity, target);
-            SetHealthSemantics.Verdict verdict = SetHealthSemantics.judge(before, target, after);
+            SetHealthSemantics.Verdict verdict = SetHealthSemantics.judge(setterBefore, target, after);
             if (verdict == SetHealthSemantics.Verdict.ADDITIVE) {
                 additiveSetHealth.add(entity.getClass());
             }
-            if (Math.abs(after - target) < EPSILON) {
+            if (HealthValues.reached(before, target, after)) {
                 profile.lastStrategy = "SET_HEALTH";
                 return new Outcome(true, profile.lastStrategy, before, after);
+            }
+            if (entity.dead || entity.isRemoved() || target <= 0.0F && HealthValues.lethal(after)
+                    || (before > target ? after < target : after > target)) {
+                return new Outcome(false, "SET_HEALTH_PARTIAL", before, after, target);
             }
         }
 
         if (allowRecode) {
-            Outcome o = recode(entity, target, before);
+            Outcome o = recode(entity, target, readHealth(entity));
             if (o != null) return o;
         }
 
         if (allowMutator) {
-            MutatorDriver.Result m = mutator(entity, target, before);
+            MutatorDriver.Result m = mutator(entity, target, readHealth(entity));
             if (m != null) {
                 profile.lastStrategy = "MUTATOR " + m.method() + " / " + m.mode();
-                return new Outcome(m.success(), profile.lastStrategy, m.before(), m.after(), target);
+                if (m.success() || !m.partial() || entity.dead || entity.isRemoved()
+                        || (before > target ? m.after() <= target : m.after() >= target)) {
+                    return new Outcome(m.success(), profile.lastStrategy, before, m.after(), target);
+                }
             }
         }
 
-        if (fieldScan(entity, target, before)) {
+        if (fieldScan(entity, target, readHealth(entity))) {
             profile.lastStrategy = "FIELD_SCAN";
             return new Outcome(true, profile.lastStrategy, before, readHealth(entity));
         }
 
-        if (allowMaxHealthFallback && maxHealthFallback(entity, target, before)) {
+        if (allowMaxHealthFallback && maxHealthFallback(entity, target, readHealth(entity))) {
             profile.lastStrategy = "MAX_HEALTH";
             return new Outcome(true, profile.lastStrategy, before, readHealth(entity));
         }
@@ -326,65 +459,84 @@ public final class HealthController {
         return new Outcome(false, "所有策略均未生效", before, readHealth(entity));
     }
 
-    public void tickServer() {
-        if (watches.isEmpty()) return;
-        List<LivingEntity> expired = new ArrayList<>();
-        List<LivingEntity> toRewrite = new ArrayList<>();
-        List<String> notices = new ArrayList<>();
-        synchronized (watches) {
-            for (Map.Entry<LivingEntity, Watch> entry : watches.entrySet()) {
-                LivingEntity entity = entry.getKey();
-                Watch w = entry.getValue();
-                String who = entity == null ? "?" : entity.getName().getString();
-                if (entity == null || entity.isRemoved()) { expired.add(entity); continue; }
+    public synchronized List<DeferredDeath> tickServer() {
+        if (pending.isEmpty()) return List.of();
+        List<DeferredDeath> deaths = new ArrayList<>();
+        int checks = Math.min(CHECKS_PER_TICK, pending.size());
+        int rewrites = 0;
+        long start = System.nanoTime();
+        for (int i = 0; i < checks; i++) {
+            if (rewrites >= REWRITES_PER_TICK || System.nanoTime() - start >= RETRY_BUDGET_NANOS) break;
+            var iterator = pending.iterator();
+            if (!iterator.hasNext()) break;
+            Watch watch = iterator.next();
+            iterator.remove();
+            LivingEntity entity = watch.entity.get();
+            if (entity == null || watches.get(entity) != watch) continue;
+            if (entity.isRemoved() || entity.dead || entity.level().getGameTime() > watch.expiry) {
+                forget(entity);
+                continue;
+            }
 
-                RevertWatch.Decision d = RevertWatch.step(w.state, readHealth(entity));
-                switch (d.action()) {
-                    case DONE -> {
-                        expired.add(entity);
-                        if (who != null && w.state.holdTicksLeft > 0 && debug) {
-                            notices.add(who + " 的持续压制成功：目标 " + w.state.target + " 已稳住");
-                        }
+            float health = readHealth(entity);
+            boolean observedReset = Float.isFinite(health) && watch.observedWrite == health
+                    && health == watch.state.revertValue;
+            watch.observedWrite = Float.NaN;
+            if (observedReset && !watch.extended && stickyHoldTicks > 0) {
+                watch.state.holdTicksLeft = (int) Math.min(Integer.MAX_VALUE, (long) watch.state.holdTicksLeft + 2);
+                watch.extended = true;
+            }
+            RevertWatch.Decision decision = RevertWatch.step(watch.state, health);
+            switch (decision.action()) {
+                case DONE, GIVE_UP, FORGET -> forget(entity);
+                case STABLE_WAIT -> pending.add(watch);
+                case REWRITE, HOLD_EXPIRED -> {
+                    rewrites++;
+                    Outcome result = setHealth(entity, watch.state.target, false);
+                    if (watch.lethalSource != null && !entity.dead && !entity.isRemoved()
+                            && HealthValues.lethal(result.after())) {
+                        deaths.add(new DeferredDeath(entity, watch.lethalSource));
                     }
-                    case STABLE_WAIT -> {  }
-                    case REWRITE -> toRewrite.add(entity);
-                    case HOLD_EXPIRED -> {
-                        toRewrite.add(entity);
-                        notices.add(who + " 的持续压制窗口已用尽（stickyHoldTicks），读数仍被对面顶回");
+                    if (watch == watches.get(entity)) pending.add(watch);
+                    if (debug && !result.success()) {
+                        LOGGER.debug("Deferred health write failed: {}", result.describe());
                     }
-                    case GIVE_UP -> {
-                        expired.add(entity);
-                        notices.add(who + " 的血量被模组逻辑反复还原，已放弃（目标 " + w.state.target
-                                + "）。如果这是「每 tick 强制回满」那类目标，可以把 general.stickyHoldTicks 调大");
-                    }
-                    case FORGET -> expired.add(entity);
-                }
-                if (d.note() != null) {
-                    notices.add(who + " " + d.note() + " —— 判定为对面有每 tick 生效的不变量"
-                            + "（典型是限伤/回满），已切换为持续压制模式");
                 }
             }
-            for (LivingEntity e : expired) watches.remove(e);
         }
-        for (LivingEntity entity : toRewrite) {
-            Watch w;
-            synchronized (watches) { w = watches.get(entity); }
-            if (w == null) continue;
-            Outcome outcome = setHealth(entity, w.state.target, false);
-
-        }
+        observing = !pending.isEmpty() || !watches.isEmpty();
+        return deaths;
     }
 
-    private boolean mapSweep(LivingEntity entity, float target, float before) {
-        Profile profile = profile(entity.getClass());
-        if (profile.result == null) return false;
-        ClassLoader loader = entity.getClass().getClassLoader();
-        int written = applier.mapSweep(entity, profile.result.returns, profile.result.declaringClass,
-                loader, before, target);
-        if (written > 0 && Math.abs(readHealthSettled(entity, target) - target) < EPSILON) {
-            return true;
+    private Outcome tryPlan(LivingEntity entity, Profile profile, WritePlan plan, float target, float before) {
+        for (AccessStrength access = strength; access != null;
+             access = allowEscalation ? FieldAccess.escalate(access) : null) {
+            try (WriteJournal journal = new WriteJournal()) {
+                int mirrors;
+                try {
+                    mirrors = applier.apply(plan, entity, target, access, before, allowMirrorSync, journal);
+                } catch (RuntimeException | LinkageError failure) {
+                    LOGGER.debug("Health write candidate failed: {}", plan, failure);
+                    mirrors = -1;
+                }
+                if (mirrors >= 0) {
+                    float after = readHealthSettled(entity, target);
+                    if (HealthValues.reached(before, target, after) || entity.dead || entity.isRemoved()) {
+                        journal.commit();
+                        profile.lastPlan = plan;
+                        profile.lastStrategy = "ANALYZED/" + access + " " + plan.describe() + " (mirrors=" + mirrors + ")";
+                        return new Outcome(HealthValues.reached(before, target, after), profile.lastStrategy, before, after);
+                    }
+                }
+                if (!journal.rollback()) return rollbackFailed(entity, before, target);
+            }
         }
-        return false;
+        return null;
+    }
+
+    private Outcome rollbackFailed(LivingEntity entity, float before, float target) {
+        LOGGER.warn("Health write rollback incomplete for {}", entity.getType());
+        return new Outcome(false, "ROLLBACK_FAILED", before, readHealth(entity), target);
     }
 
     public Outcome addHealth(LivingEntity entity, float delta) {        float before = readHealth(entity);
@@ -393,8 +545,7 @@ public final class HealthController {
     }
 
     private String encodedProbe(LivingEntity entity, float target, float before) {
-        float live = readHealth(entity);
-        float want = Math.abs(live - target) <= EPSILON ? before : target;
+        if (HealthValues.reached(before, target, readHealth(entity))) return null;
 
         for (ContainerHit hit : containerHits(entity)) {
             Object value = hit.value();
@@ -406,20 +557,20 @@ public final class HealthController {
                     ? EncodedValueWriter.codecFor(value, nc, nc.findByKey(hit.key()))
                     : null;
             String tag = hit.display() + "[" + keyName(hit.key()) + "]";
-            String done = runProbe(entity, codec, tag, want);
+            String done = runProbe(entity, codec, tag, before, target);
             if (done != null) return done;
         }
         return null;
     }
 
-    private String runProbe(LivingEntity entity, EncodedValueWriter.Codec codec, String tag, float want) {
+    private String runProbe(LivingEntity entity, EncodedValueWriter.Codec codec, String tag, float before, float want) {
         if (codec == null) return null;
         String full = tag + " " + codec.desc;
         boolean ok = EncodedValueWriter.write(codec, () -> readHealth(entity), want,
                 null);
         if (!ok) return null;
         float after = readHealthSettled(entity, want);
-        if (Math.abs(after - want) < EPSILON) return full + " → " + want;
+        if (HealthValues.reached(before, want, after)) return full + " → " + want;
 
         return null;
     }
@@ -536,7 +687,7 @@ public final class HealthController {
                     () -> readHealth(entity), null);
             if (res == null) continue;
             float after = readHealthSettled(entity, target);
-            if (Math.abs(after - target) < EPSILON) {
+            if (HealthValues.reached(before, target, after)) {
 
                 return new Outcome(true, "RECODE " + res.recipe(), before, after);
             }
@@ -783,8 +934,11 @@ public final class HealthController {
             for (double value : attempts) {
                 if (!writeField(entity, f, value)) continue;
                 float after = readHealth(entity);
-                if (Math.abs(after - target) < EPSILON) return true;
-                writeField(entity, f, d);
+                if (HealthValues.reached(current, target, after)) return true;
+                if (!FieldAccess.restore(f.getDeclaringClass(), f.getName(),
+                        org.objectweb.asm.Type.getDescriptor(f.getType()), entity, original)) {
+                    return false;
+                }
             }
         }
         return false;
@@ -804,23 +958,22 @@ public final class HealthController {
 
     private boolean maxHealthFallback(LivingEntity entity, float target, float current) {
         float max = readMaxHealth(entity);
-        if (Float.isNaN(max) || Math.abs(max - current) > 0.05f) return false;
+        if (!Float.isFinite(max) || Math.abs(max - current) > 0.05f) return false;
+        AttributeInstance attribute = entity.getAttribute(Attributes.MAX_HEALTH);
+        if (attribute == null) return false;
+        double before = attribute.getBaseValue();
+        boolean committed = false;
         try {
-            AttributeInstance instance = entity.getAttribute(Attributes.MAX_HEALTH);
-            if (instance == null) return false;
-            double before = instance.getBaseValue();
-            double delta = current - target;
-            instance.setBaseValue(Math.max(1.0, before - delta));
-            float after = readHealth(entity);
-            if (Math.abs(after - target) < EPSILON) return true;
-            instance.setBaseValue(before);
+            attribute.setBaseValue(Math.max(1.0, before - ((double) current - target)));
+            committed = HealthValues.reached(current, target, readHealth(entity));
+            return committed;
+        } catch (RuntimeException | LinkageError failure) {
+            LOGGER.debug("Maximum health fallback failed", failure);
             return false;
-        } catch (Throwable t) {
-            return false;
+        } finally {
+            if (!committed && attribute.getBaseValue() != before) attribute.setBaseValue(before);
         }
     }
-
-
 
     public List<String> probe(LivingEntity entity) {
         List<String> out = new ArrayList<>();
@@ -905,7 +1058,7 @@ public final class HealthController {
         sb.append(p.result.describe());
         return sb.toString();
     }
-    private static boolean writeParentHealthField(LivingEntity entity, float target) {
+    private static boolean writeParentHealthField(LivingEntity entity, float target, WriteJournal journal) {
         java.lang.reflect.Method getter;
         try {
             getter = entity.getClass().getMethod("getHealth");
@@ -920,6 +1073,8 @@ public final class HealthController {
                 if (field.getType() == float.class
                         && (field.getName().equals("health") || field.getName().equals("f_20916_"))) {
                     field.setAccessible(true);
+                    Object previous = field.get(entity);
+                    journal.record(() -> FieldAccess.restore(LivingEntity.class, field.getName(), "F", entity, previous));
                     field.setFloat(entity, target);
                     return true;
                 }

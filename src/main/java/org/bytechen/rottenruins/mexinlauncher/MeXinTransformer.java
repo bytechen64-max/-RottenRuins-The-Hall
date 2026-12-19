@@ -4,9 +4,11 @@ import cpw.mods.modlauncher.api.ITransformer;
 import cpw.mods.modlauncher.api.ITransformerVotingContext;
 import cpw.mods.modlauncher.api.TransformerVoteResult;
 import org.jetbrains.annotations.NotNull;
+import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
@@ -16,6 +18,8 @@ import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -48,8 +52,6 @@ public final class MeXinTransformer implements ITransformer<ClassNode>, Opcodes 
     private final Map<String, Set<String>> subclassesOf;
     /** 包名 → 该包下的类（{@code includmy = true} 时的目标集合）。 */
     private final Map<String, Set<String>> packageIndex;
-    /** 已注入过的"目标方法 + 钩子"组合：保证同一个位置只注入一次。 */
-    private final Set<String> injectedOnce = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** 累计注入次数（只用于统计与日志限流）。 */
     private final java.util.concurrent.atomic.AtomicInteger applied =
             new java.util.concurrent.atomic.AtomicInteger();
@@ -65,7 +67,7 @@ public final class MeXinTransformer implements ITransformer<ClassNode>, Opcodes 
                      @NotNull Map<String, Set<String>> subclassesOf,
                      @NotNull Map<String, Set<String>> packageIndex) {
         this.specs = List.copyOf(specs);
-        this.superIndex = new HashMap<>(superIndex);
+        this.superIndex = new ConcurrentHashMap<>(superIndex);
         this.subclassesOf = new HashMap<>(subclassesOf);
         this.packageIndex = new HashMap<>(packageIndex);
     }
@@ -103,13 +105,54 @@ public final class MeXinTransformer implements ITransformer<ClassNode>, Opcodes 
         if (node.superName != null) {
             superIndex.putIfAbsent(node.name, node.superName);
         }
-        // 兼容性：任何异常都不能把类改坏、更不能让游戏起不来 —— 出错就原样放行
         try {
-            applyAll(node);
-        } catch (Throwable t) {
-            MeXinLog.error("注入 " + node.name + " 时出错，该类保持原样", t);
+            boolean snapshot = declaresHealthGetter(node);
+            boolean hasHooks = specs.stream().anyMatch(spec -> matchesClass(node, spec)
+                    && node.methods.stream().anyMatch(method -> matchesMethod(method, spec)));
+            if (!snapshot && !hasHooks) return node;
+
+            ClassNode candidate = new ClassNode();
+            node.accept(candidate);
+            if (snapshot) attachHealthSnapshot(node, candidate);
+            applyAll(candidate);
+            ClassWriter verifier = new ClassWriter(0);
+            candidate.accept(verifier);
+            verifier.toByteArray();
+            return candidate;
+        } catch (RuntimeException | LinkageError failure) {
+            MeXinLog.error("Could not transform " + node.name + "; using the original class", failure);
+            return node;
         }
-        return node;
+    }
+
+    private boolean declaresHealthGetter(ClassNode node) {
+        String living = "net/minecraft/world/entity/LivingEntity";
+        if (!node.name.equals(living) && !subclassesOf.getOrDefault(living, Set.of()).contains(node.name)) {
+            return false;
+        }
+        return node.methods.stream().anyMatch(method -> method.desc.equals("()F")
+                && (method.name.equals("getHealth") || method.name.equals("m_21223_"))
+                && (method.access & (ACC_STATIC | ACC_ABSTRACT | ACC_NATIVE | ACC_SYNTHETIC)) == 0);
+    }
+
+    private static void attachHealthSnapshot(ClassNode source, ClassNode candidate) {
+        String desc = "Lorg/bytechen/rottenruins/utils/health/runtime/HealthBytecode;";
+        if (source.visibleAnnotations != null
+                && source.visibleAnnotations.stream().anyMatch(annotation -> annotation.desc.equals(desc))) return;
+        ClassWriter writer = new ClassWriter(0);
+        source.accept(writer);
+        byte[] bytes = writer.toByteArray();
+        if (bytes.length > 36_000) return;
+        AnnotationNode annotation = new AnnotationNode(desc);
+        annotation.visit("value", Base64.getEncoder().encodeToString(bytes));
+        if (candidate.visibleAnnotations == null) candidate.visibleAnnotations = new ArrayList<>();
+        candidate.visibleAnnotations.add(annotation);
+    }
+
+    private static boolean matchesMethod(MethodNode method, MeXinSpec spec) {
+        return !method.name.startsWith("<") && (method.access & (ACC_SYNTHETIC | ACC_BRIDGE)) == 0
+                && spec.matchesMethodName(method.name)
+                && (spec.targetDesc().isEmpty() || method.desc.equals(spec.targetDesc()));
     }
 
     private void applyAll(@NotNull ClassNode node) {
@@ -118,19 +161,7 @@ public final class MeXinTransformer implements ITransformer<ClassNode>, Opcodes 
                 continue;
             }
             for (MethodNode method : new ArrayList<>(node.methods)) {
-                if (method.name.startsWith("<")) {
-                    continue;   // <init> / <clinit>
-                }
-                // 桥接方法与编译器生成的方法被跳过：给它们注入会和真实实现重复触发
-                if ((method.access & (ACC_SYNTHETIC | ACC_BRIDGE)) != 0) {
-                    continue;
-                }
-                if (!spec.matchesMethodName(method.name)) {
-                    continue;
-                }
-                if (!spec.targetDesc().isEmpty() && !method.desc.equals(spec.targetDesc())) {
-                    continue;
-                }
+                if (!matchesMethod(method, spec)) continue;
                 inject(node, method, spec);
             }
         }
@@ -156,11 +187,10 @@ public final class MeXinTransformer implements ITransformer<ClassNode>, Opcodes 
             MeXinLog.warn("目标方法是 abstract/native，跳过：" + spec);
             return;
         }
-        // 兼容性：同一个目标方法同一个钩子只注入一次（防止重复扫描 / 多个 spec 撞车造成双调用）
-        String key = node.name + "#" + method.name + method.desc + "@" + spec.hostClass() + "#"
-                + spec.hookName();
-        if (!injectedOnce.add(key)) {
-            return;
+        for (AbstractInsnNode insn : method.instructions) {
+            if (insn instanceof MethodInsnNode call && call.getOpcode() == INVOKESTATIC
+                    && call.owner.equals(spec.hostClass()) && call.name.equals(spec.hookName())
+                    && call.desc.equals(spec.hookDesc())) return;
         }
         String expected = expectedHookDesc(spec, method);
         if (!hookSignatureMatches(node, method, spec)) {

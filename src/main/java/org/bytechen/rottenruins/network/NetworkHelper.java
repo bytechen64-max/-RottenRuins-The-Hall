@@ -15,6 +15,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
@@ -25,7 +27,7 @@ import java.util.UUID;
 
 public class NetworkHelper {
     private static int packetId = 0;
-    private static final String PROTOCOL_VERSION = "4";
+    private static final String PROTOCOL_VERSION = "6";
 
     public static final SimpleChannel NETWORK = NetworkRegistry.newSimpleChannel(
             ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "main"), () -> PROTOCOL_VERSION,
@@ -153,11 +155,22 @@ public class NetworkHelper {
     public static void sendGuiShaderToPlayer(ServerPlayer player, String effectType,
                                               UUID instanceId, int duration,
                                               int fadeInDuration, int fadeOutDuration) {
+        sendGuiShaderToPlayer(player, effectType, instanceId, duration, fadeInDuration, fadeOutDuration, null);
+    }
+
+    public static void sendGuiShaderToPlayer(ServerPlayer player, String effectType, UUID instanceId,
+                                             int duration, int fadeInDuration, int fadeOutDuration,
+                                             @Nullable Vec3 origin) {
         CompoundTag data = new CompoundTag();
         data.putString("type", effectType);
         data.putInt("duration", duration);
         data.putInt("fadeInDuration", fadeInDuration);
         data.putInt("fadeOutDuration", fadeOutDuration);
+        if (origin != null) {
+            data.putDouble("originX", origin.x);
+            data.putDouble("originY", origin.y);
+            data.putDouble("originZ", origin.z);
+        }
         EffectSyncPacket packet = new EffectSyncPacket("gui_shader", instanceId, data);
         sendToPlayer(player, packet);
     }

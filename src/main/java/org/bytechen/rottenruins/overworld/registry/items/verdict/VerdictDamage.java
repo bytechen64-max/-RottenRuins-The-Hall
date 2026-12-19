@@ -4,6 +4,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
+import org.bytechen.rottenruins.utils.entity.HealthAccess;
+import org.bytechen.rottenruins.utils.health.runtime.HealthValues;
 
 /** 天穹裁决：25 点走原版 hurt（吃护甲/抗性/无敌帧），5 点直写 setHealth（绕过抗性，需自挡创造并补终结击）。 */
 public final class VerdictDamage {
@@ -35,7 +37,7 @@ public final class VerdictDamage {
                                  float hurtAmount,
                                  float bypassAmount,
                                  @Nullable Player attacker) {
-        if (target == null || !target.isAlive()) return false;
+        if (!HealthAccess.onServerThread(target) || !target.isAlive()) return false;
         if (hurtAmount <= 0f && bypassAmount <= 0f) return false;
 
         // 创造/旁观豁免：setHealth 直写血量，绕过了原版 isInvulnerableTo 那一道
@@ -54,15 +56,15 @@ public final class VerdictDamage {
             if (!target.isAlive()) dead = true;
         }
 
-        if (!dead && bypassAmount > 0f) {
-            float before = target.getHealth();
-            float after = before - bypassAmount;      // 故意不钳制，允许 ≤0
-
+        if (!dead && Float.isFinite(bypassAmount) && bypassAmount > 0f) {
+            float before = HealthAccess.read(target);
             if (Float.isFinite(before)) {
-                target.setHealth(after);
-                if (target.getHealth() < before) dealt = true;
-                // setHealth 不走死亡流程，归零后必须补刀，否则留下 0 血站着的怪
-                if (after <= 0f || target.getHealth() <= 0f) dead = true;
+                float requested = (float) Math.max(-Float.MAX_VALUE, (double) before - bypassAmount);
+                var outcome = HealthAccess.writeUsingSetter(target, requested);
+                float actual = outcome.after();
+                dealt |= HealthValues.damage(before, actual) > 0.0F;
+                // 使用引擎修改事件调整后的实际请求；被彩章减免后活着时不补终结击。
+                dead = outcome.requested() <= 0.0F || HealthValues.lethal(actual);
             }
         }
 
@@ -75,7 +77,7 @@ public final class VerdictDamage {
             }
         }
 
-        if (dead) finishOff(target, src);
+        if (dead && !HealthAccess.deathStarted(target) && !HealthAccess.kill(target, src)) finishOff(target, src);
         return dealt;
     }
 

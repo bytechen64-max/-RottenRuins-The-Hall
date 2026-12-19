@@ -21,6 +21,9 @@ public class SoundEventRegistry {
     /** 群系背景音乐 */
     public static final RegistryObject<SoundEvent> BIOME_MUSIC = registerSound("biome_music");
 
+    /** Kenney Sci-Fi Sounds, explosionCrunch_003. */
+    public static final RegistryObject<SoundEvent> BLACK_FLASH = registerSound("black_flash");
+
     /**
      * 爆体音效 —— 尸体被"撑爆"的那一瞬间播放（移植自 corruption 的 {@code rip_body}）。
      *

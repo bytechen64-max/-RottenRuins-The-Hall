@@ -7,7 +7,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import net.minecraft.util.Mth;
 
 /**
  * 单个效果的<b>不可变参数块</b>（纯 Java，不引用任何 Minecraft 类 —— 解析/上色/位移
@@ -25,7 +24,8 @@ import net.minecraft.util.Mth;
 public final class EffectSpec {
 
     public enum Kind {
-        GRAD, SOLID, RAINBOW, PULSE, SHAKE, WAVE, GLITCH
+        GRAD, SOLID, RAINBOW, PULSE, SHAKE, WAVE, GLITCH,
+        CROWN, EMBER, FROST, ECLIPSE, TIDE, RIFT, VENOM, ASTRAL
     }
 
     /** 渐变最多 4 个停靠色；其它颜色类效果只用第 0 个。 */
@@ -55,15 +55,18 @@ public final class EffectSpec {
 
     /** 颜色类效果（需要逐字覆盖 Style.color）返回 true；位移类返回 false。 */
     public boolean isColor() {
-        switch (kind) {
-            case GRAD:
-            case SOLID:
-            case RAINBOW:
-            case PULSE:
-                return true;
-            default:
-                return false;
-        }
+        return switch (kind) {
+            case SHAKE, WAVE, GLITCH -> false;
+            default -> true;
+        };
+    }
+
+    /** 预设占用颜色通道，自带的轻微运动可与独立位移通道叠加。 */
+    public boolean isPreset() {
+        return switch (kind) {
+            case CROWN, EMBER, FROST, ECLIPSE, TIDE, RIFT, VENOM, ASTRAL -> true;
+            default -> false;
+        };
     }
 
     /**
@@ -83,6 +86,14 @@ public final class EffectSpec {
             case TextEffectIds.SHAKE -> kind = Kind.SHAKE;
             case TextEffectIds.WAVE -> kind = Kind.WAVE;
             case TextEffectIds.GLITCH -> kind = Kind.GLITCH;
+            case TextEffectIds.CROWN -> kind = Kind.CROWN;
+            case TextEffectIds.EMBER -> kind = Kind.EMBER;
+            case TextEffectIds.FROST -> kind = Kind.FROST;
+            case TextEffectIds.ECLIPSE -> kind = Kind.ECLIPSE;
+            case TextEffectIds.TIDE -> kind = Kind.TIDE;
+            case TextEffectIds.RIFT -> kind = Kind.RIFT;
+            case TextEffectIds.VENOM -> kind = Kind.VENOM;
+            case TextEffectIds.ASTRAL -> kind = Kind.ASTRAL;
             default -> {
                 return null;
             }
@@ -103,6 +114,11 @@ public final class EffectSpec {
         }
 
         switch (kind) {
+            case CROWN, EMBER, FROST, ECLIPSE, TIDE, RIFT, VENOM, ASTRAL: {
+                float amp = clamp(kvFloat(kv, "amp", positional, 0, 1F), 0F, 2F);
+                float speed = clampSpeed(kvFloat(kv, "speed", positional, 1, 1F));
+                return new EffectSpec(kind, new int[0], amp, speed, 0F, 0F, 0F, 0F, 0F);
+            }
             case GRAD: {
                 List<Integer> list = new ArrayList<>(4);
                 for (String token : positional) {
@@ -239,9 +255,9 @@ public final class EffectSpec {
         }
     }
 
-    /** NaN 按 min 处理（配置写坏时别让 NaN 传染动画），其余交给 {@code Mth.clamp}。 */
+    /** NaN 按 min 处理（配置写坏时别让 NaN 传染动画），其余限制在参数范围内。 */
     private static float clamp(float value, float min, float max) {
-        return Float.isNaN(value) ? min : Mth.clamp(value, min, max);
+        return Float.isNaN(value) ? min : Math.max(min, Math.min(max, value));
     }
 
     private static float clampSpeed(float value) {

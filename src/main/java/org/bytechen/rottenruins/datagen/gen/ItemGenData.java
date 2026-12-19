@@ -42,7 +42,7 @@ public class ItemGenData extends ItemModelProvider {
             "domerite_sword", "domerite_pickaxe", "domerite_axe", "domerite_shovel", "domerite_hoe","domerite_longsword","crimson_vow","silent_daylight",
             // 虚空剑：模型带自定义 loader（rotten_ruins:cosmic，宇宙星空层）与手调 display，
             // 自动生成会盖成纯 layer0，必须手写。
-            "void_sword",
+            "void_sword", "cosmic_boomerang",
             // 魔法更新：贴图待补，先用手写模型
             "fire_ball", "spear_of_judgment", "suppression_field",
             // 疾行 / 奥数立方：贴图已到位（sprint.png / olympiad_cube.png），模型仍是手写的；
@@ -65,11 +65,15 @@ public class ItemGenData extends ItemModelProvider {
             // 单层 generated（layer0 指向自己的贴图）；想改回自动生成就删掉这行 + 手写 json。
             "inscribed_bell",
             // 异常长铳：GeckoLib 模型 + builtin/entity + 自定义 display，模型手写
-            "anomaly_long_gun"
+            "anomaly_long_gun",
+            // 腐化材料 / 合成就绪红石：贴图放在 textures/item/corrupted/ 下，模型手写指向该子目录
+            "compiled_redstone_dust", "corrupted_coal", "corrupted_copper_ingot", "corrupted_emerald",
+            "corrupted_gold_ingot", "corrupted_iron_ingot", "corrupted_lapis",
+            "corrupted_raw_copper", "corrupted_raw_gold", "corrupted_raw_iron"
     );
 
     /** 没有专属贴图的刷怪蛋：用原版蛋形模板；进不进创造栏由 {@code RegisterTab} 决定。 */
-    private static final Set<String> TEMPLATE_SPAWN_EGGS = Set.of("hearthstone_spawn_egg", "null_spawn_egg");
+    private static final Set<String> TEMPLATE_SPAWN_EGGS = Set.of("hearthstone_spawn_egg", "null_spawn_egg", "heavy_crystal_guardian_spawn_egg");
 
     @Override
     protected void registerModels() {

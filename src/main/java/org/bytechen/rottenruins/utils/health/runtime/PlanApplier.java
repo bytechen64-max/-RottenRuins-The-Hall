@@ -20,81 +20,129 @@ public final class PlanApplier {
         this.names = names;
     }
 
-    public boolean apply(WritePlan plan, Object self, float target, AccessStrength strength) {
-        if (plan == null || self == null) return false;
-        ValueEvaluator ev = new ValueEvaluator(self);
-        double stored = plan.value == null ? target : plan.value.eval(target, ev);
+    int apply(WritePlan plan, Object self, float target, AccessStrength strength,
+              float oldHealth, boolean syncMirrors, WriteJournal journal) {
+        ValueEvaluator eval = new ValueEvaluator(self);
+        double stored = plan.value == null ? target : plan.value.eval(target, eval);
+        if (!Double.isFinite(stored)) return -1;
         ClassLoader loader = self.getClass().getClassLoader();
         switch (plan.loc) {
-            case FIELD: {
-                Object recv = plan.receiver == null ? self : ev.eval(plan.receiver);
-                if (recv == null) return false;
+            case FIELD, STATIC_FIELD: {
+                boolean statik = plan.loc == WritePlan.Loc.STATIC_FIELD;
+                Object receiver = statik ? null : plan.receiver == null ? self : eval.eval(plan.receiver);
+                if (receiver == null && !statik) return -1;
                 Class<?> owner = MemberResolver.load(plan.owner, loader);
-                if (owner == null) owner = recv.getClass();
-                return FieldAccess.write(owner, plan.name, plan.desc, recv, stored, strength);
-            }
-            case STATIC_FIELD: {
-                Class<?> owner = MemberResolver.load(plan.owner, loader);
-                return FieldAccess.write(owner, plan.name, plan.desc, null, stored, strength);
+                if (owner == null && receiver != null) owner = receiver.getClass();
+                if (owner == null) return -1;
+                Class<?> resolved = owner;
+                Object old = FieldAccess.read(resolved, plan.name, plan.desc, receiver);
+                if (old == null) return -1;
+                journal.record(() -> FieldAccess.restore(resolved, plan.name, plan.desc, receiver, old));
+                return FieldAccess.write(resolved, plan.name, plan.desc, receiver, stored, strength) ? 0 : -1;
             }
             case MAP_ENTRY: {
-                Object map = ev.eval(plan.mapExpr);
-                Object key = ev.eval(plan.keyExpr);
-                if (map == null) return false;
-                return putMap(map, key, plan.boxedDesc, stored);
+                Object container = eval.eval(plan.mapExpr);
+                Object key = eval.eval(plan.keyExpr);
+                if (!(container instanceof Map<?, ?> map) || key == null) return -1;
+                snapshotEntry(map, key, journal);
+                if (!putMap(map, key, plan.boxedDesc, stored)) return -1;
+                Class<?> owner = syncMirrors ? ownerClassOf(plan.mapExpr, loader) : null;
+                return owner == null ? 0 : mirror(owner, map, key, oldHealth, stored, plan.boxedDesc, journal);
+            }
+            case ARRAY_ELEMENT: {
+                Object array = eval.eval(plan.receiver);
+                Object index = eval.eval(plan.keyExpr);
+                if (array == null || !array.getClass().isArray() || !(index instanceof Number number)) return -1;
+                int slot = number.intValue();
+                if (slot < 0 || slot >= java.lang.reflect.Array.getLength(array)) return -1;
+                Object old = java.lang.reflect.Array.get(array, slot);
+                Object value = FieldAccess.box(plan.desc, stored);
+                journal.record(() -> {
+                    java.lang.reflect.Array.set(array, slot, old);
+                    return true;
+                });
+                java.lang.reflect.Array.set(array, slot, value);
+                return 0;
+            }
+            case ATOMIC_VALUE: {
+                Object atomic = eval.eval(plan.receiver);
+                if (atomic instanceof java.util.concurrent.atomic.AtomicInteger hp) {
+                    int next = (int) stored;
+                    int before = hp.getAndSet(next);
+                    journal.record(() -> hp.compareAndSet(next, before));
+                    return 0;
+                }
+                if (atomic instanceof java.util.concurrent.atomic.AtomicLong hp) {
+                    long next = (long) stored;
+                    long before = hp.getAndSet(next);
+                    journal.record(() -> hp.compareAndSet(next, before));
+                    return 0;
+                }
+                return -1;
             }
             case ENTITY_DATA: {
-                Object data = ev.eval(plan.dataExpr);
-                Object accessor = ev.eval(plan.accessorExpr);
-                if (data == null || accessor == null) return false;
+                Object data = eval.eval(plan.dataExpr);
+                Object accessor = eval.eval(plan.accessorExpr);
+                if (data == null || accessor == null) return -1;
+                Method get = MemberResolver.findMethod(data.getClass(), names.entityDataGetName, names.entityDataGetDesc);
                 Method set = MemberResolver.findMethod(data.getClass(), names.entityDataSetName, names.entityDataSetDesc);
-                if (set == null) return false;
+                if (get == null || set == null) return -1;
                 try {
+                    Object old = get.invoke(data, accessor);
+                    journal.record(() -> restoreData(data, accessor, get, set, old));
                     set.invoke(data, accessor, FieldAccess.box(plan.boxedDesc == null ? "F" : plan.boxedDesc, stored));
-                    return true;
-                } catch (Throwable t) {
-                    return false;
+                    return 0;
+                } catch (ReflectiveOperationException | RuntimeException failure) {
+                    return -1;
                 }
             }
             default:
-                return false;
+                return -1;
         }
     }
 
-    public int applyWithMirror(WritePlan plan, Object self, float target, AccessStrength strength, float oldHealth) {
-        if (!apply(plan, self, target, strength)) return -1;
-        if (plan.loc != WritePlan.Loc.MAP_ENTRY) return 0;
+    private static boolean restoreData(Object data, Object accessor, Method get, Method set, Object value) {
         try {
-            ValueEvaluator ev = new ValueEvaluator(self);
-            double stored = plan.value == null ? target : plan.value.eval(target, ev);
-            Object primary = ev.eval(plan.mapExpr);
-            Object key = ev.eval(plan.keyExpr);
-            Class<?> owner = ownerClassOf(plan.mapExpr, self.getClass().getClassLoader());
-            if (owner == null || key == null) return 0;
-            return mirror(owner, primary, key, oldHealth, stored, plan.boxedDesc);
-        } catch (Throwable t) {
-            return 0;
+            if (!java.util.Objects.equals(get.invoke(data, accessor), value)) {
+                set.invoke(data, accessor, value);
+            }
+            return java.util.Objects.equals(get.invoke(data, accessor), value);
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            return false;
         }
     }
 
-    public int mirror(Class<?> owner, Object primary, Object key, double oldValue, double newValue, String boxedDesc) {
+    @SuppressWarnings("unchecked")
+    private static void snapshotEntry(Map<?, ?> map, Object key, WriteJournal journal) {
+        Map<Object, Object> writable = (Map<Object, Object>) map;
+        boolean present = map.containsKey(key);
+        Object value = map.get(key);
+        journal.record(() -> {
+            if (present) {
+                if (!java.util.Objects.equals(map.get(key), value) || !map.containsKey(key)) {
+                    if (!setEntryValue(map, key, value)) writable.put(key, value);
+                }
+                return map.containsKey(key) && java.util.Objects.equals(map.get(key), value);
+            }
+            if (map.containsKey(key)) writable.remove(key);
+            return !map.containsKey(key);
+        });
+    }
+
+    private int mirror(Class<?> owner, Object primary, Object key, double oldValue, double newValue,
+                       String boxedDesc, WriteJournal journal) {
         int updated = 0;
         java.util.Set<Object> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        if (primary != null) seen.add(primary);
+        seen.add(primary);
         for (NamedMap candidate : candidateMaps(owner)) {
             Object mapObj = candidate.map();
-            if (mapObj == null || !seen.add(mapObj)) continue;
-            if (!(mapObj instanceof Map<?, ?> map)) continue;
-            Object current;
-            try {
-                current = map.get(key);
-            } catch (Throwable t) {
-                continue;
-            }
+            if (!(mapObj instanceof Map<?, ?> map) || !seen.add(mapObj)) continue;
+            Object current = map.get(key);
             if (!(current instanceof Number num)) continue;
             boolean sameValue = Math.abs(num.doubleValue() - oldValue) <= 0.05;
             if (!sameValue && !looksLikeHealth(candidate.name())) continue;
-            if (setEntryValue(mapObj, key, FieldAccess.box(boxedDesc == null ? "F" : boxedDesc, newValue))) {
+            snapshotEntry(map, key, journal);
+            if (setEntryValue(map, key, FieldAccess.box(boxedDesc == null ? "F" : boxedDesc, newValue))) {
                 updated++;
             }
         }
@@ -111,7 +159,7 @@ public final class PlanApplier {
     public record NamedMap(String name, Object map) {}
 
     public int mapSweep(Object self, java.util.Collection<Sym> returns, String declaringClass,
-                        ClassLoader loader, double before, double target) {
+                        ClassLoader loader, double before, double target, WriteJournal journal) {
         if (self == null) return 0;
         java.util.Set<Class<?>> owners = ownerClasses(returns, declaringClass, loader);
         int written = 0;
@@ -129,6 +177,7 @@ public final class PlanApplier {
                 double d = num.doubleValue();
                 if (Math.abs(d - before) > 0.05 && Math.abs(d - target) > 0.05) continue;
                 Object boxed = current instanceof Double ? (Object) target : (Object) (float) target;
+                snapshotEntry(map, self, journal);
                 if (setEntryValue(mapObj, self, boxed) && entryMatches(mapObj, self, target)) written++;
             }
         }
@@ -633,83 +682,4 @@ public final class PlanApplier {
         return false;
     }
 
-    public Object snapshot(WritePlan plan, Object self) {
-        if (plan == null || self == null) return null;
-        ValueEvaluator ev = new ValueEvaluator(self);
-        ClassLoader loader = self.getClass().getClassLoader();
-        try {
-            switch (plan.loc) {
-                case FIELD: {
-                    Object recv = plan.receiver == null ? self : ev.eval(plan.receiver);
-                    if (recv == null) return null;
-                    Class<?> owner = MemberResolver.load(plan.owner, loader);
-                    if (owner == null) owner = recv.getClass();
-                    return FieldAccess.read(owner, plan.name, plan.desc, recv);
-                }
-                case STATIC_FIELD:
-                    return FieldAccess.read(MemberResolver.load(plan.owner, loader), plan.name, plan.desc, null);
-                case MAP_ENTRY: {
-                    Object map = ev.eval(plan.mapExpr);
-                    Object key = ev.eval(plan.keyExpr);
-                    if (map instanceof Map<?, ?> m) return m.get(key);
-                    return null;
-                }
-                case ENTITY_DATA: {
-                    Object data = ev.eval(plan.dataExpr);
-                    Object accessor = ev.eval(plan.accessorExpr);
-                    if (data == null || accessor == null) return null;
-                    Method get = MemberResolver.findMethod(data.getClass(), names.entityDataGetName,
-                            names.entityDataGetDesc);
-                    return get == null ? null : get.invoke(data, accessor);
-                }
-                default:
-                    return null;
-            }
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    public void restore(WritePlan plan, Object self, Object snapshot) {
-        if (plan == null || self == null || snapshot == null) return;
-        double value = snapshot instanceof Number n ? n.doubleValue() : 0;
-        ValueEvaluator ev = new ValueEvaluator(self);
-        ClassLoader loader = self.getClass().getClassLoader();
-        try {
-            switch (plan.loc) {
-                case FIELD: {
-                    Object recv = plan.receiver == null ? self : ev.eval(plan.receiver);
-                    if (recv == null) return;
-                    Class<?> owner = MemberResolver.load(plan.owner, loader);
-                    if (owner == null) owner = recv.getClass();
-                    FieldAccess.write(owner, plan.name, plan.desc, recv, value, AccessStrength.UNSAFE);
-                    return;
-                }
-                case STATIC_FIELD:
-                    FieldAccess.write(MemberResolver.load(plan.owner, loader), plan.name, plan.desc,
-                            null, value, AccessStrength.UNSAFE);
-                    return;
-                case MAP_ENTRY: {
-                    Object map = ev.eval(plan.mapExpr);
-                    Object key = ev.eval(plan.keyExpr);
-                    if (map != null) putMap(map, key, plan.boxedDesc, value);
-                    return;
-                }
-                case ENTITY_DATA: {
-                    Object data = ev.eval(plan.dataExpr);
-                    Object accessor = ev.eval(plan.accessorExpr);
-                    if (data == null || accessor == null) return;
-                    Method set = MemberResolver.findMethod(data.getClass(), names.entityDataSetName,
-                            names.entityDataSetDesc);
-                    if (set != null) {
-                        set.invoke(data, accessor,
-                                FieldAccess.box(plan.boxedDesc == null ? "F" : plan.boxedDesc, value));
-                    }
-                    return;
-                }
-                default:
-            }
-        } catch (Throwable ignored) {
-        }
-    }
 }

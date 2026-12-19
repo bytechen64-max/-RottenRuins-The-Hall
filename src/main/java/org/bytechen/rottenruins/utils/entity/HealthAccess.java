@@ -1,28 +1,30 @@
 package org.bytechen.rottenruins.utils.entity;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 import org.bytechen.rottenruins.utils.ModUtils;
 import org.bytechen.rottenruins.utils.health.HealthEngine;
 import org.bytechen.rottenruins.utils.health.runtime.HealthController;
+import org.bytechen.rottenruins.utils.health.runtime.HealthValues;
 import org.bytechen.rottenruins.utils.health.runtime.AccessStrength;
 
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 
-/**
- * 「真血量」读写通道，现在是 bccore 改血引擎（{@link HealthController}）的门面。
- *
- * <p>引擎对目标实体类的 {@code getHealth()} 做字节码分析，逆推出血量真正存放的位置
- * （同步字段 / 普通字段 / Map 条目 / setter），按「反射 → VarHandle → Unsafe」逐级加强，
- * 每次写入都回读校验、失败还原并换下一个方案，最后才退回原版 {@code setHealth}。</p>
- *
- * <p>调用方（{@link DirectHealth}、{@link SetHealthDieUnti}）只关心这里的四个方法，
- * 所以换引擎不需要动它们。必须在服务端线程调用。</p>
- */
+/** Server-side health storage and death settlement for direct attacks. */
 public final class HealthAccess {
 
+    private static final ThreadLocal<Set<LivingEntity>> DEATHS = new ThreadLocal<>();
+
     private HealthAccess() {}
+
+    public static boolean onServerThread(@Nullable LivingEntity entity) {
+        return entity != null && entity.level() instanceof ServerLevel level && level.getServer().isSameThread();
+    }
 
     /** 读血量：游戏自己认的那个值（负血也会如实返回）。 */
     public static float read(@Nullable LivingEntity entity) {
@@ -30,13 +32,7 @@ public final class HealthAccess {
             return Float.NaN;
         }
         ensureInstalled();
-        try {
-            float health = HealthController.INSTANCE.readHealth(entity);
-            return Float.isNaN(health) ? entity.getHealth() : health;
-        } catch (Throwable failure) {
-            ModUtils.LOGGER.debug("[HealthAccess] 读血量失败，退回原版 getHealth", failure);
-            return entity.getHealth();
-        }
+        return HealthController.INSTANCE.readHealth(entity);
     }
 
     /** 引擎是否可用（只用于自检与日志）。 */
@@ -51,49 +47,92 @@ public final class HealthAccess {
      * @return 回读值与目标值一致时为 {@code true}
      */
     public static boolean write(@Nullable LivingEntity entity, float value) {
-        if (entity == null || Float.isNaN(value)) {
-            return false;
+        return writeResult(entity, value).success();
+    }
+
+    public static HealthController.Outcome writeResult(@Nullable LivingEntity entity, float value) {
+        if (!onServerThread(entity) || entity.isRemoved() || entity.dead || !Float.isFinite(value)) {
+            return new HealthController.Outcome(false, "INVALID", Float.NaN, Float.NaN, value);
         }
         ensureInstalled();
+        float before = read(entity);
         try {
             HealthController.Outcome outcome = HealthController.INSTANCE.setHealth(entity, value);
             if (!outcome.success()) {
-                ModUtils.LOGGER.debug("[HealthAccess] 写入未命中：{}（{} -> {}，要求 {}）",
+                ModUtils.LOGGER.debug("[HealthAccess] {}: {} -> {} (target {})",
                         outcome.strategy(), outcome.before(), outcome.after(), value);
             }
-            return outcome.success();
-        } catch (Throwable failure) {
-            ModUtils.LOGGER.warn("[HealthAccess] 写入异常，退回原版 setHealth", failure);
-            try {
-                entity.setHealth(value);
-            } catch (Throwable ignored) {
-                return false;
+            return outcome;
+        } catch (RuntimeException | LinkageError failure) {
+            ModUtils.LOGGER.warn("[HealthAccess] Engine failed, trying setHealth", failure);
+            if (!HealthValues.reached(before, value, read(entity)) && !entity.isRemoved() && !entity.dead) {
+                try {
+                    entity.setHealth(value);
+                } catch (RuntimeException | LinkageError setterFailure) {
+                    ModUtils.LOGGER.debug("[HealthAccess] setHealth failed", setterFailure);
+                }
             }
-            return Math.abs(entity.getHealth() - value) < 0.01F;
+            float after = read(entity);
+            return new HealthController.Outcome(HealthValues.reached(before, value, after),
+                    "SET_HEALTH_EXCEPTION_FALLBACK", before, after, value);
         }
     }
 
-    /**
-     * 血量归零并走一次原版 {@code die(source)}：战利品、死亡事件、Boss 血条、死亡消息全部照常。
-     * 已经在死亡/移除流程里的实体跳过，避免重复掉落。
-     */
-    public static void kill(@Nullable LivingEntity target, @Nullable DamageSource source) {
-        if (target == null || target.isRemoved() || target.dead) {
-            return;
+    /** This route preserves an entity's normal setter and reports what that setter accepted. */
+    public static HealthController.Outcome writeUsingSetter(LivingEntity entity, float value) {
+        if (!onServerThread(entity) || entity.isRemoved() || entity.dead || !Float.isFinite(value)) {
+            return new HealthController.Outcome(false, "INVALID", Float.NaN, Float.NaN, value);
         }
-        if (target.getHealth() > 0.0F) {
-            write(target, 0.0F);
-        }
-        DamageSource cause = source != null ? source : target.damageSources().genericKill();
+        float before = read(entity);
+        float target = HealthEngine.fireModification(entity, before, value);
         try {
-            target.die(cause);
-        } catch (Throwable failure) {
-            ModUtils.LOGGER.error("[HealthAccess] die() 抛异常，退化为移除实体（这次可能没有掉落）", failure);
-            try {
-                target.kill();
-            } catch (Throwable ignored) {
-            }
+            HealthEngine.runWithSetterEventGuard(entity, () -> entity.setHealth(target));
+        } catch (RuntimeException | LinkageError failure) {
+            ModUtils.LOGGER.debug("[HealthAccess] Entity setter failed", failure);
         }
+        float after = read(entity);
+        if (Float.isFinite(after) && after != before) HealthController.INSTANCE.forget(entity);
+        return new HealthController.Outcome(HealthValues.reached(before, target, after),
+                "SETTER_ONLY", before, after, target);
+    }
+
+    /** Starts the regular death path for an entity whose observed health is lethal. */
+    public static boolean kill(@Nullable LivingEntity target, @Nullable DamageSource source) {
+        if (!onServerThread(target) || target.isRemoved() || target.dead || !HealthValues.lethal(read(target))) {
+            return false;
+        }
+        Set<LivingEntity> active = DEATHS.get();
+        if (active == null) {
+            active = Collections.newSetFromMap(new IdentityHashMap<>());
+            DEATHS.set(active);
+        }
+        if (!active.add(target)) return false;
+        try {
+            DamageSource cause = source != null ? source : target.damageSources().genericKill();
+            HealthController.INSTANCE.trackLethalRetry(target, cause);
+            try {
+                target.die(cause);
+            } catch (RuntimeException | LinkageError failure) {
+                ModUtils.LOGGER.error("[HealthAccess] die() failed, trying kill()", failure);
+                if (!deathStarted(target) && !target.isRemoved()) {
+                    try {
+                        target.kill();
+                    } catch (RuntimeException | LinkageError lastFailure) {
+                        ModUtils.LOGGER.debug("[HealthAccess] kill() failed", lastFailure);
+                    }
+                }
+            }
+            boolean died = deathStarted(target);
+            if (died || read(target) > 0.0F) HealthController.INSTANCE.forget(target);
+            return died;
+        } finally {
+            active.remove(target);
+            if (active.isEmpty()) DEATHS.remove();
+        }
+    }
+
+    public static boolean deathStarted(LivingEntity target) {
+        return target.dead || target.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.KILLED;
     }
 
     /** 调试用：引擎当前强度与初始化状态。 */

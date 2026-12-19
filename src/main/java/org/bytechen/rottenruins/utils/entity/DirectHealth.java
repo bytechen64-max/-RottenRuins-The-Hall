@@ -4,18 +4,10 @@ import javax.annotation.Nullable;
 
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
+import org.bytechen.rottenruins.utils.health.runtime.HealthController;
+import org.bytechen.rottenruins.utils.health.runtime.HealthValues;
 
-/**
- * 直接改写血量存储的工具：绕过无敌帧、护甲与抗性，用于「说打多少就打多少」的技能伤害。
- *
- * <p>读写都走 {@link HealthAccess}（ASM 定位出来的原始血量字段 + VarHandle），所以既不受
- * {@code getHealth()} 覆写影响，也不受 {@code setHealth()} 的 {@code [0, max]} 钳制。
- * 掉血会进 {@link DirectDamageHooks}，生命汲取一类的「按实际伤害结算」照旧生效；
- * 血量归零统一走 {@link HealthAccess#kill}，保证掉落与死亡事件正常。</p>
- *
- * <p>必须在服务端线程调用。</p>
- */
+/** Direct skill damage uses verified server health writes and keeps its original damage source. */
 public final class DirectHealth {
 
     private DirectHealth() {}
@@ -30,8 +22,7 @@ public final class DirectHealth {
         if (entity == null) {
             return false;
         }
-        SetHealthDieUnti.setData(entity, null, value);
-        return true;
+        return SetHealthDieUnti.applyDirect(entity, null, entity.damageSources().magic(), value).success();
     }
 
     /** 在现有血量上加减 {@code delta}。 */
@@ -51,15 +42,19 @@ public final class DirectHealth {
         return setHealth(target, -1.0F);
     }
 
+    public static boolean setHealthToMinusOne(LivingEntity target, DamageSource source) {
+        return SetHealthDieUnti.applyDirect(target, null, source, -1.0F).success();
+    }
+
     /**
      * 技能伤害统一入口：读血量 → 减 → 写回；血量 {@code <= 0} 时走真实死亡流程（有掉落）。
      * <p>创造/旁观玩家直接跳过（否则测试 boss 会被自己的技能打死）。
      */
     public static boolean damage(@Nullable LivingEntity target, float amount, @Nullable DamageSource source) {
-        if (target == null || amount <= 0.0F || target.isRemoved()) {
+        if (!HealthAccess.onServerThread(target) || !Float.isFinite(amount) || amount <= 0.0F || target.isRemoved()) {
             return false;
         }
-        if (target instanceof Player player && (player.isCreative() || player.isSpectator())) {
+        if (DamageImmunity.isImmune(target)) {
             return false;
         }
         float before = getHealth(target);
@@ -68,28 +63,27 @@ public final class DirectHealth {
         }
 
         LivingEntity attacker = source != null && source.getEntity() instanceof LivingEntity living ? living : null;
-        // setData 内部已负责掉血记账、lastDamageSource 与「归零即 die(source)」（掉落、死亡事件照常）
-        SetHealthDieUnti.setData(target, attacker, before - amount);
-        target.lastDamageSource = source != null ? source : target.lastDamageSource;
-
-        // 直接写血量不会触发 LivingDamageEvent，异常伤害的记账要自己补一次。
-        if (source != null) {
-            org.bytechen.rottenruins.gameplay.anomaly.AnomalyEngine.onDamage(target, source, amount);
+        DamageSource cause = source != null ? source : target.damageSources().magic();
+        float requested = (float) Math.max(-Float.MAX_VALUE, (double) before - amount);
+        HealthController.Outcome result = SetHealthDieUnti.applyDamage(target, attacker, cause, requested, true);
+        float applied = HealthValues.damage(result.before(), result.after());
+        if (source != null && applied > 0.0F) {
+            org.bytechen.rottenruins.gameplay.anomaly.AnomalyEngine.onDamage(target, source, applied);
         }
-        return true;
+        return applied > 0.0F;
     }
 
     /** 按最大生命值的百分比改血。 */
     public static boolean damagePercentOfMax(@Nullable LivingEntity target, float percent,
                                              @Nullable DamageSource source) {
-        if (target == null || percent <= 0.0F) {
+        if (target == null || !Float.isFinite(percent) || percent <= 0.0F) {
             return false;
         }
         float max = target.getMaxHealth();
         if (!Float.isFinite(max) || max <= 0.0F) {
             return false;
         }
-        return damage(target, max * (percent / 100.0F), source);
+        return damage(target, (float) Math.min(Float.MAX_VALUE, (double) max * percent / 100.0), source);
     }
 
     /** 清掉无敌帧与受击红闪，让紧接着的第二次结算真的落下。 */
@@ -101,19 +95,13 @@ public final class DirectHealth {
         target.hurtTime = 0;
     }
 
-    /**
-     * 血量已经写到 0 以下时，补一次真实死亡（掉落、死亡事件、boss 血条都靠它）。
-     *
-     * <p>这里<b>必须</b>先确认血量真的归零：{@link HealthAccess#kill} 是「无条件把血写 0 再 die」，
-     * 以前在这里不加判断地调用，等于每次技能命中都直接处决目标（满血 warden 一刀清零就是这么来的）。
-     * 只对读不到的实体放行，避免残血怪打不死。</p>
-     */
+    /** Completes death after a separate write has left verified lethal health. */
     public static void finishOff(@Nullable LivingEntity target, @Nullable DamageSource source) {
         if (target == null || target.isRemoved() || target.dead) {
             return;
         }
         float health = HealthAccess.read(target);
-        if (Float.isFinite(health) && health > 0.0F) {
+        if (!HealthValues.lethal(health)) {
             return;
         }
         HealthAccess.kill(target, source);

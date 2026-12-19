@@ -22,9 +22,10 @@ public final class TextEffectDetector {
 
     private TextEffectDetector() {}
 
-    /** 原文（String 路径）里是否有打开标记。 */
+    /** 原文（String 路径）里是否有完整标记。 */
     public static boolean hasMarkers(String text, int from) {
-        return text != null && text.indexOf(TextEffectIds.OPEN_PREFIX, Math.max(0, from)) >= 0;
+        // 必须确认右括号存在，否则未闭合标记会在 gap 委托时再次进入同一钩子。
+        return TextEffectParser.hasMarkers(text, from);
     }
 
     /** 组件路径：逐段扫，找到就停。 */

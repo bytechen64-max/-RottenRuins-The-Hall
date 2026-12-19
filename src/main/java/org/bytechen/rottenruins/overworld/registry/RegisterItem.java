@@ -16,6 +16,7 @@ import net.minecraftforge.registries.RegistryObject;
 import org.bytechen.rottenruins.overworld.registry.items.*;
 import org.bytechen.rottenruins.content.item.IndexQueryArrayItem;
 import org.bytechen.rottenruins.content.item.CompiledRedstoneDustItem;
+import org.bytechen.rottenruins.content.item.CosmicBoomerangItem;
 import org.bytechen.rottenruins.content.magic.ManaPlateItem;
 import org.bytechen.rottenruins.content.magic.WandItem;
 import org.bytechen.rottenruins.core.magic.model.MagicType;
@@ -40,6 +41,7 @@ public class RegisterItem {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, HallMod.MODID);
 
     public static final RegistryObject<Item> HALL_BOOMERANG = ITEMS.register("hall_boomerang", HallBoomerangItem::new);
+    public static final RegistryObject<Item> COSMIC_BOOMERANG = ITEMS.register("cosmic_boomerang", CosmicBoomerangItem::new);
 
     public static RegistryObject<Item> registerSimpleItem(String name) {
         return ITEMS.register(name, () -> new Item(new Item.Properties().stacksTo(64)));
@@ -392,6 +394,9 @@ public class RegisterItem {
     public static final RegistryObject<Item> CHARGE_GATHERING_NECKLACE =
             ITEMS.register("charge_gathering_necklace",
                     org.bytechen.rottenruins.content.item.ChargeGatheringNecklace::new);
+
+    public static final RegistryObject<Item> COLLAPSAR_BADGE =
+            ITEMS.register("collapsar_badge", org.bytechen.rottenruins.content.item.CollapsarBadgeItem::new);
 
     public static final RegistryObject<Item> KNOWLEDGE_MORTAL = knowledge("knowledge_mortal",
             org.bytechen.rottenruins.content.item.KnowledgeTome.Branch.MORTAL);

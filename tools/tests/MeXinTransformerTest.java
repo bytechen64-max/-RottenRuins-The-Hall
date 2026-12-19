@@ -4,7 +4,10 @@ import org.bytechen.rottenruins.mexinlauncher.MeXinTransformer;
 import org.bytechen.rottenruins.mexinlauncher.MeXinType;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.MethodNode;
 
 import java.io.InputStream;
 import java.lang.reflect.Method;
@@ -112,6 +115,8 @@ public final class MeXinTransformerTest {
         }
 
         checkIncludmy();
+        checkHealthSnapshot();
+        checkFailedTransformLeavesOriginal();
 
         System.out.println(failures == 0 ? "MeXin 注入自测：全部通过 ✔" : "MeXin 注入自测：失败 " + failures + " 项 ✘");
         if (failures > 0) {
@@ -158,6 +163,45 @@ public final class MeXinTransformerTest {
         check("includmy：this 类型不相容的 Bar 被跳过", !barTyped, barTyped);
     }
 
+    private static void checkHealthSnapshot() {
+        String living = "net/minecraft/world/entity/LivingEntity";
+        ClassNode source = synthetic(living);
+        MethodNode getter = new MethodNode(Opcodes.ACC_PUBLIC, "m_21223_", "()F", null, null);
+        getter.instructions.add(new InsnNode(Opcodes.FCONST_1));
+        getter.instructions.add(new InsnNode(Opcodes.FRETURN));
+        getter.maxLocals = 1;
+        getter.maxStack = 1;
+        source.methods.add(getter);
+        ClassNode patched = MeXinTransformer.forTest(List.of()).transform(source, null);
+        check("health snapshot added on a new node", patched != source && source.visibleAnnotations == null
+                && patched.visibleAnnotations != null && patched.visibleAnnotations.size() == 1, patched.name);
+        if (patched.visibleAnnotations == null || patched.visibleAnnotations.isEmpty()) return;
+        String data = (String) patched.visibleAnnotations.get(0).values.get(1);
+        ClassNode snapshot = new ClassNode();
+        new ClassReader(java.util.Base64.getDecoder().decode(data)).accept(snapshot, 0);
+        check("health snapshot contains pre-injection getter", living.equals(snapshot.name)
+                && snapshot.visibleAnnotations == null && snapshot.methods.size() == 2, snapshot.methods.size());
+    }
+
+    private static void checkFailedTransformLeavesOriginal() {
+        String name = "fixture/TooLarge";
+        ClassNode source = synthetic(name);
+        MethodNode large = new MethodNode(Opcodes.ACC_PUBLIC, "tooLarge", "()V", null, null);
+        for (int i = 0; i < 65_533; i++) large.instructions.add(new InsnNode(Opcodes.NOP));
+        large.instructions.add(new InsnNode(Opcodes.RETURN));
+        large.maxLocals = 1;
+        source.methods.add(large);
+        List<MeXinSpec> specs = List.of(
+                new MeXinSpec(name, "value", "", "()I", MeXinType.MIX_BEFORE_ENTER, false, "",
+                        "fixture/Hook", "observe", "(Ljava/lang/Object;)V"),
+                new MeXinSpec(name, "tooLarge", "", "()V", MeXinType.MIX_BEFORE_ENTER, false, "",
+                        "fixture/Hook", "observe", "(Ljava/lang/Object;)V"));
+        ClassNode result = MeXinTransformer.forTest(specs).transform(source, null);
+        check("a late transform failure preserves every original method",
+                result == source && source.methods.get(0).instructions.size() == 2
+                        && large.instructions.size() == 65_534, result.name);
+    }
+
     /** 造一个只有 {@code public int value() { return 1; }} 的类（没有注解、没有依赖）。 */
     private static org.objectweb.asm.tree.ClassNode synthetic(String internalName) {
         org.objectweb.asm.tree.ClassNode node = new org.objectweb.asm.tree.ClassNode();
@@ -178,8 +222,8 @@ public final class MeXinTransformerTest {
     /** 跑一遍注入，看 {@code value()} 里有没有对钩子的 INVOKESTATIC。 */
     private static boolean injectsHook(org.objectweb.asm.tree.ClassNode node,
                                        MeXinTransformer transformer) {
-        transformer.transform(node, null);
-        for (org.objectweb.asm.tree.MethodNode method : node.methods) {
+        ClassNode transformed = transformer.transform(node, null);
+        for (org.objectweb.asm.tree.MethodNode method : transformed.methods) {
             for (org.objectweb.asm.tree.AbstractInsnNode insn = method.instructions.getFirst();
                  insn != null; insn = insn.getNext()) {
                 if (insn instanceof org.objectweb.asm.tree.MethodInsnNode call

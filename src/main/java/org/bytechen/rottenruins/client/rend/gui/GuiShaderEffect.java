@@ -1,5 +1,9 @@
 package org.bytechen.rottenruins.client.rend.gui;
 
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
 /**
  * Represents a single active GUI shader overlay effect on the client.
  * <p>
@@ -18,6 +22,9 @@ public class GuiShaderEffect {
     private final int fadeOutDuration;
     private int age;
     private boolean alive = true;
+    @Nullable final Vec3 worldOrigin;
+    @Nullable Vec2 screenOrigin;
+    private float firstFrameAge = -1;
 
     /**
      * @param effectType     shader type key (e.g. "horror_voronoi")
@@ -26,6 +33,11 @@ public class GuiShaderEffect {
      * @param fadeOutDuration ticks for fade-out (1→0)
      */
     public GuiShaderEffect(String effectType, int duration, int fadeInDuration, int fadeOutDuration) {
+        this(effectType, duration, fadeInDuration, fadeOutDuration, null);
+    }
+
+    GuiShaderEffect(String effectType, int duration, int fadeInDuration, int fadeOutDuration, @Nullable Vec3 origin) {
+        this.worldOrigin = origin;
         this.effectType = effectType;
         this.duration = duration;
         this.fadeInDuration = fadeInDuration;
@@ -45,23 +57,25 @@ public class GuiShaderEffect {
     public int getAge()                     { return age; }
     public int getDuration()                { return duration; }
 
+    /** Start at the contact point even if the packet arrived just before a client tick. */
+    float progressSinceFirstFrame(float partialTick) {
+        float elapsed = age + partialTick;
+        if (firstFrameAge < 0) firstFrameAge = elapsed;
+        return (elapsed - firstFrameAge) / Math.max(1.0F, duration - firstFrameAge);
+    }
+
     /**
      * Fullscreen intensity: 0→1 during fade-in, 1 during hold, 1→0 during fade-out.
      */
     public float getIntensity() {
-        if (age <= 0) return 0f;
-        // Fade-in
-        if (age <= fadeInDuration) {
-            return (float) age / fadeInDuration;
-        }
-        // Fade-out
-        int fadeOutStart = duration - fadeOutDuration;
-        if (age >= fadeOutStart) {
-            int fadeOutAge = age - fadeOutStart;
-            if (fadeOutDuration <= 0) return 1f;
-            return 1f - (float) fadeOutAge / fadeOutDuration;
-        }
-        return 1f;
+        return getIntensity(0);
+    }
+
+    public float getIntensity(float partialTick) {
+        float elapsed = age + partialTick;
+        if (elapsed < fadeInDuration) return elapsed / fadeInDuration;
+        if (fadeOutDuration <= 0) return 1f;
+        return Math.max(0f, Math.min(1f, (duration - elapsed) / fadeOutDuration));
     }
 
     /** Refresh / extend by re-triggering from fade-in start. */

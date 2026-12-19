@@ -9,22 +9,25 @@ import org.joml.Vector3f;
 public final class BoomerangPose {
     private BoomerangPose() {}
 
-    public static Quaternionf rotation(BladeGeometry.Profile geometry, Vector3f direction,
-                                       float age, long seed) {
-        Vector3f forward = new Vector3f(direction);
-        if (forward.lengthSquared() < 1.0e-8F) forward.set(0, 0, 1);
-        forward.normalize();
-        Vector3f up = Math.abs(forward.y) > 0.98F ? new Vector3f(0, 0, 1) : new Vector3f(0, 1, 0);
-        Vector3f edge = new Vector3f(forward).cross(up).normalize();
-        Vector3f normal = new Vector3f(edge).cross(forward).normalize();
-        float bank = signed(seed, 0) * 10.0F;
-        float pitch = signed(seed, 16) * 6.0F;
+    public static Quaternionf rotation(BladeGeometry.Profile geometry, float yaw, float pitch,
+                                       float turnBank, float age, long seed) {
+        float yawRadians = (float) Math.toRadians(yaw);
+        float pitchRadians = (float) Math.toRadians(pitch);
+        float sinYaw = (float) Math.sin(yawRadians);
+        float cosYaw = (float) Math.cos(yawRadians);
+        float cosPitch = (float) Math.cos(pitchRadians);
+        // Yaw defines the edge even when the forward vector is vertical.
+        Vector3f edge = new Vector3f(-cosYaw, 0, -sinYaw);
+        Vector3f forward = new Vector3f(-sinYaw * cosPitch, (float) -Math.sin(pitchRadians), cosYaw * cosPitch);
+        Vector3f normal = new Vector3f(edge).cross(forward);
+        float bank = turnBank + signed(seed, 0) * 8.0F;
+        float tilt = signed(seed, 16) * 6.0F;
         float phase = (signed(seed, 32) + 1.0F) * 180.0F;
-        float spin = age * (36.0F + signed(seed, 48) * 5.0F) + phase;
+        float spin = age * (60.0F + signed(seed, 48) * 5.0F) + phase;
         Quaternionf source = SlashProjection.orientation(vector(geometry.edge()), vector(geometry.blade()),
                 vector(geometry.normal())).conjugate();
         return SlashProjection.orientation(edge, forward, normal)
-                .rotateX((float) Math.toRadians(pitch)).rotateY((float) Math.toRadians(bank))
+                .rotateX((float) Math.toRadians(tilt)).rotateY((float) Math.toRadians(bank))
                 .rotateZ((float) Math.toRadians(spin)).mul(source);
     }
 

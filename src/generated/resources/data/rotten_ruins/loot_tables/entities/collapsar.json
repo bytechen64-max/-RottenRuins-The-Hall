@@ -64,6 +64,16 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "name": "rotten_ruins:collapsar_badge"
+        }
+      ],
+      "rolls": 1.0
+    },
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
           "functions": [
             {
               "add": false,

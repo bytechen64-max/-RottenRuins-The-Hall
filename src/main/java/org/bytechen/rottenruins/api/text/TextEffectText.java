@@ -67,6 +67,15 @@ public final class TextEffectText {
                 + text + close();
     }
 
+    /** 用预设名包裹正文，例 {@code preset("虚空回响", TextEffectIds.RIFT)}。 */
+    public static String preset(String text, String id) {
+        return open(id) + text + close();
+    }
+
+    public static String preset(String text, String id, float amp, float speed) {
+        return open(id + ":amp=" + fmt(amp) + ":speed=" + fmt(speed)) + text + close();
+    }
+
     /** 浮点格式化：去掉多余小数位，保持标记短。 */
     private static String fmt(float v) {
         if (v == Math.round(v)) {

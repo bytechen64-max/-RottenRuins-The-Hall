@@ -28,7 +28,10 @@ public enum CosmicStyle {
      * pattern UV comes from the mask sprite's own 0..1 UV ({@code maskUvMin/maskUvSize}), and
      * time is game ticks × {@code waveTimeScale} (default 0.025 = half-speed tick conversion).
      */
-    SILENT_DAYLIGHT(18);
+    SILENT_DAYLIGHT(18),
+
+    /** Cobalt nebula with ice-blue stars and white cores. */
+    BLUE_COSMOS(19);
 
     public final int shaderValue;
 

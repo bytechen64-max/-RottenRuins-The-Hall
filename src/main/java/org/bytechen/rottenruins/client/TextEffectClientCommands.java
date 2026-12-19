@@ -35,9 +35,9 @@ public final class TextEffectClientCommands {
 
     /** {@code /rrsfx help} 正文；末行是活样例 —— 引擎生效时显示为渐变/抖动字，否则露出 {@code rrs:grad:…} 原文。 */
     private static final String HELP = PREFIX + "§7分节符文本特效 · 客户端命令\n"
-            + "§8/rrsfx screen §7— §f打开预览屏（8 行样本，实时动画）\n"
+            + "§8/rrsfx screen §7— §f预览 8 种新预设和原有效果（左右键翻页）\n"
             + "§8/rrsfx chat §7<原文> §7— §f把原文发到本地聊天（用 & 代替分节符输入标记）\n"
-            + "§8例：§7/rrsfx chat &[rrs:glitch]崩坏&[/] §8（& 即分节符）\n"
+            + "§8例：§7/rrsfx chat &[rrs:rift]断界&[/] §8（& 即分节符）\n"
             + "§8/rrsfx on§7 / §8off §7— §f运行时开关（只改内存，重启复原）\n"
             + "§8/rrsfx stats §7— §f解析 / 缓存命中 / overlay / 失败计数\n"
             + "§8/rrsfx reset §7— §f清零上面的计数\n"

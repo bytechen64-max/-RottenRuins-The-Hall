@@ -58,6 +58,9 @@ public final class UnsafeSupport {
     public static int getInt(Object base, long offset) { return (int) call2("getInt", Object.class, long.class, base, offset); }
     public static long getLong(Object base, long offset) { return (long) call2("getLong", Object.class, long.class, base, offset); }
 
+    public static short getShort(Object base, long offset) { return (short) call2("getShort", Object.class, long.class, base, offset); }
+    public static byte getByte(Object base, long offset) { return (byte) call2("getByte", Object.class, long.class, base, offset); }
+
     public static Object getObject(Object base, long offset) {
         return call2("getObject", Object.class, long.class, base, offset);
     }

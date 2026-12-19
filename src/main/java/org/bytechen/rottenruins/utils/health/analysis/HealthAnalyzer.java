@@ -92,22 +92,13 @@ public final class HealthAnalyzer {
         List<WritePlan> plans = new ArrayList<>();
         for (Sym s : direct) plans.addAll(builder.plans(s));
 
+        if (!delegating.isEmpty()) {
+            ClassNode superNode = resolver.findSuper(cn);
+            Result inherited = analyze(superNode, resolver, names, depth + 1, visited);
+            if (inherited != null) plans.addAll(inherited.plans);
+        }
         if (!plans.isEmpty()) {
             return new Result(cn.name, returns, dedupe(plans), null);
-        }
-
-        if (!delegating.isEmpty()) {
-            ClassNode superNode = null;
-            for (Sym s : delegating) {
-                if (s.owner != null) {
-                    ClassNode candidate = resolver.find(s.owner);
-                    if (candidate != null) { superNode = candidate; break; }
-                }
-            }
-            if (superNode == null) superNode = resolver.findSuper(cn);
-            Result up = analyze(superNode, resolver, names, depth + 1, visited);
-            if (up != null) return up;
-            return new Result(cn.name, returns, List.of(), "委托链无法继续解析");
         }
 
         String note = "无法求逆（可能被钉死在上限或使用了不可逆调用）";

@@ -3,10 +3,9 @@
 // ─────────────────────────────────────────────────────────────
 //  坍缩使徒「背部六芒星光环」
 //
-//  内容语汇来自所给参考片段（glorb/field 彩虹噪声星形）：
+//  内容语汇来自所给参考片段（glorb/field 噪声星形）：
 //  · 2D simplex noise（Ashima Arts, MIT）
-//  · hsv2rgb 的彩虹取色
-//  · 极坐标 pq() 与 glorb/field 的「相减成环」构造
+//  · glorb/field 的「相减成环」构造
 //
 //  参考片段画的是「1 中心 + 4 斜向」共 5 个 field 相加 = 五瓣花；本体要六芒星，
 //  所以轮廓换成解析六芒星 SDF（等边三角形 SDF 与它转 180° 后的交集），
@@ -21,13 +20,9 @@
 //   3) glorb/field 多带一个 t 参数，便于控制相位。
 // ─────────────────────────────────────────────────────────────
 
-#define PI       3.14159265358979323846264338327950288419716939937511
-#define TAU      6.28318530717958647692528676655900576839433879875021
-#define HALF_PI  1.57079632679489661923132169163975144209858469968755
-
 uniform float uTime;       // 秒（含 partialTick 插值）
 uniform float uRot;        // 额外基础旋转（弧度）
-uniform float uAlpha;      // 整体不透明度
+uniform float uAlpha;      // 边框不透明度
 uniform float uSize;       // 六芒星尖角半径（uv 空间，1.0 = 顶到 quad 边缘）
 uniform float uBorder;     // 边框厚度（uv 空间）
 uniform float uContent;    // 内部内容强度
@@ -75,31 +70,15 @@ float snoise(vec2 v) {
     return 130. * dot(m, g);
 }
 
-vec3 hsv2rgb(vec3 c) {
-    vec3 rgb = clamp(abs(mod(c.x * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.);
-    rgb = rgb * rgb * (3. - 2. * rgb);
-    return c.z * mix(vec3(1.), rgb, c.y);
-}
-
-vec2 pq(vec2 uv) {
-    return vec2(atan(uv.x, uv.y) / TAU + .5, length(uv));
-}
-
-/** 软边宽度。参考片用 8 / iResolution.y 的像素软边，这里没有像素分辨率，取等常量。 */
 #define SOFT 0.022
 
-vec4 glorb(vec2 uv, vec2 offset, float radius, float t) {
-    vec2 p = pq(uv + offset);
+float glorb(vec2 uv, float radius, float t) {
     float r = radius * snoise(uv + t * .2);
-    float m = smoothstep(r + SOFT, r - SOFT, p.y);
-    vec3 c = hsv2rgb(vec3(p.x, 1., 1.));
-    return vec4(c, 1.) * m;
+    return 1.0 - smoothstep(r - SOFT, r + SOFT, length(uv));
 }
 
-vec4 field(vec2 uv, vec2 offset, float radius, float t) {
-    vec4 c0 = glorb(uv, offset, radius, t);
-    vec4 c1 = glorb(uv, offset, radius * .92, t);
-    return c0 - c1;
+float field(vec2 uv, float radius, float t) {
+    return glorb(uv, radius, t) - glorb(uv, radius * .92, t);
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -138,8 +117,6 @@ void main() {
     float sa = sin(ang);
     vec2 p = mat2(ca, -sa, sa, ca) * uv;
 
-    float theta = atan(p.x, p.y);
-
     // 一条 SDF 同时界定两个区域：
     //   |d| ≤ uBorder → 空心厚边（沿轮廓等宽）
     //   d ≤ -uBorder  → 内部（铺内容）
@@ -147,40 +124,16 @@ void main() {
 
     float edge = smoothstep(uBorder, 0.0, abs(d));       // 厚边
     float core = smoothstep(uBorder * 0.22, 0.0, abs(d)); // 边框白芯
-    float inside = smoothstep(0.0, -uBorder, d);         // 内部（d 越负越接近 1）
+    float inside = 1.0 - smoothstep(-uBorder, 0.0, d);   // 内部（d 越负越接近 1）
 
-    // 内部内容：参考片的 field() 环（细亮环）+ 一层铺满星内的虹彩星云。
-    // 只放细环的话星内几乎是空的（实测径向亮度 0.004，肉眼等于"看不见"），
-    // 所以额外用按极角取色的 hsv2rgb + 双层噪声铺底，保证星内是"有内容的"。
-    vec4 c1 = field(p, vec2(0.0), 0.85, uTime);
-    vec4 c2 = field(p, vec2(0.0), 0.58, uTime);
-    vec4 c3 = field(p, vec2(0.0), 0.34, uTime);
-    vec4 content = c1 + c2 + c3 * 0.8;
-    content *= inside * uContent;
+    // 深灰星云上叠加三圈银白细纹。
+    float rings = field(p, 0.85, uTime) + field(p, 0.58, uTime) + 0.8 * field(p, 0.34, uTime);
+    float nBig = 0.5 + 0.5 * snoise(p * 1.6 + uTime * 0.20);
+    float nFine = 0.5 + 0.5 * snoise(p * 4.5 - uTime * 0.35);
+    float fill = (0.02 + 0.32 * nBig * nBig) * (0.55 + 0.45 * nFine);
+    float rim = 0.68 + 0.20 * snoise(p * 2.2 + uTime * 0.20);
+    float gray = clamp((fill + rings * rings) * inside * uContent + rim * edge + core, 0.0, 1.0);
 
-    // 彩虹按极角取色相；噪声扰动让边框"活"起来
-    float hue = theta / TAU + uTime * 0.06;
-    vec3 rainbow = hsv2rgb(vec3(hue, 0.92, 1.0));
-    float n = snoise(p * 2.2 + uTime * 0.20);
-    float rim = 1.0 + 0.32 * n;
-
-    // 星内铺底：粗噪声定大块明暗，细噪声加纹理，色相随极角 + 噪声偏移 → 彩色星云
-    float nBig = snoise(p * 1.6 + uTime * 0.20) * 0.5 + 0.5;
-    float nFine = snoise(p * 4.5 - uTime * 0.35) * 0.5 + 0.5;
-    float fillMask = (0.30 + 0.70 * nBig) * (0.55 + 0.45 * nFine) * inside * uContent;
-    vec3 fillRgb = hsv2rgb(vec3(fract(hue + nBig * 0.18), 0.95, 1.0)) * 0.85;
-
-    // 空心厚边 + 星内内容
-    vec3 col = rainbow * 1.45 * rim * edge
-             + vec3(1.0) * core * 0.85
-             + content.rgb * content.a
-             + fillRgb * fillMask;
-
-    // 亮度只乘一次：直接把 col 当成要加进去的光（json 里是加法混合）
-    float coverage = edge * rim + core + content.a + fillMask;
-    if (coverage <= 0.003) {
-        fragColor = vec4(0.0, 0.0, 0.0, 0.0);
-        return;
-    }
-    fragColor = vec4(col * uAlpha, 1.0);
+    float opacity = mix(clamp(edge * uAlpha, 0.0, 1.0), 1.0, inside);
+    fragColor = vec4(vec3(gray), opacity);
 }

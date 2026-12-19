@@ -1,6 +1,15 @@
 package org.bytechen.rottenruins.client.rend.gui;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
+import org.bytechen.rottenruins.api.render.GuiEffectTypes;
+import org.bytechen.rottenruins.overworld.registry.SoundEventRegistry;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -54,6 +63,18 @@ public final class GuiShaderManager {
     }
 
     public UUID addEffect(UUID instanceId, GuiShaderEffect effect) {
+        // Several hits in the same sweep share one pulse, including its fade-out.
+        if (GuiEffectTypes.TYPE_BLACK_FLASH.equals(effect.getEffectType())) {
+            for (var active : activeEffects.entrySet()) {
+                if (GuiEffectTypes.TYPE_BLACK_FLASH.equals(active.getValue().getEffectType())) {
+                    return active.getKey();
+                }
+            }
+            if (effect.worldOrigin != null) {
+                playImpactLayer(effect.worldOrigin, SoundEventRegistry.BLACK_FLASH.get(), 0.75F, 1.036F);
+                playImpactLayer(effect.worldOrigin, SoundEvents.GENERIC_EXPLODE, 0.32F, 0.78F);
+            }
+        }
         GuiShaderEffect existing = activeEffects.get(instanceId);
         if (existing != null) {
             existing.refresh(effect.getDuration(), effect.getDuration() / 2, effect.getDuration() / 3);
@@ -61,6 +82,13 @@ public final class GuiShaderManager {
             activeEffects.put(instanceId, effect);
         }
         return instanceId;
+    }
+
+    private static void playImpactLayer(Vec3 origin, SoundEvent sound, float volume, float pitch) {
+        // Keep both layers audible at full throwing range, with direction from the contact point.
+        Minecraft.getInstance().getSoundManager().play(new SimpleSoundInstance(sound.getLocation(),
+                SoundSource.PLAYERS, volume, pitch, SoundInstance.createUnseededRandom(), false, 0,
+                SoundInstance.Attenuation.NONE, origin.x, origin.y, origin.z, false));
     }
 
     public void removeEffect(UUID instanceId) { activeEffects.remove(instanceId); }
@@ -94,6 +122,8 @@ public final class GuiShaderManager {
         int duration = tag.getInt("duration");
         int fadeIn = tag.getInt("fadeInDuration");
         int fadeOut = tag.getInt("fadeOutDuration");
-        return new GuiShaderEffect(type, duration, fadeIn, fadeOut);
+        Vec3 origin = tag.contains("originX") && tag.contains("originY") && tag.contains("originZ")
+                ? new Vec3(tag.getDouble("originX"), tag.getDouble("originY"), tag.getDouble("originZ")) : null;
+        return new GuiShaderEffect(type, duration, fadeIn, fadeOut, origin);
     }
 }

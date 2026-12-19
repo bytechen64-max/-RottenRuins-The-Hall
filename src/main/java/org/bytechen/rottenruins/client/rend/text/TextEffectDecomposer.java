@@ -6,11 +6,7 @@ import net.minecraft.util.FormattedCharSink;
 import net.minecraft.util.StringDecomposer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
-import org.bytechen.rottenruins.client.rend.text.effect.EffectColor;
-import org.bytechen.rottenruins.client.rend.text.effect.EffectMotion;
 import org.bytechen.rottenruins.client.rend.text.effect.EffectPlan;
-import org.bytechen.rottenruins.client.rend.text.effect.EffectSpan;
-import org.bytechen.rottenruins.client.rend.text.effect.GlyphEffectSink;
 import org.bytechen.rottenruins.client.rend.text.effect.GlyphEffectState;
 import org.bytechen.rottenruins.client.rend.text.effect.TextEffectClock;
 import org.bytechen.rottenruins.client.rend.text.effect.TextEffectPlanCache;
@@ -52,12 +48,17 @@ public final class TextEffectDecomposer {
             return Boolean.TRUE;
         }
 
+        // 例如 §§[rrs:...] 的第二个 § 已被原版转义，整段未消费时不能递归委托自身。
+        if (plan.parts.size() == 1 && plan.parts.get(0).rawStart == start
+                && plan.parts.get(0).rawEnd == text.length()) return null;
+
         float time = TextEffectClock.seconds();
         float speed = TextEffectSettings.speed();
         float intensity = TextEffectSettings.intensity();
         // 总开关关闭时仍要走完这个循环：标记必须被消费成零宽（否则原版会把 body 当正文画出来），
         // 只是不再上色/位移 —— 这正是配置注释里承诺的"降级为普通文本"。
         boolean applyEffects = TextEffectSettings.enabled();
+        int limit = TextEffectSettings.maxAnimatedGlyphs();
 
         Style style = first;
         for (EffectPlan.Part part : plan.parts) {
@@ -66,7 +67,7 @@ public final class TextEffectDecomposer {
 
             String gap = text.substring(part.rawStart, part.rawEnd);
             GapSink gapSink = new GapSink(sink, plan, part.rawStart, part.ordinalStart,
-                    time, speed, intensity, applyEffects);
+                    time, speed, intensity, applyEffects, limit);
             if (!StringDecomposer.iterateFormatted(gap, 0, style, second, gapSink)) {
                 return Boolean.FALSE;
             }
@@ -108,10 +109,11 @@ public final class TextEffectDecomposer {
         private final float intensity;
         /** 总开关；false = 只做零宽剥离，不上色/不位移。 */
         private final boolean applyEffects;
+        private final int limit;
         private int count;
 
         private GapSink(FormattedCharSink real, EffectPlan plan, int rawOffset, int ordinalBase,
-                        float time, float speed, float intensity, boolean applyEffects) {
+                        float time, float speed, float intensity, boolean applyEffects, int limit) {
             this.real = real;
             this.plan = plan;
             this.rawOffset = rawOffset;
@@ -120,6 +122,7 @@ public final class TextEffectDecomposer {
             this.speed = speed;
             this.intensity = intensity;
             this.applyEffects = applyEffects;
+            this.limit = limit;
         }
 
         @Override
@@ -127,32 +130,10 @@ public final class TextEffectDecomposer {
             int ordinal = ordinalBase + count;
             count++;
 
-            Style out = applyColor(style, ordinal);
-            GlyphEffectState state = motionState(ordinal);
-            GlyphEffectSink.setIfPossible(real, state);
-            try {
-                // ★ 下标必须还原成原串里的绝对下标（提案 C2）：splitLines/裁剪依赖它。
-                return real.accept(rawOffset + index, out, codePoint);
-            } finally {
-                GlyphEffectSink.clearIfPossible(real);
-            }
-        }
-
-        private Style applyColor(Style style, int ordinal) {
-            if (!applyEffects) return style;
-            EffectSpan span = plan.colorSpanAt(ordinal);
-            if (span == null) return style;
-            int rgb = EffectColor.colorFor(span, ordinal, time, speed);
-            return rgb < 0 ? style : style.withColor(net.minecraft.network.chat.TextColor.fromRgb(rgb));
-        }
-
-        private GlyphEffectState motionState(int ordinal) {
-            if (!applyEffects) return null;
-            EffectSpan span = plan.motionSpanAt(ordinal);
-            if (span == null) return null;
-            EffectMotion.Offset offset = EffectMotion.offsetFor(span, ordinal, time, speed);
-            if (offset == null) return null;
-            return new GlyphEffectState(offset.dx * intensity, offset.dy * intensity);
+            // splitLines 和裁剪依赖原串绝对下标。
+            if (!applyEffects) return real.accept(rawOffset + index, style, codePoint);
+            return GlyphEffectState.accept(real, rawOffset + index, style, codePoint, plan, ordinal,
+                    time, speed, intensity, limit);
         }
     }
 }
