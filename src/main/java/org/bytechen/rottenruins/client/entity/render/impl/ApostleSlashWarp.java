@@ -106,6 +106,13 @@ final class ApostleSlashWarp {
         drawWarpSphere(pose, normal, sh, radius, alpha, lifeProgress);
     }
 
+    /** 供其它世界空间扭曲特效复用：绘制单个球壳折射。 */
+    static void renderDistortion(Matrix4f pose, Matrix3f normal, float radius, float alpha, float lifeProgress) {
+        ShaderInstance sh = SplendidingShaders.shockwaveShader;
+        if (sh == null) return;
+        drawWarpSphere(pose, normal, sh, radius, alpha, lifeProgress);
+    }
+
     /** 延迟回放前也要先做场景拷贝（那时主帧缓冲里才是合成完的画面）。 */
     static void copySceneForDeferred() {
         ShockwaveRenderer.doSceneCopy();

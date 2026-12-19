@@ -146,6 +146,8 @@ public class LangDataEN extends LanguageProvider {
         add("tooltip.rotten_ruins.index_query_array.use", "Right-click to open the Silent Index System");
         add("death.attack.apoptosis", "%1$s died of apoptosis");
         add("death.attack.apoptosis.player", "%1$s died of apoptosis while fighting %2$s");
+        add("death.attack.anomaly_true", "%1$s died of anomalous damage");
+        add("death.attack.anomaly_true.player", "%1$s died of anomalous damage while fighting %2$s");
 
         // Creative tab label / panel title: flowing gradient (§6 fallback keeps it gold when effects are off).
         add("itemGroup." + HallMod.MODID + ".main",

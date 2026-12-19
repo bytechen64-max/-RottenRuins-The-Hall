@@ -18,6 +18,7 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
+import org.bytechen.rottenruins.client.rend.CollapsarScreenEffect;
 import org.bytechen.rottenruins.client.rend.SplendidingShaders;
 import org.bytechen.rottenruins.client.rend.glint.HeldItemOutlineCompat;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.apostle.CollapsarEntity;
@@ -49,20 +50,24 @@ public class CollapsarHaloRenderer {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            CollapsarScreenEffect.render();
+            return;
+        }
         // 与冲击波/黑洞/斩击扭曲同一个阶段：此时实体已经画完，深度也就位了
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        float partialTick = event.getPartialTick();
+        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+        CollapsarWarpRenderer.render(event.getPoseStack(), partialTick, camera);
 
         ShaderInstance shader = SplendidingShaders.collapsarHaloShader;
         if (shader == null) {
             return;
         }
-
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return;
         // 不能判 mc.options.hideGui：本光环是世界空间特效，F1 只该隐藏 HUD，不该把 boss 的辨识物一起关掉。
-
-        float partialTick = event.getPartialTick();
-        Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
 
         PoseStack ps = event.getPoseStack();
         ps.pushPose();

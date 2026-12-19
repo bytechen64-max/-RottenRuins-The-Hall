@@ -16,9 +16,6 @@ import org.bytechen.rottenruins.overworld.registry.capability.CapabilityAttacher
 import org.bytechen.rottenruins.overworld.registry.CapabilityRegistry;
 
 
-/**
- * 热键栏左侧的 4 个异常损伤条（上到下：酸、热、塌缩、冷），按数值从底部裁剪填充。
- */
 @Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class AnomalyHud {
     private static final AnomalyType[] ORDER = {
@@ -32,9 +29,6 @@ public final class AnomalyHud {
     };
     private static final int WIDTH = 28;
     private static final int HEIGHT = 7;
-    private static final int GAP = 2;
-    private static final int MARGIN = 6;
-
     private AnomalyHud() {
     }
 
@@ -54,15 +48,15 @@ public final class AnomalyHud {
         if (capability == null) {
             return;
         }
-        int totalHeight = ORDER.length * HEIGHT + (ORDER.length - 1) * GAP;
-        int baseX = width / 2 - 91 - MARGIN - WIDTH;
+        int totalHeight = ORDER.length * HEIGHT + (ORDER.length - 1) * 2;
+        int baseX = width / 2 - 91 - 6 - WIDTH;
         int baseY = height - (totalHeight + (height - Math.min(height, 39)));
         baseY = Math.max(4, baseY);
         RenderSystem.enableBlend();
         for (int i = 0; i < ORDER.length; i++) {
             AnomalyType type = ORDER[i];
             float ratio = Math.min(1.0F, capability.getProgress(type) / (float) Math.max(1, type.getMaxProgress()));
-            int y = baseY + i * (HEIGHT + GAP);
+            int y = baseY + i * (HEIGHT + 2);
             if (ratio <= 0.0F) {
                 graphics.setColor(1.0F, 1.0F, 1.0F, 0.20F);
                 graphics.blit(ICONS[i], baseX, y, 0, 0, WIDTH, HEIGHT, WIDTH, HEIGHT);
@@ -70,7 +64,7 @@ public final class AnomalyHud {
                 continue;
             }
             int filled = Math.max(1, Math.round(HEIGHT * ratio));
-            float shade = 0.45F + 0.55F * ratio;
+            float shade = 1.0F - 0.45F * ratio;
             graphics.setColor(1.0F, 1.0F, 1.0F, 0.35F);
             graphics.blit(ICONS[i], baseX, y, 0, 0, WIDTH, HEIGHT, WIDTH, HEIGHT);
             graphics.setColor(shade, shade, shade, 1.0F);

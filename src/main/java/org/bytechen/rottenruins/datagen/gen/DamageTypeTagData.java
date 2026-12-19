@@ -21,5 +21,10 @@ public final class DamageTypeTagData extends TagsProvider<DamageType> {
     @Override
     protected void addTags(HolderLookup.Provider lookup) {
         tag(DamageTypeTags.BYPASSES_ARMOR).add(ModDamageTypes.APOPTOSIS);
+        tag(DamageTypeTags.BYPASSES_ARMOR).add(ModDamageTypes.ANOMALY_TRUE);
+        tag(DamageTypeTags.BYPASSES_RESISTANCE).add(ModDamageTypes.ANOMALY_TRUE);
+        tag(DamageTypeTags.BYPASSES_ENCHANTMENTS).add(ModDamageTypes.ANOMALY_TRUE);
+        tag(DamageTypeTags.BYPASSES_COOLDOWN).add(ModDamageTypes.ANOMALY_TRUE);
+        tag(DamageTypeTags.BYPASSES_SHIELD).add(ModDamageTypes.ANOMALY_TRUE);
     }
 }

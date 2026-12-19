@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.event.impl.HeavyBombDeathEffect;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
-import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseCast;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.WallCollapse;
 import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
 import software.bernie.geckolib.core.animation.AnimatableManager;
 import software.bernie.geckolib.core.animation.AnimationController;
@@ -46,16 +46,8 @@ public class HeavyBombEntity extends BaseEcologicalEntity {
     private static final double FACING_VELOCITY_EPSILON = 5.0E-3D;
     private static final float TURN_SPEED = 6.0F;
 
-    /**
-     * 坍缩：投弹的同一瞬间在目标脚下起一颗星核（外观与 hall 玩家同款 {@code WHITE_NOVA}）。
-     * 半径 5、出场 3s、维持 2s（不造成持续伤害，只负责封走位）、12s 冷却、不跟手。
-     */
-    private final CollapseCast collapse = new CollapseCast(this,
-            CollapseCast.settings(5.0F, 60, 40, 10, 240)
-                    .burst(1.5F, 0.8F, 0.4F, 30)
-                    .follow(false)
-                    .chargeSound(false),
-            this::canHitWithRangeAttack);
+    /** 王庭城墙的塌缩领域：投弹时落在目标脚下，冷却、时间轴与范围结算都在 {@link WallCollapse} 内。 */
+    private final WallCollapse collapse = new WallCollapse(this);
 
     public HeavyBombEntity(EntityType<? extends BaseEcologicalEntity> entityType, Level level,
                            Consumer<AbstractRottenEntity> consumer) {
@@ -80,17 +72,22 @@ public class HeavyBombEntity extends BaseEcologicalEntity {
 
     @Override
     public void tick() {
+        if (!level().isClientSide()) {
+            if (isFakeDying() || isNoAi()) {
+                collapse.cancel();
+            } else {
+                collapse.tick();
+            }
+        }
         super.tick();
         // 爆体期间只播缩放与 idle，不再飞行/投弹调度；结束时再触发死亡爆炸。
         if (level().isClientSide()) {
             return;
         }
         if (isFakeDying() || isNoAi()) {
-            collapse.cancel();
             return;
         }
         tickFlightBehavior();
-        collapse.tick();
     }
 
     @Override
@@ -174,8 +171,7 @@ public class HeavyBombEntity extends BaseEcologicalEntity {
         if (!level().isClientSide() && target != null && target.isAlive()) {
             // 从自身位置向下投放炸弹，让它自然下落
             HeavyBombTntEntity.spawn(level(), position().add(0, -1.0D, 0), this);
-            // 坍缩落在目标脚下（不跟手）：轰炸机的"第二轮"是地面那颗星核，
-            // 玩家躲开炸弹之后还得离开落点，否则 3s 后被星核收走。
+            // 塌缩落在目标脚下（固定锚点）：玩家躲开炸弹之后还得离开落点。
             collapse.tryCast(new Vec3(target.getX(), target.getY(), target.getZ()));
         }
         return true;

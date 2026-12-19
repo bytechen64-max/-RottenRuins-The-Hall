@@ -61,11 +61,13 @@ public class ForgeEventHelpers {
     private static final int SYNC_INTERVAL = 20; // 每秒同步一次（20 tick）
 
     public static void handleAttachCapabilities(AttachCapabilitiesEvent<Entity> event) {
-        if (event.getObject() instanceof Player player) {
+        if (event.getObject() instanceof LivingEntity) {
             AnomalyCapability cap = new AnomalyCapability();
             event.addCapability(ANOMALY_KEY,
                     new CapabilityProvider<>(CapabilityRegistry.ANOMALY_CAP, cap));
+        }
 
+        if (event.getObject() instanceof Player player) {
             // The capability provider owns attachment/persistence; consumers receive the game inventory.
             SpellInventoryProvider spells = new SpellInventoryProvider(player);
             event.addCapability(MAGIC_POOL_KEY, spells);
@@ -94,12 +96,17 @@ public class ForgeEventHelpers {
 
     public static void handleLivingTick(Entity entity) {
         if (entity.level().isClientSide()) return;
-        if (!(entity instanceof ServerPlayer player)) return;
 
-        // 每个玩家按自身 tick 周期同步异常数据到客户端
-        if (player.tickCount % SYNC_INTERVAL == 0) {
-            syncAnomalyToClient(player);
+        if (entity instanceof LivingEntity living && living.tickCount % SYNC_INTERVAL == 0) {
+            AnomalyCapability cap = living.getCapability(CapabilityRegistry.ANOMALY_CAP).orElse(null);
+            if (cap != null && cap.shouldSync()) {
+                if (living instanceof ServerPlayer player) syncAnomalyToClient(player);
+                syncAnomalyToTracking(living);
+                cap.markSynced();
+            }
         }
+
+        if (!(entity instanceof ServerPlayer player)) return;
 
         // 每 10 tick 更新手持穹顶云铁工具的 Y 坐标，用于动态属性
         if (player.tickCount % 10 == 0) {

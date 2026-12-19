@@ -22,11 +22,11 @@ import org.bytechen.rottenruins.overworld.registry.effect.customEffect.RegisterC
 import org.bytechen.rottenruins.overworld.registry.effect.customEffect.CustomEffects;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.apostle.HearthstoneEntity;
-import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CollapseEntity;
+import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.WallCollapse;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CrystalDomeEntity;
 import org.bytechen.rottenruins.utils.entity.DamageImmunity;
 import org.bytechen.rottenruins.api.anomaly.AnomalyType;
-import org.bytechen.rottenruins.platform.forge.anomaly.AnomalyDamage;
+import org.bytechen.rottenruins.gameplay.anomaly.AnomalyRuntime;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -49,7 +49,6 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
     public static final int SLASH_COOLDOWN = 90;
     public static final int SUMMON_COOLDOWN = 700;
     public static final int DOME_COOLDOWN = 400;
-    public static final int COLLAPSE_COOLDOWN = 600;
     public static final int SKILL_3_HIT_TICK = 70;
     public static final int SKILL_3_TICKS = 80;
     public static final int SKILL_3_COOLDOWN = 800;
@@ -68,8 +67,8 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
     private int slashCooldown;
     private int summonCooldown;
     private int domeCooldown;
-    private int collapseCooldown;
     private boolean hitDone;
+    private final WallCollapse collapse = new WallCollapse(this);
 
     public HeavyCrystalGuardianEntity(EntityType<? extends BaseEcologicalEntity> type, Level level,
                                       Consumer<AbstractRottenEntity> resources) {
@@ -112,6 +111,9 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
 
     @Override
     public void tick() {
+        if (!level().isClientSide()) {
+            collapse.tick();
+        }
         super.tick();
         freezeDuringAction();
         if (level().isClientSide()) {
@@ -121,7 +123,6 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
         if (slashCooldown > 0) slashCooldown--;
         if (summonCooldown > 0) summonCooldown--;
         if (domeCooldown > 0) domeCooldown--;
-        if (collapseCooldown > 0) collapseCooldown--;
         if (skill3Cooldown > 0) skill3Cooldown--;
 
         if (action != Action.NONE) {
@@ -143,7 +144,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
             start(Action.SKILL_3);
         } else if (distance <= 100.0D && summonCooldown == 0) {
             start(Action.SUMMON);
-        } else if (distance <= 144.0D && collapseCooldown == 0) {
+        } else if (distance <= 144.0D && collapse.isReady()) {
             start(Action.COLLAPSE);
         } else if (distance <= 9.0D) {
             Vec3 away = position().subtract(target.position()).normalize().scale(3.0D);
@@ -158,6 +159,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
         actionTick = 0;
         this.lockedYaw = this.getYRot();
         hitDone = false;
+        blastTick = -1;
         getNavigation().stop();
         switch (next) {
             case COMMON -> triggerAnim("attack_controller", "attack_common");
@@ -182,6 +184,10 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
         hurtMarked = true;
         if (!hitDone) {
             onHitFrame();
+        }
+        if (action == Action.SKILL_3 && blastTick > 0 && actionTick >= blastTick) {
+            blastTick = -1;
+            dealAreaExplosion(10.0D, 2.0D, BLAST_DAMAGE);
         }
         if (actionTick >= actionLength()) {
             action = Action.NONE;
@@ -243,7 +249,6 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
             case COLLAPSE -> {
                 if (actionTick >= COLLAPSE_TICKS / 2) {
                     hitDone = true;
-                    collapseCooldown = COLLAPSE_COOLDOWN;
                     doCollapse();
                 }
             }
@@ -255,8 +260,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
     private void dealAreaIgnite(double forward, double halfHeight, float damage) {
         Vec3 look = getLookAngle();
         Vec3 center = position().add(look.x * forward * 0.5D, 0.0D, look.z * forward * 0.5D);
-        AABB area = new AABB(center.x - forward * 0.5D, getY() - 0.2D, center.z - forward * 0.5D,
-                center.x + forward * 0.5D, getY() + halfHeight, center.z + forward * 0.5D);
+        AABB area = attackArea(forward, halfHeight);
         for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, area, e -> !(e instanceof org.bytechen.rottenruins.api.infection.IInfectedEntity))) {
             victim.setSecondsOnFire(8);
             victim.hurt(damageSources().mobAttack(this), damage);
@@ -272,10 +276,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
     }
 
     private void dealArea(double forward, double halfHeight, float damage) {
-        Vec3 look = getLookAngle();
-        Vec3 center = position().add(look.x * forward * 0.5D, 0.0D, look.z * forward * 0.5D);
-        AABB area = new AABB(center.x - forward * 0.5D, getY() - 0.2D, center.z - forward * 0.5D,
-                center.x + forward * 0.5D, getY() + halfHeight, center.z + forward * 0.5D);
+        AABB area = attackArea(forward, halfHeight);
         float amount = HallDifficultyAttributes.effectiveAttackDamage(this, damage);
         for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, area)) {
             if (!victim.isAlive() || victim == this || DamageImmunity.isImmune(victim)) {
@@ -286,7 +287,7 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
             }
             victim.invulnerableTime = 0;
             victim.hurt(damageSources().mobAttack(this), amount);
-            AnomalyDamage.add(victim, AnomalyType.COLLAPSE, 2);
+            AnomalyRuntime.services().addProgress(victim, AnomalyType.COLLAPSE, 2);
         }
     }
 
@@ -335,17 +336,15 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
     }
 
     private void doCollapse() {
-        if (!(level() instanceof ServerLevel server)) {
-            return;
-        }
-        float radius = CollapseEntity.summonRadiusFor(this, 1.2F);
-        Vec3 center = position().add(0.0D, getBbHeight() * 0.5D, 0.0D);
-        CollapseEntity entity = CollapseEntity.spawn(server, center, CollapseEntity.CollapseType.DODECAHEDRON,
-                20, 60, 12, 0x9FD8FF, 0x9FD8FF, radius, this, null);
-        if (entity != null) {
-            entity.setRadius(radius);
-        }
-        level().playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 1.0F, 0.6F);
+        collapse.tryCast();
+    }
+
+    /** skill_3 的攻击区域：前方 forward 格、自脚下向上 halfHeight 格。 */
+    private AABB attackArea(double forward, double halfHeight) {
+        Vec3 look = getLookAngle();
+        Vec3 center = position().add(look.x * forward * 0.5D, 0.0D, look.z * forward * 0.5D);
+        return new AABB(center.x - forward * 0.5D, getY() - 0.2D, center.z - forward * 0.5D,
+                center.x + forward * 0.5D, getY() + halfHeight, center.z + forward * 0.5D);
     }
 
 
@@ -394,28 +393,23 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
     }
 
     private void dealAreaExplosion(double forward, double halfHeight, float damage) {
-        net.minecraft.world.phys.Vec3 forwardDir = new net.minecraft.world.phys.Vec3(getLookAngle().x, 0.0D, getLookAngle().z).normalize();
-        if (forwardDir.lengthSqr() < 1.0E-4D) {
-            forwardDir = new net.minecraft.world.phys.Vec3(0.0D, 0.0D, 1.0D);
-        }
-        net.minecraft.world.phys.Vec3 center = position().add(forwardDir.scale(forward * 0.5D));
-        net.minecraft.world.phys.AABB area = new net.minecraft.world.phys.AABB(
-                center.x - forward * 0.5D, center.y - halfHeight, center.z - forward * 0.5D,
-                center.x + forward * 0.5D, center.y + halfHeight, center.z + forward * 0.5D);
-        for (net.minecraft.world.entity.LivingEntity victim : level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, area)) {
-            if (victim == this || victim instanceof org.bytechen.rottenruins.api.infection.IInfectedEntity) {
+        Vec3 look = getLookAngle();
+        Vec3 center = position().add(look.x * forward * 0.5D, 0.0D, look.z * forward * 0.5D);
+        AABB area = attackArea(forward, halfHeight);
+        for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, area)) {
+            if (victim == this || !victim.isAlive() || victim instanceof org.bytechen.rottenruins.api.infection.IInfectedEntity) {
                 continue;
             }
             victim.invulnerableTime = 0;
             victim.hurt(damageSources().mobAttack(this), damage);
         }
-        if (level() instanceof net.minecraft.server.level.ServerLevel server) {
-            server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER,
-                    center.x, center.y, center.z, 3, forward * 0.3D, 0.4D, forward * 0.3D, 0.0D);
-            server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
-                    center.x, center.y + 0.3D, center.z, 24, forward * 0.35D, 0.2D, forward * 0.35D, 0.02D);
-            server.playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,
-                    net.minecraft.sounds.SoundSource.HOSTILE, 1.6F, 0.7F);
+        if (level() instanceof ServerLevel server) {
+            server.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
+                    center.x, getY() + 0.4D, center.z, 3, forward * 0.3D, 0.4D, forward * 0.3D, 0.0D);
+            server.sendParticles(ParticleTypes.EXPLOSION,
+                    center.x, getY() + 0.6D, center.z, 24, forward * 0.35D, 0.2D, forward * 0.35D, 0.02D);
+            server.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE,
+                    SoundSource.HOSTILE, 1.6F, 0.7F);
         }
     }
 

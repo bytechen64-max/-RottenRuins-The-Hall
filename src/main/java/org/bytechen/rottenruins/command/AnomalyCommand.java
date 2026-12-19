@@ -23,23 +23,10 @@ import java.util.Collection;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
-/**
- * 异常测试指令 —— /anomaly
- *
- * <pre>
- * /anomaly add &lt;type&gt; &lt;amount&gt;   — 增加异常进度（可带 target）
- * /anomaly set &lt;type&gt; &lt;value&gt;    — 直接设置异常进度
- * /anomaly get [type]               — 查询异常进度
- * /anomaly clear [type]             — 清除异常进度
- * /anomaly trigger &lt;type&gt;          — 强制执行触发
- * /anomaly adapt &lt;type&gt;             — 给予适应 Buff（15s）
- * </pre>
- */
 public final class AnomalyCommand {
 
     private AnomalyCommand() {}
 
-    /** 带建议的类型参数节点（heat / cold / acid） */
     private static RequiredArgumentBuilder<CommandSourceStack, String> typeArg() {
         return argument("type", StringArgumentType.word())
                 .suggests((ctx, builder) ->
@@ -53,7 +40,6 @@ public final class AnomalyCommand {
         LiteralArgumentBuilder<CommandSourceStack> root = literal("anomaly")
                 .requires(src -> src.hasPermission(2));
 
-        // ── add ──
         var addTargetAmount = argument("target", EntityArgument.players())
                 .then(typeArg()
                         .then(argument("amount", IntegerArgumentType.integer(1, 10))
@@ -70,7 +56,6 @@ public final class AnomalyCommand {
 
         root.then(literal("add").then(addTargetAmount).then(addSelfAmount));
 
-        // ── set ──
         var setTargetValue = argument("target", EntityArgument.players())
                 .then(typeArg()
                         .then(argument("value", IntegerArgumentType.integer(0, 10))
@@ -87,7 +72,6 @@ public final class AnomalyCommand {
 
         root.then(literal("set").then(setTargetValue).then(setSelfValue));
 
-        // ── get ──
         var getTarget = argument("target", EntityArgument.player())
                 .executes(ctx -> getAll(ctx, EntityArgument.getPlayer(ctx, "target")))
                 .then(typeArg()
@@ -102,7 +86,6 @@ public final class AnomalyCommand {
                         .executes(ctx -> getProgressSelf(ctx, parseType(ctx, "type"))));
         root.then(getSelf);
 
-        // ── clear ──
         var clearTarget = argument("target", EntityArgument.players())
                 .executes(ctx -> clearAll(ctx, EntityArgument.getPlayers(ctx, "target")))
                 .then(typeArg()
@@ -117,7 +100,6 @@ public final class AnomalyCommand {
                         .executes(ctx -> clearTypeSelf(ctx, parseType(ctx, "type"))));
         root.then(clearSelf);
 
-        // ── trigger ──
         var triggerTarget = argument("target", EntityArgument.players())
                 .then(typeArg()
                         .executes(ctx -> forceTrigger(
@@ -130,7 +112,6 @@ public final class AnomalyCommand {
                         .executes(ctx -> forceTriggerSelf(ctx, parseType(ctx, "type"))));
         root.then(triggerSelf);
 
-        // ── adapt ──
         root.then(literal("adapt")
                 .then(typeArg()
                         .executes(ctx -> giveAdaptSelf(ctx, parseType(ctx, "type")))));
@@ -151,18 +132,17 @@ public final class AnomalyCommand {
         return switch (type) {
             case HEAT -> "§c热异常";
             case COLD -> "§b冷异常";
-            case ACID -> "§a纳酸异常";
-            case COLLAPSE -> "????";
+            case ACID -> "§a酸异常";
+            case COLLAPSE -> "§d塌缩异常";
         };
     }
 
-    /** 从命令参数解析 AnomalyType（忽略大小写） */
     private static AnomalyType parseType(CommandContext<CommandSourceStack> ctx, String key) {
         String raw = StringArgumentType.getString(ctx, key);
         for (AnomalyType t : AnomalyType.values()) {
             if (t.getId().equalsIgnoreCase(raw)) return t;
         }
-        throw new IllegalArgumentException("未知异常类型: " + raw + "。可选: heat, cold, acid");
+        throw new IllegalArgumentException("未知异常类型: " + raw + "。可选: heat, cold, acid, collapse");
     }
 
     private static int addProgress(CommandContext<CommandSourceStack> ctx, Collection<ServerPlayer> targets,
@@ -170,7 +150,7 @@ public final class AnomalyCommand {
         for (ServerPlayer p : targets) {
             AnomalyCapability cap = getCap(p);
             if (cap == null) continue;
-            boolean ok = cap.addProgress(p, type, amount);
+            boolean ok = cap.forceAddProgress(p, type, amount);
             if (ok) {
                 ctx.getSource().sendSuccess(
                         () -> Component.literal("§e" + p.getName().getString() + " §7的" + typeName(type) + info(type, cap)),
@@ -185,9 +165,9 @@ public final class AnomalyCommand {
         if (self == null) return 0;
         AnomalyCapability cap = getCap(self);
         if (cap == null) return 0;
-        boolean ok = cap.addProgress(self, type, amount);
+        boolean ok = cap.forceAddProgress(self, type, amount);
         if (!ok) {
-            ctx.getSource().sendFailure(Component.literal("§c无法叠加——你拥有适应 Buff"));
+            ctx.getSource().sendFailure(Component.literal("§c无法叠加异常进度"));
             return 0;
         }
         ctx.getSource().sendSuccess(
@@ -321,8 +301,9 @@ public final class AnomalyCommand {
     private static int giveAdaptSelf(CommandContext<CommandSourceStack> ctx, AnomalyType type) {
         ServerPlayer self = getSelf(ctx);
         if (self == null) return 0;
-        self.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects.adaptation(type), 300, 0, false, true, true));
+        AnomalyCapability cap = getCap(self);
+        if (cap == null) return 0;
+        cap.grantAdaptation(self, type, type.getAdaptationDurationTicks());
         ctx.getSource().sendSuccess(
                 () -> Component.literal("§a已给予" + typeName(type) + "适应 Buff§a（15s）"), true);
         return 1;
@@ -333,7 +314,6 @@ public final class AnomalyCommand {
     }
 
     private static Component formatAll(ServerPlayer target, AnomalyCapability cap) {
-        // 标题里的「═══」用一个流动的金字渐变（§6 垫底：特效关闭时退回原版金色）。
         String rule = "§6" + TextEffectText.gradient("═══", 0x6B4A0A, 0xFFD700, 0.5F);
         StringBuilder sb = new StringBuilder(rule + " §e" + target.getName().getString() + " 异常状态 " + rule + "\n");
         for (AnomalyType t : AnomalyType.values()) {
@@ -344,10 +324,9 @@ public final class AnomalyCommand {
         if (!cap.hasAnyAnomaly()) {
             sb.append("§7无异常状态\n");
         }
-        // 显示是否有适应
         sb.append("§8──────────────\n");
         for (AnomalyType t : AnomalyType.values()) {
-            boolean adapt = target.hasEffect(org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects.adaptation(t));
+            boolean adapt = cap.hasAdaptation(target, t);
             if (adapt) {
                 sb.append(typeName(t)).append("§8: ");
                 sb.append("§d适应 ");
@@ -357,7 +336,6 @@ public final class AnomalyCommand {
         return Component.literal(sb.toString().trim());
     }
 
-    /** 简单的进度条字符串 */
     private static String progressBar(int value, int max) {
         StringBuilder bar = new StringBuilder("§8[");
         for (int i = 0; i < max; i++) {

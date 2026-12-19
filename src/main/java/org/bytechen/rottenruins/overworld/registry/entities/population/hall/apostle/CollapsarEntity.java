@@ -22,6 +22,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
@@ -41,6 +42,9 @@ import org.bytechen.rottenruins.api.infection.IInfectedEntity;
 import org.bytechen.rottenruins.api.infection.goal.InfectedTargetGoal;
 import org.bytechen.rottenruins.api.render.IRenderScale;
 import org.bytechen.rottenruins.gameplay.anomaly.AnomalyArc;
+import org.bytechen.rottenruins.gameplay.anomaly.AnomalyRuntime;
+import org.bytechen.rottenruins.network.NetworkHelper;
+import org.bytechen.rottenruins.network.s2c.EffectSyncPacket;
 import org.bytechen.rottenruins.overworld.difficulty.DifficultyScaleProfile;
 import org.bytechen.rottenruins.overworld.difficulty.HallDifficulty;
 import org.bytechen.rottenruins.overworld.difficulty.HallDifficultyEventHandler;
@@ -49,7 +53,6 @@ import org.bytechen.rottenruins.overworld.registry.entities.base.RottenFaction;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.BlackHoleEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.ShockwaveEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.SwordAuraEntity;
-import org.bytechen.rottenruins.platform.forge.anomaly.AnomalyDamage;
 import org.bytechen.rottenruins.utils.entity.DamageImmunity;
 import org.bytechen.rottenruins.utils.entity.SetHealthDeath;
 import software.bernie.geckolib.core.animatable.model.CoreGeoBone;
@@ -98,7 +101,8 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     private static final double ATTACK_DAMAGE = 20.0D;
 
     /** 转向速度（度/tick）。 */
-    private static final float TURN_SPEED = 8.0F;
+    private static final float TURN_SPEED = 16.0F;
+    private static final float FAST_TURN_SPEED = 24.0F;
     /** 转向死区（格）：水平距离小于这个值就保持当前朝向，不重新求解 */
     private static final double FACING_DEADZONE = 0.75D;
     /**
@@ -122,6 +126,8 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     private static final int SKILL_TWO_COOLDOWN = 900;
     /** 技能 3（斩击）冷却：12 秒 —— 其他时间靠它和普攻填 */
     private static final int SKILL_THREE_COOLDOWN = 240;
+    private static final int SKILL_FOUR_COOLDOWN = 300;
+    private static final int SKILL_FIVE_COOLDOWN = 400;
     /** 出生后的"启动"倒计时：45 秒，期间只普攻、不放技能 */
     private static final int ACTIVATION_TICKS = 900;
 
@@ -197,9 +203,13 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         ATTACK_A("attack_a", 50, ACTION_RECOVER_TICKS),
         ATTACK_C("attack_c", 45, ACTION_RECOVER_TICKS),
         ATTACK_T("attack_t", 40, ACTION_RECOVER_TICKS),
+        ATTACK_S("attack_s", 70, ACTION_RECOVER_TICKS),
+        ATTACK_P("attack_p", 55, ACTION_RECOVER_TICKS),
         THROW_ANCHOR("skill_2", 55, SKILL_RECOVER_TICKS),
         LAND_ANCHOR("skill_2end", 55, SKILL_RECOVER_TICKS),
         SLASH("skill_3", 70, SKILL_RECOVER_TICKS),
+        SKILL_4("skill_4", 40, SKILL_RECOVER_TICKS),
+        SKILL_5("skill_5", 70, SKILL_RECOVER_TICKS),
         BLACK_HOLE("skill_1", HOLE_WINDUP_TICKS + HOLE_RELEASE_TICKS, SKILL_RECOVER_TICKS),
         PHASE("phase_c", PHASE_TOTAL_TICKS, 0);
 
@@ -235,6 +245,8 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     private int skillOneCooldown;
     private int skillTwoCooldown;
     private int skillThreeCooldown;
+    private int skillFourCooldown;
+    private int skillFiveCooldown;
     private boolean activated;
     private int activationTicks = ACTIVATION_TICKS;
     private boolean arcsGranted;
@@ -463,8 +475,9 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         }
 
         this.lastHurt = limited;
-        this.invulnerableTime = 20;
+        this.invulnerableTime = 0;
         applyCustomDamage(limited, source);
+        this.invulnerableTime = 20;
         return true;
     }
 
@@ -491,12 +504,12 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     public void setHealth(float count) {
         if (count > getHealth()) super.setHealth(count);
         if (count < getHealth()) {
-            float da = getHealth() - count;
-            da = Math.max(da, getMaxHealth() / 8);
-
-            // 受伤即回血：固定 5 点 + 伤害值的 50%（在 tick 里结算，避免和这一次扣血互相抵消）
-            healc = 5.0F + da * 0.5F;
-            super.setHealth(getHealth() - da);
+            float target = Math.max(0.0F, count);
+            float da = getHealth() - target;
+            // 受伤即回血：本次伤害的 50%，不会盖过伤害
+            healc = da * 0.5F;
+            if (this.invulnerableTime > 10) return;
+            super.setHealth(target);
         }
     }
 
@@ -527,10 +540,12 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         if (this.getHealth() <= 0.0F) {
             if (this.phase == 1) {
                 // 一阶段血量清空 = 进入转阶段演出，不能真的死（update.txt 第 3 条）
-                this.setHealth(1.0F);
+                super.setHealth(1.0F);
+                this.healc = 0.0F;
                 startPhaseTransition();
             } else {
-                this.setHealth(0.0F);
+                super.setHealth(0.0F);
+                this.healc = 0.0F;
                 this.die(source);
             }
         }
@@ -620,10 +635,21 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
             applyFacing(this.facingYaw);
             return;
         }
-        if (this.actionTicks > 0 && !(this.action == Action.ATTACK_A && attackTurnWindowOpen())) {
-            applyFacing(this.actionYaw);
+        if (this.actionTicks > 0) {
+            int elapsed = this.action.duration - this.actionTicks;
+            boolean fastTurn = this.action == Action.ATTACK_S || this.action == Action.ATTACK_P;
+            boolean canTurn = target != null && target.isAlive()
+                    && ((this.action == Action.ATTACK_A && attackTurnWindowOpen())
+                    || (this.action == Action.SKILL_4 && elapsed < 30) || fastTurn);
+            if (canTurn) {
+                updateFacing(target, fastTurn ? FAST_TURN_SPEED : TURN_SPEED);
+                this.actionYaw = this.facingYaw;
+            } else {
+                applyFacing(this.actionYaw);
+            }
             return;
         }
+        if (target == null || !target.isAlive() || this.isNoAi()) return;
         updateFacing(target);
         if (this.actionTicks > 0) {
             this.actionYaw = this.facingYaw;
@@ -648,6 +674,10 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
      * 水平距离小于 {@link #FACING_DEADZONE} 格不转（防止贴脸时在目标两侧来回抖）。
      */
     private void updateFacing(LivingEntity target) {
+        updateFacing(target, TURN_SPEED);
+    }
+
+    private void updateFacing(LivingEntity target, float turnSpeed) {
         Float desiredYaw = null;
 
         if (target != null && target.isAlive()) {
@@ -686,7 +716,7 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         // 用自己维护的 facingYaw 做基准：MoveControl 每个 tick 都会先把 yRot 写向寻路点，
         // 若以 getYRot() 为基准，每 tick 从"路径朝向"出发只能走 4°，永远追不上目标。
         float current = this.facingYaw;
-        float step = Mth.clamp(Mth.wrapDegrees(desiredYaw - current), -TURN_SPEED, TURN_SPEED);
+        float step = Mth.clamp(Mth.wrapDegrees(desiredYaw - current), -turnSpeed, turnSpeed);
         applyFacing(Mth.wrapDegrees(current + step));
     }
 
@@ -712,6 +742,14 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
                 this.teleportTo(this.warpDestination.x, this.warpDestination.y, this.warpDestination.z);
                 warpBurst(this.position(), 0.8F);   // 落点再炸一小团，用来看清她从哪冒出来
             }
+            if (elapsed > WARP_OUT_TICKS + WARP_HOLD_TICKS && elapsed < WARP_TOTAL_TICKS
+                    && this.level() instanceof ServerLevel server) {
+                float spread = 0.2F + 0.5F * (elapsed - WARP_OUT_TICKS - WARP_HOLD_TICKS) / WARP_IN_TICKS;
+                server.sendParticles(ParticleTypes.WHITE_ASH, this.getX(), this.getY() + 1.0D, this.getZ(),
+                        12, spread, spread * 1.6F, spread, 0.02D);
+                server.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.0D, this.getZ(),
+                        4, spread * 0.6F, spread, spread * 0.6F, 0.01D);
+            }
             if (this.warpTicks == 0) {
                 this.warpDestination = null;
             }
@@ -728,19 +766,21 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         this.warpTrailTicks--;
         if (!(this.level() instanceof ServerLevel server)) return;
         Vec3 p = this.warpTrailPos;
-        server.sendParticles(ParticleTypes.PORTAL, p.x, p.y + 1.1D, p.z, 10, 1.1D, 1.3D, 1.1D, 0.01D);
+        server.sendParticles(ParticleTypes.WHITE_ASH, p.x, p.y + 1.1D, p.z, 12, 0.7D, 1.3D, 0.7D, 0.02D);
         if (this.warpTrailTicks % 4 == 0) {
-            server.sendParticles(ParticleTypes.REVERSE_PORTAL, p.x, p.y + 1.3D, p.z, 6, 0.9D, 1.0D, 0.9D, 0.02D);
+            server.sendParticles(ParticleTypes.END_ROD, p.x, p.y + 1.3D, p.z, 6, 0.5D, 1.0D, 0.5D, 0.01D);
         }
     }
 
     /** 起手/落点的爆散粒子 + 音效。 */
     private void warpBurst(Vec3 pos, float volume) {
         if (!(this.level() instanceof ServerLevel server)) return;
-        server.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.x, pos.y + 1.2D, pos.z,
-                70, 1.0D, 1.4D, 1.0D, 0.30D);
-        server.sendParticles(ParticleTypes.PORTAL, pos.x, pos.y + 1.2D, pos.z,
-                50, 0.9D, 1.2D, 0.9D, 0.45D);
+        server.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y + 1.2D, pos.z,
+                50, 0.7D, 1.3D, 0.7D, 0.06D);
+        server.sendParticles(ParticleTypes.WHITE_ASH, pos.x, pos.y + 1.2D, pos.z,
+                80, 0.9D, 1.4D, 0.9D, 0.04D);
+        server.sendParticles(ParticleTypes.CLOUD, pos.x, pos.y + 1.0D, pos.z,
+                20, 0.6D, 0.9D, 0.6D, 0.05D);
         server.playSound(null, pos.x, pos.y, pos.z, SoundEvents.ENDERMAN_TELEPORT,
                 SoundSource.HOSTILE, volume, 0.6F);
     }
@@ -819,6 +859,36 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         float shrink = Mth.lerp(k, 1.0F, 0.02F);
         float squash = Mth.lerp(k, 1.0F, 0.55F);
         return new Vec3(shrink, shrink * squash, shrink);
+    }
+
+    private float warpElapsed(float partialTick) {
+        int warp = this.entityData.get(DATA_WARP_TICKS);
+        return warp <= 0 ? Float.MAX_VALUE : WARP_TOTAL_TICKS - warp + partialTick;
+    }
+
+    /** 瞬移时的周边空间扭曲球半径（首尾两段收缩/展开）。 */
+    public float warpDistortionRadius(float partialTick) {
+        float elapsed = warpElapsed(partialTick);
+        if (elapsed >= WARP_TOTAL_TICKS) return 0.0F;
+        if (elapsed < WARP_OUT_TICKS) return Mth.lerp(elapsed / WARP_OUT_TICKS, 2.4F, 0.35F);
+        if (elapsed < WARP_OUT_TICKS + WARP_HOLD_TICKS) return 0.0F;
+        return Mth.lerp(Mth.clamp((elapsed - WARP_OUT_TICKS - WARP_HOLD_TICKS) / WARP_IN_TICKS, 0.0F, 1.0F),
+                0.35F, 2.4F);
+    }
+
+    /** 瞬移扭曲强度：消散/重聚阶段最强，空档期为 0。 */
+    public float warpDistortionAlpha(float partialTick) {
+        float elapsed = warpElapsed(partialTick);
+        if (elapsed >= WARP_TOTAL_TICKS) return 0.0F;
+        if (elapsed < WARP_OUT_TICKS) return 1.0F - elapsed / WARP_OUT_TICKS;
+        if (elapsed < WARP_OUT_TICKS + WARP_HOLD_TICKS) return 0.0F;
+        return 1.0F - Mth.clamp((elapsed - WARP_OUT_TICKS - WARP_HOLD_TICKS) / WARP_IN_TICKS, 0.0F, 1.0F);
+    }
+
+    /** 瞬移扭曲动画进度（0..1）。 */
+    public float warpDistortionProgress(float partialTick) {
+        float elapsed = warpElapsed(partialTick);
+        return elapsed >= WARP_TOTAL_TICKS ? 0.0F : Mth.clamp(elapsed / WARP_TOTAL_TICKS, 0.0F, 1.0F);
     }
 
     // ==================== 阶段转换 ====================
@@ -908,7 +978,8 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
                 activate();
             }
         }
-        if (this.tickCount % 20 == 0 && this.deathFieldTicks <= 0 && this.phaseTicks <= 0) {
+        if (this.tickCount % 20 == 0 && this.deathFieldTicks <= 0 && this.phaseTicks <= 0
+                && this.getHealth() > 0.0F && this.isAlive()) {
             float max = this.getMaxHealth();
             // update（2026-12-13）：自然回血从每秒 2% 收到每秒 0.5%
             float regen = max * 0.005F;
@@ -982,17 +1053,39 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
             startAction(Action.SLASH);
             return;
         }
+        if (this.activated && this.skillFourCooldown <= 0 && distance < 20.0D * 20.0D) {
+            this.skillFourCooldown = SKILL_FOUR_COOLDOWN;
+            startAction(Action.SKILL_4);
+            return;
+        }
+        if (this.activated && this.skillFiveCooldown <= 0 && distance < 30.0D * 30.0D) {
+            this.skillFiveCooldown = SKILL_FIVE_COOLDOWN;
+            startAction(Action.SKILL_5);
+            return;
+        }
         // 只有真的够得着才出招：以前 30 格就原地挥空（"打空气"）。
         // attack_c 的盒子最远够到约 3.5 格，再远就是纯挥空，交给走位靠近。
         if (distance > 12.0D) {
             return;                 // 3.5 格以外：走过去，别在原地挥
         }
         if (distance <= 9.0D) {     // 3 格内：三套普攻都可能命中
-            int pick = this.random.nextInt(3);
-            startAction(pick == 0 ? Action.ATTACK_A : pick == 1 ? Action.ATTACK_C : Action.ATTACK_T);
+            int pick = this.random.nextInt(5);
+            startAction(switch (pick) {
+                case 0 -> Action.ATTACK_A;
+                case 1 -> Action.ATTACK_C;
+                case 2 -> Action.ATTACK_T;
+                case 3 -> Action.ATTACK_S;
+                default -> Action.ATTACK_P;
+            });
         } else {
             // 3–3.5 格：attack_t 的 2×2 够不着，在 attack_a / attack_c 之间换着用
-            startAction(this.random.nextBoolean() ? Action.ATTACK_A : Action.ATTACK_C);
+            int pick = this.random.nextInt(4);
+            startAction(switch (pick) {
+                case 0 -> Action.ATTACK_A;
+                case 1 -> Action.ATTACK_C;
+                case 2 -> Action.ATTACK_S;
+                default -> Action.ATTACK_P;
+            });
         }
     }
 
@@ -1126,6 +1219,51 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
                     this.hurtMarked = true;
                 }
             }
+            case ATTACK_S -> {                // attack_s：0.75s/1s 4×2 25，1.75s 2×4 28，2.25s 3×3 30
+                if (elapsed == 15) {
+                    stepForward();
+                    hitFrontWL(4.0D, 2.0D, 25.0F, true, false);
+                } else if (elapsed == 20) {
+                    stepForward();
+                    hitFrontWL(4.0D, 2.0D, 25.0F, true, false);
+                } else if (elapsed == 35) {
+                    stepForward();
+                    hitFrontWL(2.0D, 4.0D, 28.0F, true, false);
+                } else if (elapsed == 45) {
+                    stepForward();
+                    hitFrontWL(3.0D, 3.0D, 30.0F, true, false);
+                }
+            }
+            case ATTACK_P -> {                // attack_p：1.0s/1.25s 3×3 29，1.75s 2×4 24 击飞（不位移）
+                if (elapsed == 20) {
+                    stepForward();
+                    hitFrontWL(3.0D, 3.0D, 29.0F, true, false);
+                } else if (elapsed == 25) {
+                    stepForward();
+                    hitFrontWL(3.0D, 3.0D, 29.0F, true, false);
+                } else if (elapsed == 35) {
+                    hitFrontWL(2.0D, 4.0D, 24.0F, true, true);
+                }
+            }
+            case SKILL_4 -> {                 // skill_4：1.5s 周边黑白，1.75s 前方 4×10 40 伤
+                if (elapsed == 30) {
+                    if (this.level() instanceof ServerLevel server) {
+                        NetworkHelper.sendToNear(server, this.getX(), this.getY(), this.getZ(), 64.0D,
+                                new EffectSyncPacket("collapsar_bw", this.getUUID(), new CompoundTag()));
+                    }
+                } else if (elapsed == 35) {
+                    hitFrontWL(4.0D, 10.0D, 40.0F, true, false);
+                }
+            }
+            case SKILL_5 -> {                 // skill_5：2.25s 上空汇聚 10 倍船锚，2.5s 砸下
+                if (elapsed == 45) {
+                    LivingEntity target = this.getTarget();
+                    Vec3 targetPos = target != null && target.isAlive()
+                            ? target.position() : this.position().add(this.getLookAngle().scale(6.0D));
+                    CollapsarAnchorEntity.summonGiant((ServerLevel) this.level(), this, targetPos);
+                    ApostleSounds.slashCastStart(this.level(), this.position());
+                }
+            }
             default -> {
             }
         }
@@ -1217,7 +1355,8 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         if (this.deathFieldTicks <= 0) {
             this.deathFieldTicks = 0;
             syncAction(Action.NONE);
-            this.setHealth(0.0F);
+            super.setHealth(0.0F);
+            this.healc = 0.0F;
             super.die(this.skillDamageSource());
         }
     }
@@ -1238,7 +1377,7 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
             if (victim.isAlive()) {
                 SetHealthDeath.apply(victim, damage * 0.5F, this.skillDamageSource());
             }
-            AnomalyDamage.add(victim, AnomalyType.COLLAPSE, 2);
+            AnomalyRuntime.services().addProgress(victim, AnomalyType.COLLAPSE, 2);
         }
         if (this.level() instanceof ServerLevel server) {
             server.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 0.5D, this.getZ(),
@@ -1271,6 +1410,38 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         hurtVictims(box, damage, true);
     }
 
+    /** 前向矩形判定：width×length（宽×长），从身体前缘沿朝向往前。 */
+    private void hitFrontWL(double width, double length, float damage, boolean percentHealth, boolean knockUp) {
+        Vec3 dir = Vec3.directionFromRotation(0.0F, this.getYRot());
+        Vec3 right = new Vec3(dir.z, 0.0D, -dir.x);
+        double reach = BODY_RADIUS + length + width;
+        AABB bound = new AABB(this.getX() - reach, this.getY() - 1.0D, this.getZ() - reach,
+                this.getX() + reach, this.getY() + 3.0D, this.getZ() + reach);
+        List<LivingEntity> victims = new ArrayList<>();
+        for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, bound,
+                e -> e.isAlive() && !isHallInfected(e) && !DamageImmunity.isImmune(e))) {
+            Vec3 rel = victim.position().subtract(this.position());
+            double forward = rel.x * dir.x + rel.z * dir.z;
+            double lateral = Math.abs(rel.x * right.x + rel.z * right.z);
+            if (forward < BODY_RADIUS - 0.3D || forward > BODY_RADIUS + length) continue;
+            if (lateral > width * 0.5D) continue;
+            victims.add(victim);
+        }
+        this.attackCount++;
+        Vec3 center = this.position().add(dir.scale(BODY_RADIUS + length * 0.5D));
+        this.attackWaveAt(center, (float) Math.max(width, length) * 0.5F + 1.0F,
+                percentHealth ? 0.55F : 0.85F);
+        for (LivingEntity victim : victims) {
+            applyHit(victim, damage, percentHealth);
+            if (knockUp) {
+                victim.knockback(0.6D, this.getX() - victim.getX(), this.getZ() - victim.getZ());
+                victim.setDeltaMovement(victim.getDeltaMovement().x,
+                        Math.max(victim.getDeltaMovement().y, 0.55D), victim.getDeltaMovement().z);
+                victim.hurtMarked = true;
+            }
+        }
+    }
+
     private void hitAround(double radius, float damage) {
         AABB box = new AABB(this.getX() - radius, this.getY() - 2.0D, this.getZ() - radius,
                 this.getX() + radius, this.getY() + 3.0D, this.getZ() + radius);
@@ -1300,20 +1471,39 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         attackWave(box, percentHealth ? 0.55F : 0.85F);
         for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, box,
                 e -> e.isAlive() && !isHallInfected(e) && !DamageImmunity.isImmune(e))) {
-            if (percentHealth) {
-                slashHealthDamage(victim, victim.getMaxHealth() * 0.05F * hitScale());
-            }
-            victim.invulnerableTime = 0;
-            victim.hurt(this.damageSources().mobAttack(this), baseDamage * hitScale());
-            // 叠加损伤：普攻 1 层、技能 2 层，启动后再多给 1 层（损伤会累积，打得越多掉得越快）
-            AnomalyDamage.add(victim, AnomalyType.COLLAPSE,
-                    (percentHealth ? 1 : 2) + (this.activated ? 1 : 0));
-            // 黑洞在世时，其他攻击等量命中洞里的敌人（update.txt 第 12 条）
-            if (insideHole(victim)) {
-                victim.invulnerableTime = 0;
-                victim.hurt(this.skillDamageSource(), baseDamage * hitScale());
-            }
+            applyHit(victim, baseDamage, percentHealth);
         }
+    }
+
+    private void applyHit(LivingEntity victim, float baseDamage, boolean percentHealth) {
+        if (percentHealth) {
+            slashHealthDamage(victim, victim.getMaxHealth() * 0.05F * hitScale());
+        }
+        victim.invulnerableTime = 0;
+        victim.hurt(this.damageSources().mobAttack(this), baseDamage * hitScale());
+        AnomalyRuntime.services().addProgress(victim, AnomalyType.COLLAPSE,
+                (percentHealth ? 1 : 2) + (this.activated ? 1 : 0));
+        if (insideHole(victim)) {
+            victim.invulnerableTime = 0;
+            victim.hurt(this.skillDamageSource(), baseDamage * hitScale());
+        }
+    }
+
+    private void stepForward() {
+        Vec3 look = this.getLookAngle();
+        double h = Math.sqrt(look.x * look.x + look.z * look.z);
+        if (h > 1.0E-4D) {
+            this.move(MoverType.SELF, new Vec3(look.x / h * 0.6D, 0.0D, look.z / h * 0.6D));
+        }
+        this.hurtMarked = true;
+    }
+
+    private void attackWaveAt(Vec3 center, float radius, float alpha) {
+        if (!(this.level() instanceof ServerLevel server)) return;
+        Vec3 wave = new Vec3(center.x, this.getY() + 0.8D, center.z);
+        ShockwaveEntity.spawn(server, wave, 6.0F, radius, 12, alpha, 0.30F, 0.55F);
+        server.sendParticles(ParticleTypes.SWEEP_ATTACK, wave.x, wave.y + 0.4D, wave.z,
+                8, radius * 0.5D, 0.25D, radius * 0.5D, 0.01D);
     }
 
     /** 攻击气浪：一圈向外推的冲击波 + 扇形气流粒子，纯视觉，不带伤害。 */
@@ -1474,6 +1664,8 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         if (this.skillOneCooldown > 0) this.skillOneCooldown--;
         if (this.skillTwoCooldown > 0) this.skillTwoCooldown--;
         if (this.skillThreeCooldown > 0) this.skillThreeCooldown--;
+        if (this.skillFourCooldown > 0) this.skillFourCooldown--;
+        if (this.skillFiveCooldown > 0) this.skillFiveCooldown--;
     }
 
     // ==================== 工具 ====================
@@ -1556,11 +1748,10 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
      * 落点随机、经常就在玩家脚下，于是这个 2.4 格宽的重装 boss 反而一直往人脸上挤。</p>
      */
     private static final class KeepAttackDistanceGoal extends net.minecraft.world.entity.ai.goal.Goal {
-        /** 站位半径（格，中心到中心）：正好落在 attack_a / attack_c / attack_t 的判定范围内。 */
-        private static final double KEEP = 3.0D;
+        /** 站位半径（格，中心到中心）：保持在两格。 */
+        private static final double KEEP = 2.0D;
         /** 超过这个距离（格）才重新靠近：比 KEEP 多留 0.6 格迟滞，免得在边界上反复起步 */
         private static final double APPROACH = 3.6D;
-        private static final double APPROACH_SQR = APPROACH * APPROACH;
         /**
          * 每次重算落点时往玩家身上挪一格。
          *
@@ -1568,15 +1759,19 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
          * <b>横切</b>过去，永远到不了玩家身边；改成沿"本体 → 玩家"的直线一段段逼近就不会。</p>
          */
         private static final double PURSUIT_STEP = 1.2D;
-        /** 玩家贴到这么近（格）就开始后撤 */
+        /** 玩家贴到这么近（格）就后撤到两格 */
         private static final double BACK_OFF = 2.0D;
-        private static final double BACK_OFF_SQR = BACK_OFF * BACK_OFF;
         /** 追击上限（格）：再远就不管了，交给索敌自己丢目标 */
         private static final double CHASE_SQR = 48.0D * 48.0D;
+        /** 绕行角步（弧度/次重算） */
+        private static final double ORBIT_STEP = 0.35D;
+        private static final double CHASE_ORBIT_STEP = 0.12D;
 
         private final CollapsarEntity mob;
         private final double speed;
         private int recalcTicks;
+        private int strafeDir;
+        private int strafeFlipTicks;
 
         KeepAttackDistanceGoal(CollapsarEntity mob, double speed) {
             this.mob = mob;
@@ -1591,8 +1786,7 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
                     || this.mob.deathFieldTicks > 0 || this.mob.phaseTicks > 0 || this.mob.warpTicks > 0) {
                 return false;
             }
-            double dist = this.mob.distanceToSqr(target);
-            return (dist > APPROACH_SQR && dist < CHASE_SQR) || dist < BACK_OFF_SQR;
+            return this.mob.distanceToSqr(target) < CHASE_SQR;
         }
 
         @Override
@@ -1602,12 +1796,19 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
                     || this.mob.deathFieldTicks > 0 || this.mob.phaseTicks > 0 || this.mob.warpTicks > 0) {
                 return false;
             }
-            return this.mob.distanceToSqr(target) < CHASE_SQR && !this.mob.getNavigation().isDone();
+            return this.mob.distanceToSqr(target) < CHASE_SQR;
         }
 
         @Override
         public void start() {
             this.recalcTicks = 0;
+            this.strafeDir = this.mob.getRandom().nextBoolean() ? 1 : -1;
+            this.strafeFlipTicks = 10 + this.mob.getRandom().nextInt(15);
+        }
+
+        @Override
+        public void stop() {
+            this.mob.getNavigation().stop();
         }
 
         @Override
@@ -1619,13 +1820,16 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
                 return;
             }
             this.recalcTicks = 4;
+            if (--this.strafeFlipTicks <= 0) {
+                this.strafeDir = -this.strafeDir;
+                this.strafeFlipTicks = 10 + this.mob.getRandom().nextInt(15);
+            }
             Vec3 ring = this.ringPoint(target);
             this.mob.getNavigation().moveTo(ring.x, ring.y, ring.z, this.speed);
         }
 
         /**
-         * 落点：沿着"目标 → 本体"的连线，远的时候每次靠近 {@link #PURSUIT_STEP} 格（始终直线逼近），
-         * 近的时候退到 {@link #KEEP} 格；两者重合时随机挑一个方向。
+         * 落点：绕着目标左右平移，远时逼近、近时后撤。
          */
         private Vec3 ringPoint(LivingEntity target) {
             Vec3 pos = this.mob.position();
@@ -1633,14 +1837,26 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
             double dx = pos.x - center.x;
             double dz = pos.z - center.z;
             double len = Math.sqrt(dx * dx + dz * dz);
+            double angle;
             if (len < 1.0E-3D) {
-                double angle = this.mob.getRandom().nextDouble() * Math.PI * 2.0D;
-                dx = Math.cos(angle);
-                dz = Math.sin(angle);
-                len = 1.0D;
+                angle = this.mob.getRandom().nextDouble() * Math.PI * 2.0D;
+            } else {
+                angle = Math.atan2(dz, dx);
             }
-            double want = len > APPROACH ? Math.max(KEEP, len - PURSUIT_STEP) : KEEP;
-            return new Vec3(center.x + dx / len * want, center.y, center.z + dz / len * want);
+            double want;
+            double turn;
+            if (len > APPROACH) {
+                want = Math.max(KEEP, len - PURSUIT_STEP);
+                turn = CHASE_ORBIT_STEP;
+            } else if (len < BACK_OFF) {
+                want = KEEP;
+                turn = CHASE_ORBIT_STEP;
+            } else {
+                want = KEEP;
+                turn = ORBIT_STEP;
+            }
+            angle += this.strafeDir * turn;
+            return new Vec3(center.x + Math.cos(angle) * want, center.y, center.z + Math.sin(angle) * want);
         }
     }
 }

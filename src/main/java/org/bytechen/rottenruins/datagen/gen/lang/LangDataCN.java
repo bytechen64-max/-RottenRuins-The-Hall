@@ -144,6 +144,8 @@ public class LangDataCN extends LanguageProvider {
         add("tooltip.rotten_ruins.index_query_array.use", "右键打开缄默索引系统");
         add("death.attack.apoptosis", "%1$s因凋亡而死");
         add("death.attack.apoptosis.player", "%1$s在与%2$s战斗时因凋亡而死");
+        add("death.attack.anomaly_true", "%1$s因异常损伤而死");
+        add("death.attack.anomaly_true.player", "%1$s在与%2$s战斗时因异常损伤而死");
 
         // 创造栏标签页 / 界面左上角的面板标题：带流动渐变（§6 垫底，特效关闭时退回原版金色）。
         add("itemGroup." + HallMod.MODID + ".main",

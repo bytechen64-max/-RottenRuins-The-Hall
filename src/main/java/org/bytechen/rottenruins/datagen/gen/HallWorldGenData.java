@@ -35,10 +35,16 @@ import java.util.concurrent.CompletableFuture;
 public class HallWorldGenData extends DatapackBuiltinEntriesProvider {
 
     public static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()
-            .add(Registries.DAMAGE_TYPE, ctx -> ctx.register(
-                    org.bytechen.rottenruins.overworld.registry.ModDamageTypes.APOPTOSIS,
-                    new net.minecraft.world.damagesource.DamageType("apoptosis",
-                            net.minecraft.world.damagesource.DamageScaling.NEVER, 0.0F)))
+            .add(Registries.DAMAGE_TYPE, ctx -> {
+                ctx.register(
+                        org.bytechen.rottenruins.overworld.registry.ModDamageTypes.APOPTOSIS,
+                        new net.minecraft.world.damagesource.DamageType("apoptosis",
+                                net.minecraft.world.damagesource.DamageScaling.NEVER, 0.0F));
+                ctx.register(
+                        org.bytechen.rottenruins.overworld.registry.ModDamageTypes.ANOMALY_TRUE,
+                        new net.minecraft.world.damagesource.DamageType("anomaly_true",
+                                net.minecraft.world.damagesource.DamageScaling.NEVER, 0.0F));
+            })
             .add(Registries.NOISE, HallNoiseData::bootstrap)
             .add(Registries.NOISE_SETTINGS, FleshDimensionData::bootstrapNoiseSettings)
             .add(Registries.CONFIGURED_FEATURE, ctx -> {

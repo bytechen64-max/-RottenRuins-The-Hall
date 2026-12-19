@@ -1,112 +1,150 @@
 package org.bytechen.rottenruins.overworld.registry.capability.anomaly;
 
+import java.util.EnumMap;
 import org.bytechen.rottenruins.event.impl.AnomalyTriggerEvent;
 import org.bytechen.rottenruins.api.anomaly.AnomalyType;
 import org.bytechen.rottenruins.core.anomaly.AnomalyState;
-import org.bytechen.rottenruins.platform.forge.anomaly.AnomalyDamageInbox;
+import org.bytechen.rottenruins.gameplay.anomaly.AnomalyTimer;
 import org.bytechen.rottenruins.overworld.registry.capability.base.AbstractCapability;
 import org.bytechen.rottenruins.overworld.registry.capability.base.IModCapability;
+import org.bytechen.rottenruins.platform.forge.anomaly.AnomalyDamageInbox;
+import org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.common.MinecraftForge;
 
-/**
- * 异常能力 —— 管理一个生物的多种异常进度。
- * <p>
- * 每种异常类型有独立的进度条（0 ~ maxProgress），叠满触发 {@link AnomalyTriggerEvent}，
- * 进度清零并给予对应适应 Buff。适应 Buff 存在时无法叠加对应异常进度。
- * <p>
- * 仅对玩家（LivingEntity）有效。
- */
 public class AnomalyCapability extends AbstractCapability<AnomalyCapability> implements IModCapability {
 
+    // 衰减延迟比叠加冷却多 1 tick，避免同刻衰减抵消刚叠加的进度。
     private final AnomalyState<AnomalyType> state =
-            new AnomalyState<>(AnomalyType.class, AnomalyType::getMaxProgress);
+            new AnomalyState<>(AnomalyType.class, AnomalyType::getMaxProgress,
+                    61, 20);
+    private final AnomalyDamageInbox damageInbox = new AnomalyDamageInbox();
+    private final EnumMap<AnomalyType, Long> nextAdd = new EnumMap<>(AnomalyType.class);
+    private final EnumMap<AnomalyType, Long> immuneUntil = new EnumMap<>(AnomalyType.class);
+    private final EnumMap<AnomalyTimer, Long> timers = new EnumMap<>(AnomalyTimer.class);
+    private boolean syncedNonEmpty;
 
     public AnomalyState<AnomalyType> state() { return state; }
-    private final AnomalyDamageInbox damageInbox = new AnomalyDamageInbox();
     public AnomalyDamageInbox damageInbox() { return damageInbox; }
 
-    // —— 进度读写 ——
-
-    /** 获取指定异常的当前进度（0 ~ maxProgress） */
     public int getProgress(AnomalyType type) {
         return state.get(type);
     }
 
-    /** 设置指定异常的进度（会被钳制到 [0, maxProgress]） */
     public void setProgress(AnomalyType type, int value) {
+        boolean wasZero = state.get(type) == 0;
         state.set(type, value);
+        if (wasZero && value > 0 && type == AnomalyType.COLLAPSE) {
+            timers.put(AnomalyTimer.COLLAPSE_NEXT, 0L);
+        }
     }
 
-    /** 是否有任意一种异常进度 > 0 */
     public boolean hasAnyAnomaly() {
         return state.hasAny();
     }
 
-    /** 指定异常进度是否 > 0 */
     public boolean hasAnomaly(AnomalyType type) {
         return getProgress(type) > 0;
     }
 
-    /** 所有异常进度清零 */
     public void clearAll() {
         state.clear();
+        nextAdd.clear();
+        immuneUntil.clear();
+        timers.clear();
     }
 
-    /**
-     * 尝试为实体增加异常进度。
-     *
-     * @param entity 目标生物
-     * @param type   异常类型
-     * @param amount 增加量（正数）
-     * @return 是否成功增加（被适应 Buff 阻挡时返回 false）
-     */
     public boolean addProgress(LivingEntity entity, AnomalyType type, int amount) {
-        if (amount <= 0) return false;
-        if (hasAdaptation(entity, type)) return false;
+        return addProgress(entity, type, amount, false);
+    }
 
-        // 叠满 → 触发
+    public boolean forceAddProgress(LivingEntity entity, AnomalyType type, int amount) {
+        return addProgress(entity, type, amount, true);
+    }
+
+    private boolean addProgress(LivingEntity entity, AnomalyType type, int amount, boolean force) {
+        if (amount <= 0 || entity.level().isClientSide()) return false;
+        if (entity instanceof Player player && (player.isCreative() || player.isSpectator())) return false;
+        long now = entity.level().getGameTime();
+        boolean wasZero = state.get(type) == 0;
+        if (!force) {
+            if (hasAdaptation(entity, type)) return false;
+            if (nextAdd.getOrDefault(type, 0L) > now) return false;
+            if (wasZero && activeTypes() >= slotCap(entity)) return false;
+        }
+        nextAdd.put(type, now + 60);
+        if (wasZero && type == AnomalyType.COLLAPSE) {
+            timers.put(AnomalyTimer.COLLAPSE_NEXT, now + 600L);
+        }
         if (state.add(type, amount)) {
             trigger(entity, type);
         }
         return true;
     }
 
-    // —— 适应检查 ——
-
-    /** 实体是否拥有对应异常的适应 Buff */
-    public boolean hasAdaptation(LivingEntity entity, AnomalyType type) {
-        return entity.hasEffect(org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects.adaptation(type));
+    private int activeTypes() {
+        int active = 0;
+        for (AnomalyType type : AnomalyType.values()) {
+            if (state.get(type) > 0) active++;
+        }
+        return active;
     }
 
-    // —— 触发逻辑 ——
+    private static int slotCap(LivingEntity entity) {
+        float size = Math.max(entity.getBbWidth(), entity.getBbHeight());
+        if (size >= 2.5F) return 4;
+        if (size >= 1.2F) return 2;
+        return 1;
+    }
 
-    /**
-     * 异常叠满触发：清零进度 → 抛事件 → 给予适应 Buff。
-     * 调用者应确保进度已达到 maxProgress。
-     */
+    public boolean hasAdaptation(LivingEntity entity, AnomalyType type) {
+        long now = entity.level().getGameTime();
+        if (immuneUntil.getOrDefault(type, 0L) > now) return true;
+        MobEffect effect = AnomalyEffects.adaptation(type);
+        return effect != null && entity.hasEffect(effect);
+    }
+
+    public void grantAdaptation(LivingEntity entity, AnomalyType type, int durationTicks) {
+        if (durationTicks <= 0) return;
+        long now = entity.level().getGameTime();
+        immuneUntil.put(type, now + durationTicks);
+        MobEffect effect = AnomalyEffects.adaptation(type);
+        if (effect != null) {
+            entity.addEffect(new MobEffectInstance(effect, durationTicks, 0, false, true, true));
+        }
+    }
+
+    public long timer(AnomalyTimer timer) {
+        return timers.getOrDefault(timer, 0L);
+    }
+
+    public void setTimer(AnomalyTimer timer, long until) {
+        if (until <= 0L) {
+            timers.remove(timer);
+        } else {
+            timers.put(timer, until);
+        }
+    }
+
+    public boolean shouldSync() {
+        return state.hasAny() || syncedNonEmpty;
+    }
+
+    public void markSynced() {
+        syncedNonEmpty = state.hasAny();
+    }
+
     public void trigger(LivingEntity entity, AnomalyType type) {
         // 先清零进度，避免触发伤害被 LivingHurtEvent 放大
         state.set(type, 0);
-
-        // 抛事件（事件监听者实现具体触发效果）
         AnomalyTriggerEvent event = new AnomalyTriggerEvent(entity, type);
         MinecraftForge.EVENT_BUS.post(event);
-
-        // 给予适应 Buff
-        entity.addEffect(new MobEffectInstance(
-                org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects.adaptation(type),
-                type.getAdaptationDurationTicks(),
-                0,  // amplifier
-                false,  // ambient
-                true,   // visible
-                true    // showIcon
-        ));
+        grantAdaptation(entity, type, type.getAdaptationDurationTicks());
     }
-
-    // —— NBT 持久化 ——
 
     @Override
     public CompoundTag serializeNBT() {
@@ -119,10 +157,27 @@ public class AnomalyCapability extends AbstractCapability<AnomalyCapability> imp
             }
         }
         tag.put("IdleTicks", idle);
+        CompoundTag next = new CompoundTag();
+        for (AnomalyType type : AnomalyType.values()) {
+            long value = nextAdd.getOrDefault(type, 0L);
+            if (value > 0L) next.putLong(type.getId(), value);
+        }
+        tag.put("NextAdd", next);
+        CompoundTag immune = new CompoundTag();
+        for (AnomalyType type : AnomalyType.values()) {
+            long value = immuneUntil.getOrDefault(type, 0L);
+            if (value > 0L) immune.putLong(type.getId(), value);
+        }
+        tag.put("Immune", immune);
+        CompoundTag timerTag = new CompoundTag();
+        for (AnomalyTimer timer : AnomalyTimer.values()) {
+            long value = timers.getOrDefault(timer, 0L);
+            if (value > 0L) timerTag.putLong(timer.name(), value);
+        }
+        tag.put("Timers", timerTag);
         return tag;
     }
 
-    /** Wire snapshot deliberately excludes persistence clocks and attacker cooldowns. */
     public CompoundTag syncData() {
         CompoundTag tag = new CompoundTag();
         for (AnomalyType type : AnomalyType.values()) {
@@ -139,6 +194,9 @@ public class AnomalyCapability extends AbstractCapability<AnomalyCapability> imp
     @Override
     public void deserializeNBT(CompoundTag nbt) {
         state.clear();
+        nextAdd.clear();
+        immuneUntil.clear();
+        timers.clear();
         CompoundTag idle = nbt.getCompound("IdleTicks");
         for (AnomalyType type : AnomalyType.values()) {
             String key = type.getId();
@@ -148,6 +206,21 @@ public class AnomalyCapability extends AbstractCapability<AnomalyCapability> imp
                     state.restore(type, p, idle.getInt(key));
                 }
             }
+        }
+        CompoundTag next = nbt.getCompound("NextAdd");
+        for (AnomalyType type : AnomalyType.values()) {
+            long value = next.getLong(type.getId());
+            if (value > 0L) nextAdd.put(type, value);
+        }
+        CompoundTag immune = nbt.getCompound("Immune");
+        for (AnomalyType type : AnomalyType.values()) {
+            long value = immune.getLong(type.getId());
+            if (value > 0L) immuneUntil.put(type, value);
+        }
+        CompoundTag timerTag = nbt.getCompound("Timers");
+        for (AnomalyTimer timer : AnomalyTimer.values()) {
+            long value = timerTag.getLong(timer.name());
+            if (value > 0L) timers.put(timer, value);
         }
     }
 }

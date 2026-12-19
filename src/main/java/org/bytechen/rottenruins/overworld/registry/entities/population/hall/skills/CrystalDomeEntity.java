@@ -15,7 +15,7 @@ import net.minecraftforge.network.NetworkHooks;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.apostle.HearthstoneEntity;
 import org.bytechen.rottenruins.utils.entity.DamageImmunity;
 import org.bytechen.rottenruins.api.anomaly.AnomalyType;
-import org.bytechen.rottenruins.platform.forge.anomaly.AnomalyDamage;
+import org.bytechen.rottenruins.gameplay.anomaly.AnomalyRuntime;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -82,7 +82,7 @@ public class CrystalDomeEntity extends Entity {
             }
             target.invulnerableTime = 0;
             target.hurt(damageSources().indirectMagic(this, owner), 1.0F + target.getMaxHealth() * 0.01F);
-            AnomalyDamage.add(target, AnomalyType.COLD, 1);
+            AnomalyRuntime.services().addProgress(target, AnomalyType.COLD, 1);
         }
         spinParticles(server, radius);
     }

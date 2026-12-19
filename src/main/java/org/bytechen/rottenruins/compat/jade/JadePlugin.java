@@ -129,10 +129,10 @@ public final class JadePlugin implements IWailaPlugin {
 
         private static String name(AnomalyType type) {
             return switch (type) {
-                case ACID -> "???";
-                case HEAT -> "???";
-                case COLLAPSE -> "????";
-                case COLD -> "???";
+                case ACID -> "酸异常";
+                case HEAT -> "热异常";
+                case COLLAPSE -> "塌缩异常";
+                case COLD -> "冷异常";
             };
         }
 

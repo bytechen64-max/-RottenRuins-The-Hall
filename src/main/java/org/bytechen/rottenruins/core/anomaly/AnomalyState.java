@@ -6,19 +6,24 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.ToIntFunction;
 
-/** Per-victim progress, decay clocks and short-lived attacker cooldowns; no game references. */
 public final class AnomalyState<K extends Enum<K>> {
-    public static final int DECAY_DELAY = 60;
-    public static final int DECAY_INTERVAL = 20;
     private final K[] types;
     private final ToIntFunction<K> maximum;
+    private final int decayDelay;
+    private final int decayInterval;
     private final Map<K, Integer> progress;
     private final Map<K, Integer> idle;
     private final Map<HitKey<K>, Long> nextHits = new HashMap<>();
 
     public AnomalyState(Class<K> type, ToIntFunction<K> maximum) {
+        this(type, maximum, 60, 20);
+    }
+
+    public AnomalyState(Class<K> type, ToIntFunction<K> maximum, int decayDelay, int decayInterval) {
         this.types = type.getEnumConstants();
         this.maximum = maximum;
+        this.decayDelay = Math.max(1, decayDelay);
+        this.decayInterval = Math.max(1, decayInterval);
         progress = new EnumMap<>(type);
         idle = new EnumMap<>(type);
     }
@@ -38,11 +43,10 @@ public final class AnomalyState<K extends Enum<K>> {
             idle.remove(type);
         } else {
             progress.put(type, clamped);
-            idle.put(type, Math.max(0, Math.min(DECAY_DELAY + DECAY_INTERVAL - 1, idleTicks)));
+            idle.put(type, Math.max(0, Math.min(decayDelay + decayInterval - 1, idleTicks)));
         }
     }
 
-    /** Returns whether the threshold was reached. Addition cannot overflow. */
     public boolean add(K type, int amount) {
         if (amount <= 0) return false;
         set(type, (int) Math.min(maximum.applyAsInt(type), (long) get(type) + amount));
@@ -54,7 +58,6 @@ public final class AnomalyState<K extends Enum<K>> {
     }
 
     public void recordHit(K type, UUID attacker, long now, int interval) {
-        // Even unthrottled attacks count once per attacker/type/tick (e.g. split damage).
         nextHits.put(new HitKey<>(type, attacker), now + Math.max(1, interval));
     }
 
@@ -63,9 +66,9 @@ public final class AnomalyState<K extends Enum<K>> {
         for (K type : types) {
             if (get(type) == 0) continue;
             int elapsed = idleTicks(type) + 1;
-            if (elapsed >= DECAY_DELAY && (elapsed - DECAY_DELAY) % DECAY_INTERVAL == 0) {
+            if (elapsed >= decayDelay && (elapsed - decayDelay) % decayInterval == 0) {
                 int remaining = get(type) - 1;
-                restore(type, remaining, DECAY_DELAY);
+                restore(type, remaining, decayDelay);
             } else {
                 idle.put(type, elapsed);
             }

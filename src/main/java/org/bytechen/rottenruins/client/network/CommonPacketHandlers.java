@@ -76,6 +76,8 @@ public final class CommonPacketHandlers {
             if (effect != null) {
                 GuiShaderManager.getInstance().addEffect(instanceId, effect);
             }
+        } else if ("collapsar_bw".equals(typeId)) {
+            org.bytechen.rottenruins.client.rend.CollapsarScreenEffect.trigger();
         }
     }
 }

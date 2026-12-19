@@ -132,6 +132,8 @@
   "command.rotten_ruins.bell.activated": "§b%2$s §7was lit by the bell §8(%1$s, §b%3$s§8/8 active)",
   "command.rotten_ruins.bell.empty": "§8%1$s's bell rang hollow §7(ring %2$s, %3$s active, cap %4$s)",
   "command.rotten_ruins.bell.reset": "§7Reset the Silent Bell of §f%1$s",
+  "death.attack.anomaly_true": "%1$s died of anomalous damage",
+  "death.attack.anomaly_true.player": "%1$s died of anomalous damage while fighting %2$s",
   "death.attack.apoptosis": "%1$s died of apoptosis",
   "death.attack.apoptosis.player": "%1$s died of apoptosis while fighting %2$s",
   "death.attack.rotten_ruins.silent_daylight_ice": "%1$s was frozen to death, teammate turn off the CDU",
