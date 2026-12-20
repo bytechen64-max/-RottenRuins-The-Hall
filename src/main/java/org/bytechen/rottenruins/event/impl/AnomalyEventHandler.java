@@ -4,14 +4,10 @@ import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.gameplay.anomaly.AnomalyEngine;
 import org.bytechen.rottenruins.gameplay.anomaly.AnomalyRuntime;
 import org.bytechen.rottenruins.gameplay.anomaly.AnomalyTimer;
-import org.bytechen.rottenruins.platform.forge.anomaly.ForgeAnomalyServices;
-import org.bytechen.rottenruins.utils.entity.SetHealthDieUnti;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingHealEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -29,7 +25,6 @@ public final class AnomalyEventHandler {
 
     @SubscribeEvent
     public static void onLivingTick(LivingEvent.LivingTickEvent event) {
-        ForgeAnomalyServices.flush(event.getEntity());
         AnomalyEngine.tick(event.getEntity());
     }
 
@@ -48,14 +43,4 @@ public final class AnomalyEventHandler {
         }
     }
 
-    // Capture first, settle after vanilla damage and every event listener have finished.
-    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
-    public static void onLivingDamage(LivingDamageEvent event) {
-        if (!SetHealthDieUnti.isNativeFallback(event.getEntity())) ForgeAnomalyServices.enqueue(event);
-    }
-
-    @SubscribeEvent
-    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) ForgeAnomalyServices.flush(event.player);
-    }
 }

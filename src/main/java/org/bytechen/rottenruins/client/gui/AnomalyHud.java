@@ -29,6 +29,7 @@ public final class AnomalyHud {
     };
     private static final int WIDTH = 28;
     private static final int HEIGHT = 7;
+    private static final int ICON_WIDTH = 6;
     private AnomalyHud() {
     }
 
@@ -50,27 +51,36 @@ public final class AnomalyHud {
         }
         int totalHeight = ORDER.length * HEIGHT + (ORDER.length - 1) * 2;
         int baseX = width / 2 - 91 - 6 - WIDTH;
-        int baseY = height - (totalHeight + (height - Math.min(height, 39)));
-        baseY = Math.max(4, baseY);
+        int baseY = Math.max(4, height - 3 - totalHeight);
         RenderSystem.enableBlend();
         for (int i = 0; i < ORDER.length; i++) {
             AnomalyType type = ORDER[i];
             float ratio = Math.min(1.0F, capability.getProgress(type) / (float) Math.max(1, type.getMaxProgress()));
             int y = baseY + i * (HEIGHT + 2);
-            if (ratio <= 0.0F) {
-                graphics.setColor(1.0F, 1.0F, 1.0F, 0.20F);
-                graphics.blit(ICONS[i], baseX, y, 0, 0, WIDTH, HEIGHT, WIDTH, HEIGHT);
-                graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-                continue;
-            }
             int filled = Math.max(1, Math.round(HEIGHT * ratio));
             float shade = 1.0F - 0.45F * ratio;
             graphics.setColor(1.0F, 1.0F, 1.0F, 0.35F);
             graphics.blit(ICONS[i], baseX, y, 0, 0, WIDTH, HEIGHT, WIDTH, HEIGHT);
-            graphics.setColor(shade, shade, shade, 1.0F);
-            graphics.blit(ICONS[i], baseX, y + (HEIGHT - filled), 0, HEIGHT - filled, WIDTH, filled, WIDTH, HEIGHT);
+            if (ratio > 0.0F) {
+                graphics.setColor(shade, shade, shade, 1.0F);
+                graphics.blit(ICONS[i], baseX, y + (HEIGHT - filled), 0, HEIGHT - filled, WIDTH, filled, WIDTH, HEIGHT);
+            }
+            graphics.setColor(1.0F, 1.0F, 1.0F, ratio > 0.0F ? 1.0F : 0.55F);
+            graphics.blit(ICONS[i], baseX, y, 0, 0, ICON_WIDTH, HEIGHT, WIDTH, HEIGHT);
             graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
         RenderSystem.disableBlend();
+    }
+
+    public static void renderIcon(GuiGraphics graphics, AnomalyType type, float x, float y, float alpha) {
+        for (int i = 0; i < ORDER.length; i++) {
+            if (ORDER[i] != type) {
+                continue;
+            }
+            graphics.setColor(1.0F, 1.0F, 1.0F, alpha);
+            graphics.blit(ICONS[i], Math.round(x), Math.round(y), 0, 0, ICON_WIDTH, HEIGHT, WIDTH, HEIGHT);
+            graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+            return;
+        }
     }
 }

@@ -12,7 +12,6 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -23,32 +22,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import org.bytechen.rottenruins.api.anomaly.AnomalyAttack;
-import org.bytechen.rottenruins.api.anomaly.AnomalyDamageSource;
 import org.bytechen.rottenruins.api.anomaly.AnomalyType;
 import org.bytechen.rottenruins.core.anomaly.AnomalyState;
 
 public final class AnomalyEngine {
     private AnomalyEngine() {}
-
-    public static void onDamage(LivingEntity victim, DamageSource source, float amount) {
-        if (victim.level().isClientSide() || !(amount > 0.0F) || !victim.isAlive()) return;
-        if (victim instanceof Player player && (player.isCreative() || player.isSpectator())) return;
-        AnomalyRuntime.Services services = AnomalyRuntime.services();
-        AnomalyAttack attack = services.attack(source);
-        if (attack == null) return;
-        AnomalyState<AnomalyType> state = services.state(victim);
-        if (state == null) throw new IllegalStateException("Living entity anomaly capability missing");
-        Entity owner = source.getEntity() != null ? source.getEntity() : source.getDirectEntity();
-        UUID attacker = source instanceof AnomalyDamageSource declared ? declared.attacker()
-                : owner == null ? null : owner.getUUID();
-        if (attacker == null) return;
-        long now = victim.level().getGameTime();
-        if (!state.canHit(attack.type(), attacker, now)) return;
-        if (services.addProgress(victim, attack.type(), attack.amount())) {
-            state.recordHit(attack.type(), attacker, now, attack.intervalTicks());
-        }
-    }
 
     public static void tick(LivingEntity entity) {
         if (entity.level().isClientSide() || !entity.isAlive()) return;

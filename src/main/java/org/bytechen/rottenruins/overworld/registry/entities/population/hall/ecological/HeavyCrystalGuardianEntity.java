@@ -25,8 +25,6 @@ import org.bytechen.rottenruins.overworld.registry.entities.population.hall.apos
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.WallCollapse;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.skills.CrystalDomeEntity;
 import org.bytechen.rottenruins.utils.entity.DamageImmunity;
-import org.bytechen.rottenruins.api.anomaly.AnomalyType;
-import org.bytechen.rottenruins.gameplay.anomaly.AnomalyRuntime;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -287,7 +285,6 @@ public class HeavyCrystalGuardianEntity extends BaseEcologicalEntity {
             }
             victim.invulnerableTime = 0;
             victim.hurt(damageSources().mobAttack(this), amount);
-            AnomalyRuntime.services().addProgress(victim, AnomalyType.COLLAPSE, 2);
         }
     }
 

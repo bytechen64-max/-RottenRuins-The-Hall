@@ -2,6 +2,7 @@ package org.bytechen.rottenruins.compat.jade;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import org.bytechen.rottenruins.HallMod;
@@ -19,6 +20,7 @@ import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaPlugin;
 import snownee.jade.api.WailaPlugin;
 import snownee.jade.api.config.IPluginConfig;
+import snownee.jade.api.ui.IElementHelper;
 import org.bytechen.rottenruins.utils.ModUtils;
 
 /**
@@ -112,13 +114,17 @@ public final class JadePlugin implements IWailaPlugin {
             if (capability == null || !capability.hasAnyAnomaly()) {
                 return;
             }
+            IElementHelper helper = tooltip.getElementHelper();
             for (AnomalyType type : new AnomalyType[]{AnomalyType.ACID, AnomalyType.HEAT, AnomalyType.COLLAPSE, AnomalyType.COLD}) {
                 int value = capability.getProgress(type);
                 if (value <= 0) {
                     continue;
                 }
                 int max = Math.max(1, type.getMaxProgress());
-                tooltip.add(Component.literal(name(type) + " " + value + "/" + max).withStyle(colour(type, value, max)));
+                tooltip.add(new AnomalyIconElement(type));
+                tooltip.append(helper.spacer(2, 0));
+                tooltip.append(helper.text(Component.literal(name(type) + " " + value + "/" + max)
+                        .withStyle(style -> style.withColor(TextColor.fromRgb(type.getColor())))));
             }
         }
 
@@ -136,16 +142,6 @@ public final class JadePlugin implements IWailaPlugin {
             };
         }
 
-        private static ChatFormatting colour(AnomalyType type, int value, int max) {
-            float ratio = Math.min(1.0F, value / (float) max);
-            if (ratio >= 0.8F) {
-                return ChatFormatting.DARK_RED;
-            }
-            if (ratio >= 0.5F) {
-                return ChatFormatting.RED;
-            }
-            return ChatFormatting.GOLD;
-        }
     }
 
 }

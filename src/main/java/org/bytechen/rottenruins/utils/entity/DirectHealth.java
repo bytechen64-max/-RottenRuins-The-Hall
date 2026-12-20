@@ -67,9 +67,6 @@ public final class DirectHealth {
         float requested = (float) Math.max(-Float.MAX_VALUE, (double) before - amount);
         HealthController.Outcome result = SetHealthDieUnti.applyDamage(target, attacker, cause, requested, true);
         float applied = HealthValues.damage(result.before(), result.after());
-        if (source != null && applied > 0.0F) {
-            org.bytechen.rottenruins.gameplay.anomaly.AnomalyEngine.onDamage(target, source, applied);
-        }
         return applied > 0.0F;
     }
 

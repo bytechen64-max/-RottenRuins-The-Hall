@@ -7,7 +7,6 @@ import org.bytechen.rottenruins.core.anomaly.AnomalyState;
 import org.bytechen.rottenruins.gameplay.anomaly.AnomalyTimer;
 import org.bytechen.rottenruins.overworld.registry.capability.base.AbstractCapability;
 import org.bytechen.rottenruins.overworld.registry.capability.base.IModCapability;
-import org.bytechen.rottenruins.platform.forge.anomaly.AnomalyDamageInbox;
 import org.bytechen.rottenruins.platform.forge.anomaly.AnomalyEffects;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.effect.MobEffect;
@@ -18,18 +17,14 @@ import net.minecraftforge.common.MinecraftForge;
 
 public class AnomalyCapability extends AbstractCapability<AnomalyCapability> implements IModCapability {
 
-    // 衰减延迟比叠加冷却多 1 tick，避免同刻衰减抵消刚叠加的进度。
     private final AnomalyState<AnomalyType> state =
-            new AnomalyState<>(AnomalyType.class, AnomalyType::getMaxProgress,
-                    61, 20);
-    private final AnomalyDamageInbox damageInbox = new AnomalyDamageInbox();
+            new AnomalyState<>(AnomalyType.class, AnomalyType::getMaxProgress);
     private final EnumMap<AnomalyType, Long> nextAdd = new EnumMap<>(AnomalyType.class);
     private final EnumMap<AnomalyType, Long> immuneUntil = new EnumMap<>(AnomalyType.class);
     private final EnumMap<AnomalyTimer, Long> timers = new EnumMap<>(AnomalyTimer.class);
     private boolean syncedNonEmpty;
 
     public AnomalyState<AnomalyType> state() { return state; }
-    public AnomalyDamageInbox damageInbox() { return damageInbox; }
 
     public int getProgress(AnomalyType type) {
         return state.get(type);
@@ -149,14 +144,6 @@ public class AnomalyCapability extends AbstractCapability<AnomalyCapability> imp
     @Override
     public CompoundTag serializeNBT() {
         CompoundTag tag = syncData();
-        CompoundTag idle = new CompoundTag();
-        for (AnomalyType type : AnomalyType.values()) {
-            int p = state.get(type);
-            if (p > 0) {
-                idle.putInt(type.getId(), state.idleTicks(type));
-            }
-        }
-        tag.put("IdleTicks", idle);
         CompoundTag next = new CompoundTag();
         for (AnomalyType type : AnomalyType.values()) {
             long value = nextAdd.getOrDefault(type, 0L);
@@ -197,14 +184,9 @@ public class AnomalyCapability extends AbstractCapability<AnomalyCapability> imp
         nextAdd.clear();
         immuneUntil.clear();
         timers.clear();
-        CompoundTag idle = nbt.getCompound("IdleTicks");
         for (AnomalyType type : AnomalyType.values()) {
-            String key = type.getId();
-            if (nbt.contains(key)) {
-                int p = nbt.getInt(key);
-                if (p > 0) {
-                    state.restore(type, p, idle.getInt(key));
-                }
+            if (nbt.contains(type.getId())) {
+                state.set(type, nbt.getInt(type.getId()));
             }
         }
         CompoundTag next = nbt.getCompound("NextAdd");

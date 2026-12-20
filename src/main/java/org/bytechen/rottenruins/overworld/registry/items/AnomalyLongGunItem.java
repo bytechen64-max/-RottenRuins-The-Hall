@@ -319,17 +319,12 @@ public class AnomalyLongGunItem extends Item implements IAutoRenderableItem {
                 ? Component.translatable("tooltip.rotten_ruins.anomaly_long_gun.ammo.empty")
                         .withStyle(ChatFormatting.DARK_GRAY)
                 : Component.translatable("tooltip.rotten_ruins.anomaly_long_gun.ammo." + type.getId())
-                        .withStyle(ammoColor(type));
+                        .withStyle(style -> style.withColor(ammoColor(type)));
         return Component.translatable("tooltip.rotten_ruins.anomaly_long_gun.chamber", label, ammo)
                 .withStyle(ChatFormatting.GRAY);
     }
 
-    private static ChatFormatting ammoColor(AnomalyType type) {
-        return switch (type) {
-            case HEAT -> ChatFormatting.GOLD;
-            case COLD -> ChatFormatting.AQUA;
-            case ACID -> ChatFormatting.GREEN;
-            case COLLAPSE -> ChatFormatting.DARK_PURPLE;
-        };
+    private static int ammoColor(AnomalyType type) {
+        return type.getColor();
     }
 }

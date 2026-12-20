@@ -2,23 +2,19 @@
 
 ## 边界与入口
 
-- `core/anomaly/AnomalyState`：纯 Java 的逐类型进度、衰减时钟（默认延迟 60 tick、之后每 20 tick，可由构造器配置）和逐攻击者节流。状态归属于受害生物，不保存实体或世界。
+- `core/anomaly/AnomalyState`：纯 Java 的逐类型进度和逐攻击者节流，进度不会自然衰减。状态归属于受害生物，不保存实体或世界。
 - `gameplay/anomaly/AnomalyTimer`：短期时间窗枚举（冷易伤、热灼烧、塌缩禁疗、塌缩周期、酸破甲），只保存类型与截止 tick。
 - `api/anomaly/AnomalyAttack`：类型、每次累积量、最小命中间隔声明；`AnomalyDamageSource` 在保留原伤害类型、位置与归因的同时携带异常声明及攻击者 UUID。
 - `content/anomaly/HallAnomalyAttacks`：具体 hall 生物与技能的默认声明。
 - `gameplay/anomaly/AnomalyEngine`：命中求值、持续效果、伤害放大与满层效果编排，状态与时间窗均通过能力读写。
 - `gameplay/anomaly/AnomalyRuntime`：平台服务契约；由 HallMod 构造时安装 `ForgeAnomalyServices`。服务在调用时解析注册表／能力，不缓存玩家、世界或服务器。
 - `overworld/registry/capability/anomaly/AnomalyCapability`：所有 `LivingEntity` 挂载的能力，持有 `AnomalyState`、`immuneUntil` 与 `AnomalyTimer`，负责 NBT、序列化、触发事件与适应 Buff；死亡 Clone 复制状态。它迁移自历史能力目录，仍保留该路径。
-- `event/impl/AnomalyEventHandler` 仅转发 Forge 事件：`LivingDamage` 入队、`LivingHurt` 调伤害放大、`LivingTick` 结算、`LivingHeal` 拦截塌缩禁疗、`PlayerTick` 末发送同步；`AnomalyTriggerEvent` 与 `AnomalyDamageFilter`（忽略异常真伤）在事件层过滤。
+- `event/impl/AnomalyEventHandler` 仅转发 Forge 事件：`LivingHurt` 调伤害放大、`LivingTick` 结算、`LivingHeal` 拦截塌缩禁疗；`AnomalyTriggerEvent` 与 `AnomalyDamageFilter`（忽略异常真伤）在事件层过滤。
 
-声明了 `AnomalyAttack` 的伤害在 `LivingDamageEvent` 的 LOWEST 阶段进入服务端暂存队列（忽略取消事件），
-在 PlayerTick END（玩家）或 LivingTick（其它生物）结算时才读取最终的取消标记与最终正伤害并累积。
-这样保留原始扣血、归因与通知顺序，也能排除后续监听者取消、完全格挡或吸收完的伤害。
-队列没有全局登记表；清空待处理事件后再执行玩法，不复制到重生玩家或存档。
-
-`DirectHealth` 等成功改血绕过伤害事件的入口，在写血后对声明了攻击来源的伤害显式通知同一玩法入口；
-回退到原版 hurt 时只走事件队列。同一攻击者／受害者／类型受 `AnomalyAttack` 的间隔去重（普通攻击为同 tick），
-另有每类型 60 tick 的累积冷却；同一骷髅的多个弹体和同一施法者的多个黑洞共享节流。
+异常的累积途径仅剩萨米使徒（`CollapsarEntity`）的攻击命中：每次命中通过
+`AnomalyRuntime.services().addProgress(victim, AnomalyType.COLLAPSE, 1)` 附加 1 点塌缩异常。
+伤害事件、`DirectHealth` 改血与异常弹体不再自动累积异常进度；`AnomalyAttack` 声明保留为异常伤害标记，
+但不再作为进度来源。另有每类型 60 tick 的累积冷却与逐攻击者节流。
 异常自身的周期性伤害与爆发使用 `rotten_ruins:anomaly_true` 伤害类型且不携带攻击声明，不会递归累积。
 
 ## 当前默认值
@@ -27,26 +23,13 @@
 超过上限的类型不可叠加。10 点满层、满层清零后发布事件再获得对应 300 tick 适应 Buff 的顺序保留；
 爆发后 200 tick 内不再获得该类型。适应只阻止对应进度增加。触发事件可取消，取消可阻止默认爆发，清零与适应仍执行。
 
-| 生物／招式 | 异常 | 每次累积 | 最小间隔 |
+| 来源 | 异常 | 每次累积 | 最小间隔 |
 | --- | --- | ---: | ---: |
-| InfPlayer 普通攻击 | 热 | 1 | 同 tick 去重 |
-| InfPlayer 剑气倍伤 | 热 | 2 | 20 tick |
-| InfPlayer 坍缩爆发 | 冷 | 2 | 20 tick |
-| InfEnderman | 冷 | 1 | 同 tick 去重 |
-| 普通骷髅弹体爆炸 | 冷 | 2 | 20 tick |
-| ghost 弹体接触 | 冷 | 1 | 20 tick |
-| 斥候、追踪者、异常鱿鱼 | 纳酸 | 1 | 同 tick 去重 |
-| 巨碑、壁垒 | 冷 | 2 | 20 tick |
-| 碎骨者、重磅本体／炸弹／死亡爆炸 | 热 | 2 | 20 tick |
-| 缠绕柱持续吸取 | 纳酸 | 1 | 20 tick |
-| Hearthstone 坍缩攻击 | 热 | 2 | 20 tick |
-| Collapsar 斩击 | 冷 | 2 | 20 tick |
-| 黑洞持续伤害 | 冷 | 1 | 20 tick |
-| 陨石持续范围伤害／陨石事件爆炸 | 热 | 1／2 | 20 tick |
+| 萨米使徒攻击命中 | 塌缩 | 1 | 每类型 60 tick 累积冷却 |
 
-每种异常独立计时：能力侧连续 61 tick（3 秒叠加冷却 + 1 tick，避免同刻衰减抵消）没有成功增加进度时首次减少 1 点，之后每 20 tick 减少 1 点；
-再次增加只重置该类型的衰减计时。命令 set 同样重置计时，set 到 10 仍只设置而不触发。
-进度与衰减时钟在死亡 Clone 中继续复制；短期攻击者节流与待处理命中不复制。
+其它 hall 生物与玩家武器的攻击不再附加异常；`/anomaly` 调试命令仍可手动设置进度。
+异常进度不会自然消退，死亡 Clone 继续复制进度；短期攻击者节流不复制（不保存衰减时钟）。
+命令 set 只设置进度而不触发爆发，set 到 10 仍只设置而不触发。
 
 常态周期效果每 20 tick 结算一次：热造成 `max(0.5, 0.25% 最大生命)` 真伤并点燃；冷造成 `max(1, 0.2% 最大生命)` 真伤、缓慢与冻伤，并在水中／雨中／气泡中或雪地上减速；纳酸造成 `max(0.5, 0.15% 最大生命)` 真伤、虚弱，并腐蚀护甲（玩家随机一件护甲快速耗损，生物永久降低护甲值）；塌缩每 600 tick 造成 `max(1.5, 2.5% 最大生命)` 真伤并造成虚空伤害，同时骸物造成的伤害翻倍且禁疗（时间窗）。存在热异常时火焰／岩浆伤害 ×1.3（异常自身的 `on_fire` 不计）；冷易伤窗口内雨中／水中伤害 ×1.5。
 
@@ -86,16 +69,16 @@ ghost 到期丢弃或被 kill 时，在服务端 remove 入口、实体尚未移
 
 ## 存档、同步与验证
 
-异常存档在能力 NBT 中保留 `heat/cold/acid/collapse` 顶层进度，并额外写 `IdleTicks` 衰减时钟、`NextAdd`（累积冷却）、`ImmuneUntil`（爆发免疫截止 tick）和 `Timers`（短期时间窗截止 tick）；玩家死亡 Clone 整体复制这些状态，构建新的 `AnomalyState` 与持久化字段映射。
+异常存档在能力 NBT 中保留 `heat/cold/acid/collapse` 顶层进度，并额外写 `NextAdd`（累积冷却）、`ImmuneUntil`（爆发免疫截止 tick）和 `Timers`（短期时间窗截止 tick）；玩家死亡 Clone 整体复制这些状态，构建新的 `AnomalyState` 与持久化字段映射。
 S2C 的 `syncData`／`applySyncData` 仍只传进度，与持久化字段分开；包 ID、方向和 int+NBT 布局不变。所有生物每 20 tick 同步给追踪客户端一次，玩家同时同步给本人，供 HUD/Jade 读取。
 弹体存档增加 `Ghost`，沿用 `Life`、OwnerUUID、TargetUUID；黑洞保存用于异常节流的 `AnomalyAttacker` UUID，不持有施法者对象。
 主网络协议为 5，要求双方使用包含 ghost 与萨米使徒动作同步字段的同版模组。
 
-`tools/tests/AnomalyStateTest.java` 是纯 JDK 回归用例，覆盖衰减边界、续击重置、类型隔离、
-保存后恢复、溢出、逐来源节流、同 tick 去重和独立骷髅发射循环，不运行 Minecraft。
+`tools/tests/AnomalyStateTest.java` 是纯 JDK 回归用例，覆盖进度不自然衰减、保存后恢复、
+溢出、逐来源节流、同 tick 去重和独立骷髅发射循环，不运行 Minecraft。
 常规构建继续执行全部既有架构检查与空 classpath 核心编译，没有放宽门禁或重建耦合清单。
 
-实机／视觉仍由用户验收：对照不同 hall 攻击累积、盾牌与吸收排除、适应与衰减、死亡／重进存档，
+实机／视觉仍由用户验收：对照萨米使徒命中附加塌缩异常、进度不自然衰减、盾牌与吸收排除、适应、死亡／重进存档，
 并检查骷髅第 6 发的半透明贴图、穿墙追踪、连续接触伤害、100 tick 消失时喷射粒子和普通弹体爆炸。
 
 ## 异常长铳（玩家武器）
@@ -103,8 +86,8 @@ S2C 的 `syncData`／`applySyncData` 仍只传进度，与持久化字段分开�
 ### 分层与入口
 
 - `core/anomaly/AnomalyMagazine`：双弹槽的装填／取弹顺序（槽 0 先于槽 1），不可变快照，不引用游戏类型。
-- `gameplay/anomaly/AnomalyGunImpact`：一发命中的异常结算，构造 `AnomalyDamageSource` 并统一走
-  `AnomalyEventHandler/ForgeEventHelpers 入队 → Flush → AnomalyEngine → AnomalyCapability` 链路，对玩家与生物一致。
+- `gameplay/anomaly/AnomalyGunImpact`：一发命中的异常伤害结算，构造 `AnomalyDamageSource`
+  并走统一的异常伤害类型；不再累积异常进度，对玩家与生物一致。
 - `content/anomaly/AnomalyLongGunProjectile`：弹丸实体，无重力、2.6 格/tick、40 tick 自灭，
   同步一个 byte 的弹药类型。
 - `overworld/registry/items/AnomalyLongGunItem`：物品本身只声明参数与读写 ItemStack NBT，不保存玩家状态。
@@ -122,7 +105,7 @@ S2C 的 `syncData`／`applySyncData` 仍只传进度，与持久化字段分开�
 
 右键（副手持 `heat/cold/acid_anomaly_extract`）装入第一个空槽并消耗 1 个，允许两槽混装；
 左键按「A → B」顺序发射并扣掉该槽。左键与右键分别有 10 / 8 tick 冷却（走原版 `ItemCooldowns`）。
-单发基础伤害 6，每次命中累积 2 点对应异常，同一攻击者／目标／类型间隔 10 tick。
+单发基础伤害 6，命中不再累积异常进度。
 
 ### 资源与验证
 
@@ -132,5 +115,5 @@ Blockbench 的 `1.21.110` 需改写为 `1.21.20`）、`animations/anomaly_long_g
 `models/item/anomaly_long_gun.json`（手写模型，已在 `ItemGenData` 白名单内）。
 
 构建层验证：`checkArchitectureDependencies`、核心空 classpath 编译与 `build -x test` 全部通过。
-实机／视觉仍由用户验收：装填混装、两组骨骼显隐切换、左键发射与命中三系异常、两种冷却、
+实机／视觉仍由用户验收：装填混装、两组骨骼显隐切换、左键发射与命中伤害、两种冷却、
 第三人称的 `attack` / `reload` 动画以及弹丸飞行与命中粒子。

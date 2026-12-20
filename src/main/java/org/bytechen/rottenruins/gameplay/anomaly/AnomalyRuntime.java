@@ -3,7 +3,6 @@ package org.bytechen.rottenruins.gameplay.anomaly;
 import java.util.Objects;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
-import org.bytechen.rottenruins.api.anomaly.AnomalyAttack;
 import org.bytechen.rottenruins.api.anomaly.AnomalyType;
 import org.bytechen.rottenruins.core.anomaly.AnomalyState;
 
@@ -11,7 +10,6 @@ public final class AnomalyRuntime {
     public interface Services {
         AnomalyState<AnomalyType> state(LivingEntity entity);
         boolean addProgress(LivingEntity entity, AnomalyType type, int amount);
-        AnomalyAttack attack(DamageSource source);
         long timer(LivingEntity entity, AnomalyTimer timer);
         void setTimer(LivingEntity entity, AnomalyTimer timer, long until);
         boolean isTrueAnomalyDamage(DamageSource source);

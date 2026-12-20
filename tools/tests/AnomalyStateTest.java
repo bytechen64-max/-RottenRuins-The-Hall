@@ -9,27 +9,13 @@ public final class AnomalyStateTest {
     public static void main(String[] args) {
         AnomalyState<Kind> state = new AnomalyState<>(Kind.class, type -> 10);
         check(!state.add(Kind.HEAT, 3), "partial build-up");
-        for (int i = 1; i < 60; i++) state.tick(i);
-        check(state.get(Kind.HEAT) == 3, "no decay before three seconds");
-        state.tick(60);
-        check(state.get(Kind.HEAT) == 2, "first decay at three seconds");
-        for (int i = 61; i < 80; i++) state.tick(i);
-        check(state.get(Kind.HEAT) == 2, "subsequent decay waits a second");
-        state.tick(80);
-        check(state.get(Kind.HEAT) == 1, "one point each subsequent second");
-        state.add(Kind.HEAT, 1);
         state.set(Kind.COLD, 2);
-        for (int i = 81; i < 120; i++) state.tick(i);
-        state.add(Kind.HEAT, 1);
-        for (int i = 120; i <= 140; i++) state.tick(i);
-        check(state.get(Kind.HEAT) == 3, "new hit resets only its type's decay clock");
-        check(state.get(Kind.COLD) == 1, "other type keeps decaying");
-        int savedProgress = state.get(Kind.COLD);
-        int savedIdle = state.idleTicks(Kind.COLD);
+        for (int i = 1; i <= 400; i++) state.tick(i);
+        check(state.get(Kind.HEAT) == 3 && state.get(Kind.COLD) == 2, "progress never decays");
         AnomalyState<Kind> restored = new AnomalyState<>(Kind.class, type -> 10);
-        restored.restore(Kind.COLD, savedProgress, savedIdle);
-        for (int i = 141; i <= 160; i++) restored.tick(i);
-        check(restored.get(Kind.COLD) == 0 && !restored.hasAny(), "saved decay resumes to zero");
+        restored.set(Kind.COLD, state.get(Kind.COLD));
+        for (int i = 401; i <= 500; i++) restored.tick(i);
+        check(restored.get(Kind.COLD) == 2 && restored.hasAny(), "saved progress persists after restore");
         check(state.add(Kind.ACID, Integer.MAX_VALUE), "large additions saturate at threshold");
         check(state.get(Kind.ACID) == 10, "saturated progress");
         state.set(Kind.ACID, -5);
@@ -59,7 +45,7 @@ public final class AnomalyStateTest {
         check(!other.nextIsGhost(), "skeletons have independent shot sequences");
         shots.restore(Integer.MAX_VALUE);
         check(shots.nextIsGhost(), "invalid saved counter bounded");
-        System.out.println("PASS: anomaly decay, save/restore, overflow, per-source throttles and skeleton shot cycles");
+        System.out.println("PASS: anomaly persistence, save/restore, overflow, per-source throttles and skeleton shot cycles");
     }
 
     private static void check(boolean condition, String message) {

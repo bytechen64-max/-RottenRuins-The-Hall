@@ -291,6 +291,9 @@ client-forge | client/tooltip/TooltipStyleHook.java -> net.minecraftforge.eventb
 common-client | HallMod.java -> org.bytechen.rottenruins.client.cosmic.CosmicClient
 common-client | HallMod.java -> org.bytechen.rottenruins.client.mask.MaskLayerClient
 common-client | compat/jade/JadePlugin.java -> org.bytechen.rottenruins.client.gui.CustomEffectHudRenderer
+# 可选 Jade 集成的异常图标元素：仅作为客户端 tooltip 渲染入口调用 AnomalyHud。
+common-client | compat/jade/AnomalyIconElement.java -> net.minecraft.client.gui.GuiGraphics
+common-client | compat/jade/AnomalyIconElement.java -> org.bytechen.rottenruins.client.gui.AnomalyHud
 common-client | datagen/gen/BlockStateData.java -> net.minecraftforge.client.model.generators.BlockStateProvider
 common-client | datagen/gen/BlockStateData.java -> net.minecraftforge.client.model.generators.ConfiguredModel
 common-client | datagen/gen/BlockStateData.java -> net.minecraftforge.client.model.generators.ModelFile

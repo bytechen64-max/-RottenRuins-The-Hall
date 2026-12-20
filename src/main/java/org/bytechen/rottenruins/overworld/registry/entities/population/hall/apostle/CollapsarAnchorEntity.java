@@ -53,6 +53,8 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
     private static final int GIANT_LANDED_LIFETIME = 20;
     private static final EntityDataAccessor<Boolean> DATA_GIANT =
             SynchedEntityData.defineId(CollapsarAnchorEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Long> DATA_GIANT_TARGET_Y =
+            SynchedEntityData.defineId(CollapsarAnchorEntity.class, EntityDataSerializers.LONG);
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
@@ -60,9 +62,6 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
     private UUID ownerId;
     private boolean landed;
     private int landedTicks;
-    @Nullable
-    private Vec3 giantTarget;
-    private double giantStartY;
 
     public CollapsarAnchorEntity(EntityType<? extends CollapsarAnchorEntity> type, Level level) {
         super(type, level);
@@ -90,9 +89,8 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
                 org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry.COLLAPSAR_ANCHOR.get(), level);
         anchor.ownerId = owner.getUUID();
         anchor.entityData.set(DATA_GIANT, true);
-        anchor.giantTarget = target;
-        anchor.giantStartY = target.y + GIANT_HEIGHT;
-        anchor.moveTo(target.x, anchor.giantStartY, target.z, owner.getYRot(), 0.0F);
+        anchor.entityData.set(DATA_GIANT_TARGET_Y, Double.doubleToLongBits(target.y));
+        anchor.moveTo(target.x, target.y + GIANT_HEIGHT, target.z, owner.getYRot(), 0.0F);
         level.addFreshEntity(anchor);
         anchor.triggerAnim("anchor_controller", "a1");
         return anchor;
@@ -111,6 +109,9 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
     public void tick() {
         super.tick();
         if (this.level().isClientSide()) {
+            if (this.isGiant()) {
+                this.setPos(this.getX(), this.giantY(0.0D), this.getZ());
+            }
             return;
         }
         if (this.isGiant()) {
@@ -152,10 +153,8 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
             }
             return;
         }
-        Vec3 target = this.giantTarget != null ? this.giantTarget : this.position();
-        int t = Math.min(this.tickCount, GIANT_FALL_TICKS);
-        double y = Mth.lerp((double) t / GIANT_FALL_TICKS, this.giantStartY, target.y);
-        this.setPos(target.x, y, target.z);
+        double t = Math.min(this.tickCount, GIANT_FALL_TICKS);
+        this.setPos(this.getX(), this.giantY(0.0D), this.getZ());
         if (this.level() instanceof ServerLevel server) {
             double radius = 1.0D + 3.0D * (1.0D - (double) t / GIANT_FALL_TICKS);
             server.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY() + 4.0D, this.getZ(),
@@ -166,6 +165,18 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
         if (this.tickCount >= GIANT_FALL_TICKS) {
             this.land();
         }
+    }
+
+    private double giantY(double partialTick) {
+        double targetY = Double.longBitsToDouble(this.entityData.get(DATA_GIANT_TARGET_Y));
+        double t = Math.min(this.tickCount + partialTick, GIANT_FALL_TICKS);
+        return Mth.lerp(t / GIANT_FALL_TICKS, targetY + GIANT_HEIGHT, targetY);
+    }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yaw, float pitch, int lerpSteps, boolean teleport) {
+        if (this.isGiant()) return;
+        super.lerpTo(x, y, z, yaw, pitch, lerpSteps, teleport);
     }
 
     private void dissolveGiant() {
@@ -232,6 +243,7 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
     @Override
     public void defineSynchedData() {
         this.entityData.define(DATA_GIANT, false);
+        this.entityData.define(DATA_GIANT_TARGET_Y, 0L);
     }
 
     @Override

@@ -130,10 +130,10 @@ public final class AnomalyCommand {
 
     private static String typeName(AnomalyType type) {
         return switch (type) {
-            case HEAT -> "§c热异常";
-            case COLD -> "§b冷异常";
+            case HEAT -> "§d热异常";
+            case COLD -> "§9冷异常";
             case ACID -> "§a酸异常";
-            case COLLAPSE -> "§d塌缩异常";
+            case COLLAPSE -> "§6塌缩异常";
         };
     }
 

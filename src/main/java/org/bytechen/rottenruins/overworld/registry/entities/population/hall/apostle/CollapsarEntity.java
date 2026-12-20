@@ -46,7 +46,6 @@ import org.bytechen.rottenruins.gameplay.anomaly.AnomalyRuntime;
 import org.bytechen.rottenruins.network.NetworkHelper;
 import org.bytechen.rottenruins.network.s2c.EffectSyncPacket;
 import org.bytechen.rottenruins.overworld.difficulty.DifficultyScaleProfile;
-import org.bytechen.rottenruins.overworld.difficulty.HallDifficulty;
 import org.bytechen.rottenruins.overworld.difficulty.HallDifficultyEventHandler;
 import org.bytechen.rottenruins.overworld.registry.entities.base.AbstractRottenEntity;
 import org.bytechen.rottenruins.overworld.registry.entities.base.RottenFaction;
@@ -80,7 +79,6 @@ import java.util.function.Consumer;
  *   <li>两阶段：一阶段血量清空后升空 5 格、2.25s–5s 回满、无敌且不可移动，7s 后落地进入二阶段（护甲 8、伤害 +20%）；</li>
  *   <li>异常弧：出生 2 层、启动后 +2 层，护盾 = 层数 × 最大生命 40%，只有损伤伤害能削盾；</li>
  *   <li>45 秒启动：启动后伤害按难度 +10%/系数，回血 +20%，攻击附加损伤；</li>
- *   <li>二阶段阵亡：倒地 4 秒后展开 15 格死亡力场 30 秒，期间击杀她的生物一死就复活；</li>
  *   <li>三套普攻 + 三套技能，技能 1/2 各 45 秒一次，普攻间隔 0.8 秒；</li>
  *   <li>距离过远时用「收窄拉长 → 消失 → 闪现 → 展开」的瞬移回到目标附近。</li>
  * </ul>
@@ -128,6 +126,11 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     private static final int SKILL_THREE_COOLDOWN = 240;
     private static final int SKILL_FOUR_COOLDOWN = 300;
     private static final int SKILL_FIVE_COOLDOWN = 400;
+    private static final int COOLDOWN_HOLE = 0;
+    private static final int COOLDOWN_ANCHOR = 1;
+    private static final int COOLDOWN_SLASH = 2;
+    private static final int COOLDOWN_FOUR = 3;
+    private static final int COOLDOWN_FIVE = 4;
     /** 出生后的"启动"倒计时：45 秒，期间只普攻、不放技能 */
     private static final int ACTIVATION_TICKS = 900;
 
@@ -242,18 +245,12 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     private float actionYaw;
     /** 我们自己维护的朝向基准（见 updateFacing）：不被 MoveControl 的寻路朝向污染。 */
     private float facingYaw;
-    private int skillOneCooldown;
-    private int skillTwoCooldown;
-    private int skillThreeCooldown;
-    private int skillFourCooldown;
-    private int skillFiveCooldown;
-    private boolean activated;
+    private final int[] skillCooldowns = new int[5];
     private int activationTicks = ACTIVATION_TICKS;
     private boolean arcsGranted;
 
     private int holeTicks;
     private Vec3 holePos;
-    private int blackHoleHumTicks;
 
     private int deathFieldTicks;
     private boolean deathFieldUsed;
@@ -274,11 +271,7 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     /** 原版 boss 血条（客户端拿到的是 {@code LerpingBossEvent}）。 */
     private final ServerBossEvent bossEvent = new ServerBossEvent(
             this.getDisplayName(), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
-    private float lastBossProgress = 1.0F;
 
-    protected List list = List.of(new ResourceLocation[]{HallDifficulty.EASY, HallDifficulty.NORMAL,
-            HallDifficulty.HARD, HallDifficulty.INCOMPREHENSIBLE});
-    protected float bases = 0;
     private float healc = 0;
 
     public CollapsarEntity(EntityType<? extends Monster> entityType, Level level,
@@ -299,20 +292,6 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         // 结果就是玩家只看到变红/爆体、死亡力场从来没起来过。
         this.setFakeDeathEnabled(false);
         this.facingYaw = this.getYRot();
-        for (Object re : list) {
-            if (re == HallDifficulty.EASY) {
-                bases = 0.5f;
-            }
-            if (re == HallDifficulty.NORMAL) {
-                bases = 1f;
-            }
-            if (re == HallDifficulty.HARD) {
-                bases = 1.5f;
-            }
-            if (re == HallDifficulty.INCOMPREHENSIBLE) {
-                bases = 2f;
-            }
-        }
     }
 
     /** 资源绑定：geo / png / animation 三个文件名都是 collapsar。 */
@@ -386,7 +365,6 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     /** 同一控制器混合走路、待机与出招；出招帧跟随服务端的战斗时钟。 */
     private static final class CollapsarAnimationController extends AnimationController<CollapsarEntity> {
         private Action action = Action.NONE;
-        private long actionStart;
         private double actionTime;
 
         private CollapsarAnimationController(CollapsarEntity entity) {
@@ -402,9 +380,8 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
             Action current = this.animatable.syncedAction();
             this.actionTime = Math.max(0.0D,
                     (this.animatable.level().getGameTime() - start) + state.getPartialTick());
-            if (current != this.action || (current != Action.NONE && start != this.actionStart)) {
+            if (current != this.action) {
                 this.action = current;
-                this.actionStart = start;
                 if (current != Action.NONE) {
                     this.forceAnimationReset();
                 }
@@ -506,8 +483,8 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         if (count < getHealth()) {
             float target = Math.max(0.0F, count);
             float da = getHealth() - target;
-            // 受伤即回血：本次伤害的 50%，不会盖过伤害
-            healc = da * 0.5F;
+            // 受击回血：本次伤害的 20% + 最大生命的 0.1%
+            healc = da * 0.2F + getMaxHealth() * 0.001F;
             if (this.invulnerableTime > 10) return;
             super.setHealth(target);
         }
@@ -555,7 +532,6 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     public void addAdditionalSaveData(CompoundTag nbt) {
         super.addAdditionalSaveData(nbt);
         nbt.putInt("HallPhase", this.phase);
-        nbt.putBoolean("HallActivated", this.activated);
         nbt.putInt("HallActivationTicks", this.activationTicks);
         nbt.putInt("HallAttackCount", this.attackCount);
         nbt.putBoolean("HallDeathFieldUsed", this.deathFieldUsed);
@@ -566,7 +542,6 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     public void readAdditionalSaveData(CompoundTag nbt) {
         super.readAdditionalSaveData(nbt);
         this.phase = Math.max(1, nbt.getInt("HallPhase"));
-        this.activated = nbt.getBoolean("HallActivated");
         this.activationTicks = nbt.getInt("HallActivationTicks");
         this.attackCount = nbt.getInt("HallAttackCount");
         this.deathFieldUsed = nbt.getBoolean("HallDeathFieldUsed");
@@ -746,9 +721,9 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
                     && this.level() instanceof ServerLevel server) {
                 float spread = 0.2F + 0.5F * (elapsed - WARP_OUT_TICKS - WARP_HOLD_TICKS) / WARP_IN_TICKS;
                 server.sendParticles(ParticleTypes.WHITE_ASH, this.getX(), this.getY() + 1.0D, this.getZ(),
-                        12, spread, spread * 1.6F, spread, 0.02D);
+                        6, spread, spread * 1.6F, spread, 0.02D);
                 server.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.0D, this.getZ(),
-                        4, spread * 0.6F, spread, spread * 0.6F, 0.01D);
+                        2, spread * 0.6F, spread, spread * 0.6F, 0.01D);
             }
             if (this.warpTicks == 0) {
                 this.warpDestination = null;
@@ -766,9 +741,9 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         this.warpTrailTicks--;
         if (!(this.level() instanceof ServerLevel server)) return;
         Vec3 p = this.warpTrailPos;
-        server.sendParticles(ParticleTypes.WHITE_ASH, p.x, p.y + 1.1D, p.z, 12, 0.7D, 1.3D, 0.7D, 0.02D);
+        server.sendParticles(ParticleTypes.WHITE_ASH, p.x, p.y + 1.1D, p.z, 6, 0.7D, 1.3D, 0.7D, 0.02D);
         if (this.warpTrailTicks % 4 == 0) {
-            server.sendParticles(ParticleTypes.END_ROD, p.x, p.y + 1.3D, p.z, 6, 0.5D, 1.0D, 0.5D, 0.01D);
+            server.sendParticles(ParticleTypes.END_ROD, p.x, p.y + 1.3D, p.z, 3, 0.5D, 1.0D, 0.5D, 0.01D);
         }
     }
 
@@ -776,11 +751,11 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     private void warpBurst(Vec3 pos, float volume) {
         if (!(this.level() instanceof ServerLevel server)) return;
         server.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y + 1.2D, pos.z,
-                50, 0.7D, 1.3D, 0.7D, 0.06D);
+                25, 0.7D, 1.3D, 0.7D, 0.06D);
         server.sendParticles(ParticleTypes.WHITE_ASH, pos.x, pos.y + 1.2D, pos.z,
-                80, 0.9D, 1.4D, 0.9D, 0.04D);
+                40, 0.9D, 1.4D, 0.9D, 0.04D);
         server.sendParticles(ParticleTypes.CLOUD, pos.x, pos.y + 1.0D, pos.z,
-                20, 0.6D, 0.9D, 0.6D, 0.05D);
+                10, 0.6D, 0.9D, 0.6D, 0.05D);
         server.playSound(null, pos.x, pos.y, pos.z, SoundEvents.ENDERMAN_TELEPORT,
                 SoundSource.HOSTILE, volume, 0.6F);
     }
@@ -963,10 +938,7 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
             armor.setBaseValue(ARMOR_PHASE_TWO);
         }
         // update.txt 第 6 条：二阶段时如果还没启动，直接启动
-        if (!this.activated) {
-            this.activationTicks = 0;
-            activate();
-        }
+        if (this.activationTicks > 0) activate();
     }
 
     // ==================== 被动 ====================
@@ -978,15 +950,15 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
                 activate();
             }
         }
-        if (this.tickCount % 20 == 0 && this.deathFieldTicks <= 0 && this.phaseTicks <= 0
+        if (this.tickCount % 60 == 0 && this.deathFieldTicks <= 0 && this.phaseTicks <= 0
                 && this.getHealth() > 0.0F && this.isAlive()) {
             float max = this.getMaxHealth();
-            // update（2026-12-13）：自然回血从每秒 2% 收到每秒 0.5%
-            float regen = max * 0.005F;
+            // 自然回血：每 3 秒回复 0.1% 最大生命值
+            float regen = max * 0.001F;
             if (this.getHealth() < max * 0.4F) {
                 regen *= 1.2F;
             }
-            if (this.activated) {
+            if (this.activationTicks <= 0) {
                 regen *= 1.2F;
             }
             this.setHealth(Math.min(max, this.getHealth() + regen));
@@ -995,8 +967,7 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
 
     /** 「启动」：45 秒后常态期结束，伤害/回血/损伤全部拉起来。 */
     private void activate() {
-        if (this.activated) return;
-        this.activated = true;
+        this.activationTicks = 0;
         AnomalyArc.grant(this, ARCS_ON_ACTIVATE);
         ApostleSounds.finisherStormPulse(this.level(), this.position(), 1.0F);
     }
@@ -1006,7 +977,7 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         if (this.phase == 2) {
             scale *= 1.2F;
         }
-        if (this.activated) {
+        if (this.activationTicks <= 0) {
             int tier = DifficultyScaleProfile.tierOf(HallDifficultyEventHandler.getCurrentDifficulty()).ordinal();
             scale *= 1.0F + 0.1F * (tier + 1);
         }
@@ -1038,28 +1009,29 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         if (distance > 30.0D * 30.0D) return;   // 太远：交给瞬移，不在原地空放技能
 
         // update.txt 第 6 条：出生 45 秒内不放技能，只普攻
-        if (this.activated && this.skillOneCooldown <= 0 && distance < 20.0D * 20.0D) {
-            this.skillOneCooldown = SKILL_ONE_COOLDOWN;
+        if (this.activationTicks <= 0 && this.skillCooldowns[COOLDOWN_HOLE] <= 0 && distance < 20.0D * 20.0D) {
+            this.skillCooldowns[COOLDOWN_HOLE] = SKILL_ONE_COOLDOWN;
             startAction(Action.BLACK_HOLE);
             return;
         }
-        if (this.activated && this.skillTwoCooldown <= 0 && this.anchorLink == null && distance < 20.0D * 20.0D) {
-            this.skillTwoCooldown = SKILL_TWO_COOLDOWN;
+        if (this.activationTicks <= 0 && this.skillCooldowns[COOLDOWN_ANCHOR] <= 0 && this.anchorLink == null
+                && distance < 20.0D * 20.0D) {
+            this.skillCooldowns[COOLDOWN_ANCHOR] = SKILL_TWO_COOLDOWN;
             startAction(Action.THROW_ANCHOR);
             return;
         }
-        if (this.activated && this.skillThreeCooldown <= 0 && distance < 9.0D * 9.0D) {
-            this.skillThreeCooldown = SKILL_THREE_COOLDOWN;
+        if (this.activationTicks <= 0 && this.skillCooldowns[COOLDOWN_SLASH] <= 0 && distance < 9.0D * 9.0D) {
+            this.skillCooldowns[COOLDOWN_SLASH] = SKILL_THREE_COOLDOWN;
             startAction(Action.SLASH);
             return;
         }
-        if (this.activated && this.skillFourCooldown <= 0 && distance < 20.0D * 20.0D) {
-            this.skillFourCooldown = SKILL_FOUR_COOLDOWN;
+        if (this.activationTicks <= 0 && this.skillCooldowns[COOLDOWN_FOUR] <= 0 && distance < 20.0D * 20.0D) {
+            this.skillCooldowns[COOLDOWN_FOUR] = SKILL_FOUR_COOLDOWN;
             startAction(Action.SKILL_4);
             return;
         }
-        if (this.activated && this.skillFiveCooldown <= 0 && distance < 30.0D * 30.0D) {
-            this.skillFiveCooldown = SKILL_FIVE_COOLDOWN;
+        if (this.activationTicks <= 0 && this.skillCooldowns[COOLDOWN_FIVE] <= 0 && distance < 30.0D * 30.0D) {
+            this.skillCooldowns[COOLDOWN_FIVE] = SKILL_FIVE_COOLDOWN;
             startAction(Action.SKILL_5);
             return;
         }
@@ -1377,7 +1349,6 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
             if (victim.isAlive()) {
                 SetHealthDeath.apply(victim, damage * 0.5F, this.skillDamageSource());
             }
-            AnomalyRuntime.services().addProgress(victim, AnomalyType.COLLAPSE, 2);
         }
         if (this.level() instanceof ServerLevel server) {
             server.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 0.5D, this.getZ(),
@@ -1481,8 +1452,7 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         }
         victim.invulnerableTime = 0;
         victim.hurt(this.damageSources().mobAttack(this), baseDamage * hitScale());
-        AnomalyRuntime.services().addProgress(victim, AnomalyType.COLLAPSE,
-                (percentHealth ? 1 : 2) + (this.activated ? 1 : 0));
+        AnomalyRuntime.services().addProgress(victim, AnomalyType.COLLAPSE, 1);
         if (insideHole(victim)) {
             victim.invulnerableTime = 0;
             victim.hurt(this.skillDamageSource(), baseDamage * hitScale());
@@ -1632,13 +1602,15 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
         BlackHoleEntity.spawnSkill(server, this.holePos, HOLE_TICKS,
                         HOLE_VISUAL_RADIUS, HOLE_GRAVITY_RADIUS, HOLE_KILL_RADIUS, 3.0F, HOLE_TICKS)
                 .setAnomalyAttacker(getUUID());
-        this.blackHoleHumTicks = HOLE_TICKS;
         ApostleSounds.blackHoleOpen(server, this.holePos);
     }
 
     private void tickHole() {
         if (this.holeTicks <= 0 || this.holePos == null) {
             return;
+        }
+        if (this.holeTicks % 20 == 0) {
+            ApostleSounds.blackHoleHum(this.level(), this.holePos, this.holeTicks);
         }
         this.holeTicks--;
         if (this.holeTicks % 10 == 0 && this.level() instanceof ServerLevel server) {
@@ -1651,21 +1623,12 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     private void clearHole() {
         this.holeTicks = 0;
         this.holePos = null;
-        this.blackHoleHumTicks = 0;
     }
 
     private void tickSkillCooldowns() {
-        if (this.blackHoleHumTicks > 0) {
-            if (this.blackHoleHumTicks % 20 == 0 && this.holePos != null) {
-                ApostleSounds.blackHoleHum(this.level(), this.holePos, this.blackHoleHumTicks);
-            }
-            this.blackHoleHumTicks--;
+        for (int i = 0; i < this.skillCooldowns.length; i++) {
+            if (this.skillCooldowns[i] > 0) this.skillCooldowns[i]--;
         }
-        if (this.skillOneCooldown > 0) this.skillOneCooldown--;
-        if (this.skillTwoCooldown > 0) this.skillTwoCooldown--;
-        if (this.skillThreeCooldown > 0) this.skillThreeCooldown--;
-        if (this.skillFourCooldown > 0) this.skillFourCooldown--;
-        if (this.skillFiveCooldown > 0) this.skillFiveCooldown--;
     }
 
     // ==================== 工具 ====================
@@ -1689,8 +1652,7 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
     private void tickBossEvent() {
         float max = this.getMaxHealth();
         float progress = max <= 0.0F ? 0.0F : Mth.clamp(this.getHealth() / max, 0.0F, 1.0F);
-        if (progress != this.lastBossProgress) {
-            this.lastBossProgress = progress;
+        if (progress != this.bossEvent.getProgress()) {
             this.bossEvent.setProgress(progress);
         }
     }
@@ -1759,19 +1721,18 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
          * <b>横切</b>过去，永远到不了玩家身边；改成沿"本体 → 玩家"的直线一段段逼近就不会。</p>
          */
         private static final double PURSUIT_STEP = 1.2D;
-        /** 玩家贴到这么近（格）就后撤到两格 */
-        private static final double BACK_OFF = 2.0D;
         /** 追击上限（格）：再远就不管了，交给索敌自己丢目标 */
         private static final double CHASE_SQR = 48.0D * 48.0D;
-        /** 绕行角步（弧度/次重算） */
-        private static final double ORBIT_STEP = 0.35D;
-        private static final double CHASE_ORBIT_STEP = 0.12D;
+        /** 横向换向时的移动距离（格），绕锚点左右各偏一半 */
+        private static final double STRAFE_STEP = 0.5D;
 
         private final CollapsarEntity mob;
         private final double speed;
         private int recalcTicks;
         private int strafeDir;
         private int strafeFlipTicks;
+        private double anchorAngle;
+        private boolean hasAnchor;
 
         KeepAttackDistanceGoal(CollapsarEntity mob, double speed) {
             this.mob = mob;
@@ -1804,6 +1765,7 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
             this.recalcTicks = 0;
             this.strafeDir = this.mob.getRandom().nextBoolean() ? 1 : -1;
             this.strafeFlipTicks = 10 + this.mob.getRandom().nextInt(15);
+            this.hasAnchor = false;
         }
 
         @Override
@@ -1844,18 +1806,18 @@ public class CollapsarEntity extends BaseApostleEntity implements IRenderScale {
                 angle = Math.atan2(dz, dx);
             }
             double want;
-            double turn;
             if (len > APPROACH) {
                 want = Math.max(KEEP, len - PURSUIT_STEP);
-                turn = CHASE_ORBIT_STEP;
-            } else if (len < BACK_OFF) {
-                want = KEEP;
-                turn = CHASE_ORBIT_STEP;
+                this.anchorAngle = angle;
+                this.hasAnchor = true;
             } else {
                 want = KEEP;
-                turn = ORBIT_STEP;
+                if (!this.hasAnchor) {
+                    this.anchorAngle = angle;
+                    this.hasAnchor = true;
+                }
+                angle = this.anchorAngle + this.strafeDir * (STRAFE_STEP * 0.5D / want);
             }
-            angle += this.strafeDir * turn;
             return new Vec3(center.x + Math.cos(angle) * want, center.y, center.z + Math.sin(angle) * want);
         }
     }
