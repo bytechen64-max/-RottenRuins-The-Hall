@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "I": {
+      "item": "rotten_ruins:light_anomaly_steel"
+    }
+  },
+  "pattern": [
+    "I I",
+    " I ",
+    "I I"
+  ],
+  "result": {
+    "count": 8,
+    "item": "rotten_ruins:light_anomaly_steel_grate"
+  },
+  "show_notification": true
+}

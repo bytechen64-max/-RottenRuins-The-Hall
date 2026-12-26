@@ -1,0 +1,12 @@
+{
+  "values": [
+    "rotten_ruins:light_anomaly_metal_ore",
+    "rotten_ruins:deepslate_light_anomaly_metal_ore",
+    "rotten_ruins:light_anomaly_steel_block",
+    "rotten_ruins:light_anomaly_steel_grate",
+    "rotten_ruins:heavy_anomaly_metal_ore",
+    "rotten_ruins:deepslate_heavy_anomaly_metal_ore",
+    "rotten_ruins:heavy_anomaly_steel_block",
+    "rotten_ruins:heavy_anomaly_steel_frame"
+  ]
+}

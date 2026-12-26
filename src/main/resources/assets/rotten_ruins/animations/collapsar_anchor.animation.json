@@ -1,0 +1,1 @@
+{"format_version":"1.8.0","animations":{"a1":{"loop":true,"animation_length":1.3333,"bones":{"model (14) (1)":{"rotation":{"vector":[7.5687,19.0008,-15.784]}}}},"a2":{"loop":true},"a3":{"loop":true,"animation_length":1,"bones":{"model (14) (1)":{"rotation":{"0.0":{"vector":[-90,0,0]},"0.5":{"vector":[-90,0,180]},"1.0":{"vector":[-90,0,360]}}}}}}}

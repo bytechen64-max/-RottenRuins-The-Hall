@@ -1,0 +1,13 @@
+{
+  "type": "forge:add_features",
+  "biomes": [
+    "minecraft:desert",
+    "minecraft:nether_wastes",
+    "minecraft:basalt_deltas",
+    "minecraft:soul_sand_valley",
+    "minecraft:crimson_forest",
+    "minecraft:warped_forest"
+  ],
+  "features": "rotten_ruins:heat_anomaly_crystal",
+  "step": "vegetal_decoration"
+}

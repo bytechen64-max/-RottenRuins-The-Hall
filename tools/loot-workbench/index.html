@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>掉落表工作台</title><link rel="stylesheet" href="style.css">
+<header>
+  <div><strong>掉落表工作台</strong><small>可视化编辑 · 写回 LootTableData.java</small></div>
+  <span id="file" class="file">…</span>
+  <button id="reload">重新读取</button>
+</header>
+<main>
+  <nav class="entities">
+    <h2>生物 <small id="count"></small></h2>
+    <input id="entitySearch" placeholder="筛选名称 / ID">
+    <div id="entityList" class="list"></div>
+    <details class="missing"><summary>已知但未赋表</summary><div id="missing"></div></details>
+  </nav>
+
+  <section class="work">
+    <h2 id="entityTitle">选择一个生物</h2>
+    <p id="entityMeta" class="meta"></p>
+    <div id="banner" class="banner" hidden></div>
+    <div id="drops" class="drops"></div>
+    <div class="actions">
+      <button id="save" class="primary">保存到 LootTableData.java</button>
+      <button id="undo">撤销</button>
+      <button id="reset">重置</button>
+      <span id="status" role="status"></span>
+    </div>
+    <p class="hint">保存只改这个生物的 <code>this.add(...)</code> 第二个实参；没动过的池逐字复用原文，认不出的池只能整段删除。写回后在项目根目录运行
+      <code>gradlew.bat runData --offline --console=plain</code> 生成 JSON，再点「重新读取」。</p>
+    <details class="generated" open>
+      <summary>生成产物概率 <small id="genSource"></small></summary>
+      <div id="genTable"></div>
+    </details>
+  </section>
+
+  <aside class="picker">
+    <h2>添加战利品</h2>
+    <div class="mode">
+      <select id="kind">
+        <option value="material">materialDrop · 数量区间</option>
+        <option value="rare">rareDrop · 概率</option>
+        <option value="custom">显式池 · 投掷/条件/权重</option>
+        <option value="helper">无参 helper</option>
+      </select>
+    </div>
+    <div id="params" class="params"></div>
+    <input id="itemSearch" placeholder="搜索物品名称 / ID">
+    <p class="hint" id="pickerHint">只收录本模组注册的物品——写回需要 Java 常量名。</p>
+    <div id="itemGrid" class="grid"></div>
+  </aside>
+</main>
+<script src="app.js"></script></html>

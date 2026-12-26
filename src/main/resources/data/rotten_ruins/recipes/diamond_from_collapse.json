@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "rotten_ruins:collapse_diamond"
+  },
+  "result": "minecraft:diamond",
+  "experience": 0.5,
+  "cookingtime": 200
+}

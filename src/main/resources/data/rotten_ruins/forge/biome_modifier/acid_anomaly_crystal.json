@@ -1,0 +1,11 @@
+{
+  "type": "forge:add_features",
+  "biomes": [
+    "minecraft:badlands",
+    "minecraft:eroded_badlands",
+    "minecraft:wooded_badlands",
+    "minecraft:dripstone_caves"
+  ],
+  "features": "rotten_ruins:acid_anomaly_crystal",
+  "step": "vegetal_decoration"
+}

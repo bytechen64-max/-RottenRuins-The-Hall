@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "rotten_ruins:item/cosmic_boomerang"
+  },
+  "loader": "rotten_ruins:cosmic",
+  "cosmic": {
+    "mask": "rotten_ruins:item/cosmic_boomerang_mask",
+    "style": 19,
+    "corruption": false,
+    "twitch": false
+  }
+}

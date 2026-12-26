@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "cookingtime": 100,
+  "experience": 0.7,
+  "ingredient": [
+    {
+      "item": "rotten_ruins:raw_heavy_anomaly_metal"
+    },
+    {
+      "item": "rotten_ruins:heavy_anomaly_metal_ore"
+    },
+    {
+      "item": "rotten_ruins:deepslate_heavy_anomaly_metal_ore"
+    }
+  ],
+  "result": "rotten_ruins:heavy_anomaly_steel"
+}

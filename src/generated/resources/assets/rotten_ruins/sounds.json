@@ -1,0 +1,36 @@
+{
+  "biome_music": {
+    "sounds": [
+      {
+        "name": "rotten_ruins:biome_music",
+        "stream": true
+      }
+    ]
+  },
+  "black_flash": {
+    "sounds": [
+      "rotten_ruins:black_flash"
+    ],
+    "subtitle": "subtitles.rotten_ruins.black_flash"
+  },
+  "collapse_burst": {
+    "sounds": [
+      "rotten_ruins:collapse_burst"
+    ],
+    "subtitle": "subtitles.rotten_ruins.collapse_burst"
+  },
+  "collapsar_battle": {
+    "sounds": [
+      {
+        "name": "rotten_ruins:collapsar_battle",
+        "stream": true
+      }
+    ]
+  },
+  "rip_body": {
+    "sounds": [
+      "rotten_ruins:rip_body"
+    ],
+    "subtitle": "subtitles.rotten_ruins.rip_body"
+  }
+}

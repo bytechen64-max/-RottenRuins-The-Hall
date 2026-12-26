@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 1600 1600" width="1600" height="1600"
+     shape-rendering="geometricPrecision">
+  <title>格物院 · 六分（墨线）</title>
+  <desc>正六边形 + 内切圆 + 六向刻度 + 中心实点；六重旋转对称。外盘为实心圆，纹样仅用单色。</desc>
+
+  <!-- 外盘 -->
+  <circle cx="800" cy="800" r="700" fill="none"/>
+
+  <!-- 纹样：六边形 / 内圆 / 六向刻度 -->
+  <g fill="none" stroke="#14161A" stroke-linejoin="round" stroke-linecap="butt">
+      <polygon points="800.00,230.00 1293.63,515.00 1293.63,1085.00 800.00,1370.00 306.37,1085.00 306.37,515.00" stroke-width="34"/>
+      <circle cx="800" cy="800" r="386" stroke-width="26"/>
+      <line x1="800.00" y1="414.00" x2="800.00" y2="248.00" stroke-width="30"/>
+      <line x1="1134.29" y1="607.00" x2="1278.05" y2="524.00" stroke-width="30"/>
+      <line x1="1134.29" y1="993.00" x2="1278.05" y2="1076.00" stroke-width="30"/>
+      <line x1="800.00" y1="1186.00" x2="800.00" y2="1352.00" stroke-width="30"/>
+      <line x1="465.71" y1="993.00" x2="321.95" y2="1076.00" stroke-width="30"/>
+      <line x1="465.71" y1="607.00" x2="321.95" y2="524.00" stroke-width="30"/>
+  </g>
+
+  <!-- 中心实点 -->
+  <circle cx="800" cy="800" r="88" fill="#14161A"/>
+</svg>

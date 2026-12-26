@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "D": {
+      "item": "minecraft:diamond_sword"
+    },
+    "S": {
+      "item": "minecraft:soul_soil"
+    },
+    "W": {
+      "item": "minecraft:wither_skeleton_skull"
+    }
+  },
+  "pattern": [
+    "SWS",
+    "SDS",
+    "SWS"
+  ],
+  "result": {
+    "item": "rotten_ruins:withered_blade"
+  },
+  "show_notification": true
+}

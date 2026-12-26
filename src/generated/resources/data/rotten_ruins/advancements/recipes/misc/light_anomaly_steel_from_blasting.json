@@ -1,0 +1,61 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_deepslate_light_anomaly_metal_ore": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "rotten_ruins:deepslate_light_anomaly_metal_ore"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_light_anomaly_metal_ore": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "rotten_ruins:light_anomaly_metal_ore"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_raw_light_anomaly_metal": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "rotten_ruins:raw_light_anomaly_metal"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "rotten_ruins:light_anomaly_steel_from_blasting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_raw_light_anomaly_metal",
+      "has_light_anomaly_metal_ore",
+      "has_deepslate_light_anomaly_metal_ore",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "rotten_ruins:light_anomaly_steel_from_blasting"
+    ]
+  },
+  "sends_telemetry_event": false
+}

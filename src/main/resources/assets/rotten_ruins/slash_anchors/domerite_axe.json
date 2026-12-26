@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "firstPerson": {
+    "enabled": true,
+    "points": [
+      [5.5, 5.5, 8],
+      [15.0, 14.0, 8]
+    ],
+    "start": 0.3,
+    "end": 0.66,
+    "lifetimeTicks": 9,
+    "maxDistance": 4,
+    "maxSamples": 128,
+    "subdivisions": 4
+  },
+  "thirdPerson": {
+    "enabled": true,
+    "points": [
+      [5.5, 5.5, 8],
+      [15.0, 14.0, 8]
+    ],
+    "start": 0.3,
+    "end": 0.66,
+    "lifetimeTicks": 9,
+    "maxDistance": 4,
+    "maxSamples": 128,
+    "subdivisions": 4
+  }
+}
