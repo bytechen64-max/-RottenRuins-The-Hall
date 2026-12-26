@@ -21,4 +21,7 @@ public final class ForgeSlashServices implements SlashRuntime.Services {
         SlashNetwork.broadcast(c.player(), new SlashNetwork.Visual(c.player().getId(), sequence, cancelled, c.hand(), c.pose(), c.comboIndex(),
                 s.animationTicks(), s.impactProgress(), (float)s.arcDegrees(), c.stack().copy(), s.trail(), c.forward(), c.cutDirection()));
     }
+    @Override public boolean vanillaAttackEnabled() {
+        return org.bytechen.rottenruins.config.ConfigHelper.vanillaWeaponAttack();
+    }
 }

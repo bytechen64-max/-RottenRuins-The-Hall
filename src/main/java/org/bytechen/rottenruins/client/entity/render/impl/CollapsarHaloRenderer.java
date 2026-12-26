@@ -18,7 +18,6 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
-import org.bytechen.rottenruins.client.rend.CollapsarScreenEffect;
 import org.bytechen.rottenruins.client.rend.SplendidingShaders;
 import org.bytechen.rottenruins.client.rend.glint.HeldItemOutlineCompat;
 import org.bytechen.rottenruins.overworld.registry.entities.population.hall.apostle.CollapsarEntity;
@@ -29,31 +28,24 @@ import org.lwjgl.opengl.GL11;
 
 /**
  * 坍缩使徒的背部六芒星光环：朝相机的 billboard，沿视线反方向后退 {@link #BACK_OFFSET} 格，让本体挡住光环中心；
- * 位置 / 时间 / 血量全部按 {@code partialTick} 插值，否则会比本体"慢半拍"；Oculus 激活时快照入队，等 renderLevel TAIL 回放。
+ * 位置和时间按 {@code partialTick} 插值；Oculus 激活时快照入队，等 renderLevel TAIL 回放。
  */
 @Mod.EventBusSubscriber(modid = HallMod.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class CollapsarHaloRenderer {
 
-    /** 六芒星尖角半径（格）—— 光环直径是这个值 ×2。 */
-    /** 沿视线反方向后退的距离（格）：让本体挡住光环中心。 */
-    /** 光环中心在本体高度上的位置（0 = 脚底，1 = 头顶）。 */
-    /** 满血时的基础不透明度。 */
+    private static final float BASE_ALPHA = 0.624F;
+    private static final float CONTENT_INTENSITY = 1.0625F;
     /** 一次性诊断开关（见 renderOne 里的说明）。 */
     private static boolean loggedFirstHalo = false;
     private static boolean loggedFirstGl = false;
     private static boolean loggedNoEntity = false;
     private static boolean loggedNoShader = false;
     /** 空心六芒星边框厚度（uv 空间，尖角半径 = 1.0）：0.085 ⇒ 边框总厚 0.17，约光环直径的 8.5%。 */
-    /** 六芒星内部着色器内容的基础强度（濒死时会自己变亮）。 */
 
     private CollapsarHaloRenderer() {}
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-            CollapsarScreenEffect.render();
-            return;
-        }
         // 与冲击波/黑洞/斩击扭曲同一个阶段：此时实体已经画完，深度也就位了
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) return;
 
@@ -119,34 +111,27 @@ public class CollapsarHaloRenderer {
         Vec3 tr = plane.add(right.scale(r)).add(up.scale(rv));
         Vec3 br = plane.add(right.scale(r)).subtract(up.scale(rv));
 
-        // 血量是离散同步的插值不了，但比例足够平滑，且同时决定转速与亮度（濒死更躁动）
-        float max = collapsar.getMaxHealth();
-        float health = collapsar.getHealth();
-        float agitation = max <= 0.0F ? 0.0F : Mth.clamp(1.0F - health / max, 0.0F, 1.0F);
-
         // 时间：gameTime + partialTick ⇒ 自转与噪声逐帧连续
         float time = (collapsar.level().getGameTime() + partialTick) / 20.0F;
 
-
         // 缩小时一起淡掉（缩到 2% 时只剩两成亮度），避免极小的六芒星在远处还亮着一颗点
-        float alpha = 0.80F * (0.78F + 0.30F * agitation) * (0.20F + 0.80F * (float) scaleX);
-        float content = 1.25F * (0.85F + 0.55F * agitation);
+        float alpha = BASE_ALPHA * (0.20F + 0.80F * (float) scaleX);
 
         // 光影兼容：阴影贴图 pass 里绝不画（否则地上/墙上会多出一整块六芒星阴影）；
         // 光影包激活时也不能此刻画（主帧缓冲还是 GBuffer，会被 composite 当普通几何重新着色）⇒ 快照入队，renderLevel TAIL 再直写主 RT。
         if (HeldItemOutlineCompat.isOculusShadowPass()) return;
         if (HeldItemOutlineCompat.isOculusShaderPackActive()) {
-            CollapsarHaloLateRenderQueue.enqueue(pose, bl, tl, tr, br, time, alpha, content, agitation);
+            CollapsarHaloLateRenderQueue.enqueue(pose, bl, tl, tr, br, time, alpha);
             return;
         }
 
-        drawHalo(pose, bl, tl, tr, br, time, alpha, content, agitation);
+        drawHalo(pose, bl, tl, tr, br, time, alpha);
     }
 
     /** 延迟回放用：与 {@link #renderOne} 的区别是着色器在回放时刻重查（光影重载后字段可能已换），
      *  且调用方已用 {@code LateOutlineRenderState} 绑好主 RT、清好 scissor 与混合状态。 */
     static void drawHalo(Matrix4f pose, Vec3 bl, Vec3 tl, Vec3 tr, Vec3 br,
-                         float time, float alpha, float content, float agitation) {
+                         float time, float alpha) {
         ShaderInstance shader = SplendidingShaders.collapsarHaloShader;
         if (shader == null) return;
 
@@ -155,8 +140,7 @@ public class CollapsarHaloRenderer {
         setUniform(shader, "uAlpha", alpha);
         setUniform(shader, "uSize", 1.0F);
         setUniform(shader, "uBorder", 0.085F);
-        setUniform(shader, "uContent", content);
-        setUniform(shader, "uAgitation", agitation);
+        setUniform(shader, "uContent", CONTENT_INTENSITY);
 
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);

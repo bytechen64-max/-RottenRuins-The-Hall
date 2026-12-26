@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "I": {
+      "item": "rotten_ruins:heavy_anomaly_steel"
+    }
+  },
+  "pattern": [
+    "III",
+    "I I",
+    "III"
+  ],
+  "result": {
+    "count": 8,
+    "item": "rotten_ruins:heavy_anomaly_steel_frame"
+  },
+  "show_notification": true
+}

@@ -20,7 +20,7 @@ import java.util.Set;
  * 模组的创造模式标签。
  *
  * <p>物品表按 {@link SectionedCreativeModeTab 分区}声明：每个分区在网格里以一行
- * 金属铭牌 + 居中银色标题开头，分区之间自动补空到整行。</p>
+ * 金属铭牌 + 居中深灰标题开头，分区之间自动补空到整行。</p>
  *
  * <p>合并后内容分 6 类：刷怪蛋 / 材料 / 魔法 / 武器与工具 / 方块 / 其它。
  * 每类里先列王庭（原 Hall）内容，再列腐化（原 corruption）内容。</p>
@@ -58,8 +58,8 @@ public class RegisterTab {
                             "textures/gui/creative_inventory/tab_items.png"))
                     .withTabsImage(new ResourceLocation(HallMod.MODID,
                             "textures/gui/creative_inventory/tabs.png"))
-                    .withLabelColor(0xBDCCDF)
-                    .withSlotColor(0x40667A94)
+                    .withLabelColor(0x303E4C)
+                    .withSlotColor(0x55FFFFFF)
 
                     // ─────────────────────────── 刷怪蛋 ───────────────────────────
                     .section(section("creatures"), (params, output) -> {
@@ -139,6 +139,12 @@ public class RegisterTab {
                         RegisterItem.COLD_ANOMALY_EXTRACT.get(),
                         RegisterItem.ACID_ANOMALY_EXTRACT.get(),
                         RegisterItem.RAMPART_SHIELD_SHARD.get());
+
+                        items(output,
+                                AnomalyMetals.RAW_LIGHT_METAL.get(),
+                                AnomalyMetals.LIGHT_STEEL.get(),
+                                AnomalyMetals.RAW_HEAVY_METAL.get(),
+                                AnomalyMetals.HEAVY_STEEL.get());
 
                         // 异常水晶矿 / 不稳定固态晶体
                         items(output,
@@ -250,6 +256,8 @@ public class RegisterTab {
                         RegisterItem.DOMERITE_HOE.get(),
                         RegisterItem.HALL_BOOMERANG.get(),
                         RegisterItem.COSMIC_BOOMERANG.get(),
+                        RegisterItem.LIGHT_ANOMALY_BOOMERANG.get(),
+                        RegisterItem.HEAVY_ANOMALY_BOOMERANG.get(),
                         RegisterItem.VOID_SWORD.get(),
                         RegisterItem.DEATH_DAGGER.get(),
                         RegisterItem.TRUE_COPPER.get(),
@@ -259,6 +267,7 @@ public class RegisterTab {
                         RegisterItem.ANOMALY_LONG_GUN.get());
                         // 两套盔甲：粗制活体 / 如梦
                         items(output,
+                        RegisterItem.COURT_CRYSTAL_RING.get(),
                         RegisterItem.CRUDE_LIVING_HELMET.get(),
                         RegisterItem.CRUDE_LIVING_CHESTPLATE.get(),
                         RegisterItem.CRUDE_LIVING_LEGGINGS.get(),
@@ -334,6 +343,15 @@ public class RegisterTab {
                         Item.byBlock(RegisterBlock.DOMERITE_MINERAL.get()),
                         Item.byBlock(RegisterBlock.FLESH_RIFT.get()),
                         Item.byBlock(RegisterBlock.DEATH_CORE.get()));
+                        items(output,
+                                AnomalyMetals.LIGHT_ORE.get().asItem(),
+                                AnomalyMetals.DEEPSLATE_LIGHT_ORE.get().asItem(),
+                                AnomalyMetals.LIGHT_STEEL_BLOCK.get().asItem(),
+                                AnomalyMetals.LIGHT_GRATE.get().asItem(),
+                                AnomalyMetals.HEAVY_ORE.get().asItem(),
+                                AnomalyMetals.DEEPSLATE_HEAVY_ORE.get().asItem(),
+                                AnomalyMetals.HEAVY_STEEL_BLOCK.get().asItem(),
+                                AnomalyMetals.HEAVY_FRAME.get().asItem());
                         // 腐化：地表 / 组织
                         items(output,
                         Item.byBlock(CorruptionBlocks.SPREAD_DIRT.get()),

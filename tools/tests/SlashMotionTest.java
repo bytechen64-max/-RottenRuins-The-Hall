@@ -8,6 +8,10 @@ public final class SlashMotionTest {
         check(Math.abs(actual - expected) < 0.0002F, name + ": " + actual);
     }
     public static void main(String[] args) {
+        float window = SlashMotion.CUT_END - SlashMotion.PREPARE_END;
+        float firstQuarter = SlashMotion.sweepProgress(SlashMotion.PREPARE_END + window * 0.25F);
+        float lastQuarter = SlashMotion.sweepProgress(SlashMotion.CUT_END - window * 0.25F);
+        check(lastQuarter - firstQuarter > 0.78F, "Most of the angular travel happens in the middle half");
         for (var direction : SlashMotion.Direction.values()) {
             var start = SlashMotion.sample(direction, SlashMotion.PREPARE_END);
             var end = SlashMotion.sample(direction, SlashMotion.CUT_END);

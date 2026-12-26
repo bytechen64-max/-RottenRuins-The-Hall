@@ -27,7 +27,7 @@ import java.util.UUID;
 
 public class NetworkHelper {
     private static int packetId = 0;
-    private static final String PROTOCOL_VERSION = "6";
+    private static final String PROTOCOL_VERSION = "7";
 
     public static final SimpleChannel NETWORK = NetworkRegistry.newSimpleChannel(
             ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "main"), () -> PROTOCOL_VERSION,

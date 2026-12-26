@@ -37,12 +37,12 @@ public final class CollapsarHaloLateRenderQueue {
 
     /** 快照一个光环。必须在渲染线程调用。 */
     public static void enqueue(Matrix4f pose, Vec3 bl, Vec3 tl, Vec3 tr, Vec3 br,
-                               float time, float alpha, float content, float agitation) {
+                               float time, float alpha) {
         // 投影矩阵也一起快照：光环的顶点是在「相机相对空间」里烘焙好的，
         // 回放时必须用<b>当时</b>的投影矩阵才能对上。第一人称手部渲染会临时换成
         // 手部 FOV 的投影，回放时机在它之后，不重新设一次就有可能整体错位/看不见。
         ENTRIES.add(new Entry(new Matrix4f(pose), bl, tl, tr, br,
-                new Matrix4f(RenderSystem.getProjectionMatrix()), time, alpha, content, agitation));
+                new Matrix4f(RenderSystem.getProjectionMatrix()), time, alpha));
     }
 
     /**
@@ -67,7 +67,7 @@ public final class CollapsarHaloLateRenderQueue {
                     VertexSorting.DISTANCE_TO_ORIGIN);
             for (Entry e : ENTRIES) {
                 CollapsarHaloRenderer.drawHalo(e.pose, e.bl, e.tl, e.tr, e.br,
-                        e.time, e.alpha, e.content, e.agitation);
+                        e.time, e.alpha);
             }
         } finally {
             RenderSystem.setProjectionMatrix(savedProjection, VertexSorting.DISTANCE_TO_ORIGIN);
@@ -79,5 +79,5 @@ public final class CollapsarHaloLateRenderQueue {
     // ── internal ──────────────────────────────────────────────
 
     private record Entry(Matrix4f pose, Vec3 bl, Vec3 tl, Vec3 tr, Vec3 br,
-                         Matrix4f projection, float time, float alpha, float content, float agitation) {}
+                         Matrix4f projection, float time, float alpha) {}
 }

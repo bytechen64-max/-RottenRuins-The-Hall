@@ -6,8 +6,10 @@ import net.minecraft.data.recipes.*;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import org.bytechen.rottenruins.overworld.registry.AnomalyMetals;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
 import org.bytechen.rottenruins.overworld.registry.RegisterItem;
 import org.bytechen.rottenruins.overworld.registry.WandRecipes;
@@ -44,6 +46,7 @@ public class RecipeProviderData extends RecipeProvider {
         addManaPlateRecipes(consumer);
         addMagicCatalystRecipe(consumer);
         addAnomalyExtractRecipes(consumer);
+        addAnomalyMetalRecipes(consumer);
         ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, RegisterBlock.SOURCE_WIRE.get())
                 .requires(RegisterItem.SOURCE_CHARGE_SAND.get(), 2)
                 .unlockedBy("has_source_charge_sand", has(RegisterItem.SOURCE_CHARGE_SAND.get()))
@@ -56,15 +59,9 @@ public class RecipeProviderData extends RecipeProvider {
         addHallStoneBuildingRecipes(consumer);
 
         // 矿石 -> 晶体/锭：烧炼与高炉各一条
-        addCookingRecipes(consumer,
-                RegisterItem.DOMITE_ORE.get(),
-                RegisterItem.DOMITE_CRYSTAL.get(),
-                0.7f, 200, 100);
+        addCookingRecipes(consumer, RegisterItem.DOMITE_CRYSTAL.get(), 0.7f, 200, 100, RegisterItem.DOMITE_ORE.get());
 
-        addCookingRecipes(consumer,
-                RegisterItem.DOMERITE_ORE.get(),
-                RegisterItem.DOMERITE_INGOT.get(),
-                0.7f, 200, 100);
+        addCookingRecipes(consumer, RegisterItem.DOMERITE_INGOT.get(), 0.7f, 200, 100, RegisterItem.DOMERITE_ORE.get());
 
         // domerite 工具：domerite_ingot 为刃材，domite_crystal 为柄材
         addDomeriteToolRecipes(consumer);
@@ -80,6 +77,46 @@ public class RecipeProviderData extends RecipeProvider {
         addDragonEggRecipe(consumer);
 
         addChargeGatheringNecklaceRecipe(consumer);
+    }
+
+    private void addAnomalyMetalRecipes(Consumer<FinishedRecipe> consumer) {
+        Item light = AnomalyMetals.LIGHT_STEEL.get();
+        Item heavy = AnomalyMetals.HEAVY_STEEL.get();
+        addCookingRecipes(consumer, light, 0.7F, 200, 100,
+                AnomalyMetals.RAW_LIGHT_METAL.get(), AnomalyMetals.LIGHT_ORE.get(), AnomalyMetals.DEEPSLATE_LIGHT_ORE.get());
+        addCookingRecipes(consumer, heavy, 0.7F, 200, 100,
+                AnomalyMetals.RAW_HEAVY_METAL.get(), AnomalyMetals.HEAVY_ORE.get(), AnomalyMetals.DEEPSLATE_HEAVY_ORE.get());
+
+        addSteelStorageRecipes(consumer, light, AnomalyMetals.LIGHT_STEEL_BLOCK.get());
+        addSteelStorageRecipes(consumer, heavy, AnomalyMetals.HEAVY_STEEL_BLOCK.get());
+        addAnomalyBoomerangRecipe(consumer, light, RegisterItem.LIGHT_ANOMALY_BOOMERANG.get());
+        addAnomalyBoomerangRecipe(consumer, heavy, RegisterItem.HEAVY_ANOMALY_BOOMERANG.get());
+
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, AnomalyMetals.LIGHT_GRATE.get(), 8)
+                .define('I', light)
+                .pattern("I I").pattern(" I ").pattern("I I")
+                .unlockedBy("has_light_anomaly_steel", has(light)).save(consumer);
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, AnomalyMetals.HEAVY_FRAME.get(), 8)
+                .define('I', heavy)
+                .pattern("III").pattern("I I").pattern("III")
+                .unlockedBy("has_heavy_anomaly_steel", has(heavy)).save(consumer);
+    }
+
+    private void addAnomalyBoomerangRecipe(Consumer<FinishedRecipe> consumer, Item steel, Item boomerang) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, boomerang)
+                .define('I', steel)
+                .pattern("II").pattern(" I")
+                .unlockedBy("has_steel", has(steel)).save(consumer);
+    }
+
+    private void addSteelStorageRecipes(Consumer<FinishedRecipe> consumer, Item steel, Block storage) {
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, storage)
+                .define('I', steel)
+                .pattern("III").pattern("III").pattern("III")
+                .unlockedBy("has_steel", has(steel)).save(consumer);
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, steel, 9)
+                .requires(storage)
+                .unlockedBy("has_steel_block", has(storage)).save(consumer);
     }
 
     private void addManaPlateRecipes(Consumer<FinishedRecipe> consumer) {
@@ -585,36 +622,24 @@ public class RecipeProviderData extends RecipeProvider {
                 .save(consumer);
     }
 
-    /** 生成烧炼 + 高炉两条配方；ID 由输出物品注册名推出，解锁条件取输入物品名。 */
+    /** 生成烧炼和高炉配方，任一输入都能解锁。 */
     private void addCookingRecipes(Consumer<FinishedRecipe> consumer,
-                                   Item input,
                                    Item output,
                                    float exp,
                                    int smeltTime,
-                                   int blastTime) {
-        String inputName = BuiltInRegistries.ITEM.getKey(input).getPath();
-        String outputName = BuiltInRegistries.ITEM.getKey(output).getPath();
-
-        SimpleCookingRecipeBuilder.smelting(
-                        Ingredient.of(input),
-                        RecipeCategory.MISC,
-                        output,
-                        exp,
-                        smeltTime
-                )
-                .unlockedBy("has_" + inputName, has(input))
-                .save(consumer, "rotten_ruins:" + outputName + "_from_smelting");
-
-        // 高炉时间由调用方单独给（速度加倍）
-        SimpleCookingRecipeBuilder.blasting(
-                        Ingredient.of(input),
-                        RecipeCategory.MISC,
-                        output,
-                        exp,
-                        blastTime
-                )
-                .unlockedBy("has_" + inputName, has(input))
-                .save(consumer, "rotten_ruins:" + outputName + "_from_blasting");
+                                   int blastTime,
+                                   ItemLike... inputs) {
+        String recipeId = BuiltInRegistries.ITEM.getKey(output).toString();
+        Ingredient ingredient = Ingredient.of(inputs);
+        var smelting = SimpleCookingRecipeBuilder.smelting(ingredient, RecipeCategory.MISC, output, exp, smeltTime);
+        var blasting = SimpleCookingRecipeBuilder.blasting(ingredient, RecipeCategory.MISC, output, exp, blastTime);
+        for (ItemLike input : inputs) {
+            String inputName = BuiltInRegistries.ITEM.getKey(input.asItem()).getPath();
+            smelting.unlockedBy("has_" + inputName, has(input));
+            blasting.unlockedBy("has_" + inputName, has(input));
+        }
+        smelting.save(consumer, recipeId + "_from_smelting");
+        blasting.save(consumer, recipeId + "_from_blasting");
     }
 
     /** 死亡之星：中心一颗下界之星，四周八朵凋零玫瑰（3×3 全包）。 */

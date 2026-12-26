@@ -236,6 +236,8 @@ client-forge | client/rend/gui/CollapsarBossBar.java -> net.minecraftforge.event
 client-forge | client/rend/gui/CollapsarBossBar.java -> net.minecraftforge.fml.common.Mod
 client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.api.distmarker.Dist
 client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.api.distmarker.OnlyIn
+# Client-only /rrsrift preview registration.
+client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.client.event.RegisterClientCommandsEvent
 client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.client.event.RenderGuiOverlayEvent
 client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.client.event.RenderLevelStageEvent
 client-forge | client/rend/gui/GuiShaderRenderer.java -> net.minecraftforge.client.gui.overlay.VanillaGuiOverlay
@@ -306,6 +308,8 @@ common-client | datagen/gen/corruption/CorruptionBlockStateData.java -> net.mine
 common-client | datagen/gen/corruption/CorruptionBlockStateData.java -> net.minecraftforge.client.model.generators.ModelFile
 common-client | event/ClientEventHelpers.java -> com.mojang.blaze3d.vertex.PoseStack
 common-client | event/ClientEventHelpers.java -> org.bytechen.rottenruins.client.entity.IGeoModelBehavior
+# 仅在客户端 setupClientRenderLayers 中注册萨米使徒的骨骼跟踪和刀光图层。
+common-client | event/ClientEventHelpers.java -> org.bytechen.rottenruins.client.entity.layer.CollapsarBladeLayer
 common-client | event/ClientEventHelpers.java -> org.bytechen.rottenruins.client.entity.layer.CorruptionPlayerLayer
 common-client | event/ClientEventHelpers.java -> org.bytechen.rottenruins.client.entity.layer.GlowLayer
 common-client | event/ClientEventHelpers.java -> org.bytechen.rottenruins.client.entity.model.GeoBaseModel
@@ -373,6 +377,8 @@ common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.cli
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.rend.glint.HeldItemGlintHelper
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.rend.glint.HeldItemOutlineSettings
 common-client | event/ClientModEventHandler.java -> org.bytechen.rottenruins.client.tooltip.ClientBlockBarTooltip
+common-client | mixin/CollapsarMusicMixin.java -> net.minecraft.client.Minecraft
+common-client | mixin/CollapsarMusicMixin.java -> net.minecraft.client.sounds.MusicManager
 common-client | mixin/CosmicAfterLevelMixin.java -> com.mojang.blaze3d.vertex.PoseStack
 common-client | mixin/CosmicAfterLevelMixin.java -> net.minecraft.client.renderer.GameRenderer
 common-client | mixin/CosmicAfterLevelMixin.java -> org.bytechen.rottenruins.client.combat.slash.trail.anchors.TrackedSlashTrails
@@ -386,6 +392,8 @@ common-client | mixin/CosmicAfterLevelMixin.java -> org.bytechen.rottenruins.cli
 common-client | mixin/CosmicAfterLevelMixin.java -> org.bytechen.rottenruins.client.entity.render.impl.VerdictBeamLateRenderQueue
 common-client | mixin/CosmicAfterLevelMixin.java -> org.bytechen.rottenruins.client.entity.render.impl.VerdictFieldLateRenderQueue
 common-client | mixin/CosmicAfterLevelMixin.java -> org.bytechen.rottenruins.client.mask.compat.MaskLayerLateRenderQueue
+# Client renderLevel hook before the first-person depth clear.
+common-client | mixin/CosmicAfterLevelMixin.java -> org.bytechen.rottenruins.client.rend.CrimsonRiftEffect
 common-client | mixin/CosmicAfterLevelMixin.java -> org.bytechen.rottenruins.client.story.StoryTextClient
 common-client | mixin/CreativeModeInventoryScreenMixin.java -> net.minecraft.client.gui.components.EditBox
 common-client | mixin/CreativeModeInventoryScreenMixin.java -> net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
@@ -630,3 +638,7 @@ client-forge | client/gui/AnomalyHud.java -> net.minecraftforge.client.event.Reg
 client-forge | client/gui/AnomalyHud.java -> net.minecraftforge.client.gui.overlay.VanillaGuiOverlay
 client-forge | client/gui/AnomalyHud.java -> net.minecraftforge.eventbus.api.SubscribeEvent
 client-forge | client/gui/AnomalyHud.java -> net.minecraftforge.fml.common.Mod
+
+# Crystal ring: Dist.CLIENT Forge subscriber forwards AFTER_ENTITIES pose/camera to the client mesh only.
+common-client | platform/forge/client/CrystalRingClientHandler.java -> net.minecraftforge.client.event.RenderLevelStageEvent
+common-client | platform/forge/client/CrystalRingClientHandler.java -> org.bytechen.rottenruins.client.entity.render.impl.CourtCrystalRingRenderer

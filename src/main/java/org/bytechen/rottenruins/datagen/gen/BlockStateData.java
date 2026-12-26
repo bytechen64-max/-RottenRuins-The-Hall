@@ -19,6 +19,7 @@ import net.minecraftforge.client.model.generators.ConfiguredModel;
 import net.minecraftforge.client.model.generators.ModelFile;
 import net.minecraftforge.common.data.ExistingFileHelper;
 import net.minecraftforge.registries.ForgeRegistries;
+import org.bytechen.rottenruins.overworld.registry.AnomalyMetals;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
 import org.bytechen.rottenruins.overworld.registry.blocks.impl.HallVineBlock;
 
@@ -55,16 +56,24 @@ public class BlockStateData extends BlockStateProvider {
         pressurePlateBlockWithItem((PressurePlateBlock) RegisterBlock.HALL_STONE_PRESSURE_PLATE.get(), RegisterBlock.HALL_STONE.get());
         simpleBlockWithItem(RegisterBlock.DOMITE_MINERAL.get());
         simpleBlockWithItem(RegisterBlock.DOMERITE_MINERAL.get());
+        simpleBlockWithItem(AnomalyMetals.LIGHT_ORE.get());
+        simpleBlockWithItem(AnomalyMetals.DEEPSLATE_LIGHT_ORE.get());
+        simpleBlockWithItem(AnomalyMetals.LIGHT_STEEL_BLOCK.get());
+        cutoutBlockWithItem(AnomalyMetals.LIGHT_GRATE.get());
+        simpleBlockWithItem(AnomalyMetals.HEAVY_ORE.get());
+        simpleBlockWithItem(AnomalyMetals.DEEPSLATE_HEAVY_ORE.get());
+        simpleBlockWithItem(AnomalyMetals.HEAVY_STEEL_BLOCK.get());
+        cutoutBlockWithItem(AnomalyMetals.HEAVY_FRAME.get());
         hallVineBlockWithItem(RegisterBlock.HALL_VINE.get());
         logBlockWithItem(RegisterBlock.HALL_LOG.get());
         leavesBlockWithItem(RegisterBlock.HALL_LEAVES.get());
         crossBlockWithItem(RegisterBlock.HALL_FLOWER.get());
         crossBlockWithItem(RegisterBlock.HALL_GRASS.get());
 
-        sandstoneBlockWithItem(RegisterBlock.HALL_SANDSTONE.get(), RegisterBlock.HALL_ASH_CUT_SANDSTONE.get());
+        sandstoneBlockWithItem(RegisterBlock.HALL_SANDSTONE.get());
         simpleBlockWithItem(RegisterBlock.HALL_ASH_SAND.get());
         sandstoneColumnBlockWithItem(RegisterBlock.HALL_ASH_CUT_SANDSTONE.get());
-        sandstoneColumnBlockWithItem(RegisterBlock.HALL_ASH_SMOOTH_SANDSTONE.get());
+        simpleBlockWithItem(RegisterBlock.HALL_ASH_SMOOTH_SANDSTONE.get());
         sandstoneColumnBlockWithItem(RegisterBlock.HALL_ASH_COLLAPSED_CHISELED_SANDSTONE.get());
         cactusBlockWithItem(RegisterBlock.HALL_ASH_CACTUS.get());
         crossBlockWithItem(RegisterBlock.HALL_ASH_DEAD_BUSH.get());
@@ -78,6 +87,12 @@ public class BlockStateData extends BlockStateProvider {
     protected void simpleBlockWithItem(Block block) {
         simpleBlock(block);
         simpleBlockItem(block, cubeAll(block));
+    }
+
+    private void cutoutBlockWithItem(Block block) {
+        ModelFile model = models().cubeAll(name(block), blockTexture(block)).renderType("cutout");
+        simpleBlock(block, model);
+        simpleBlockItem(block, model);
     }
 
     /** 柱子类方块：侧面用自身纹理，顶 / 底用带 {@code _top} 后缀的纹理。 */
@@ -236,21 +251,19 @@ public class BlockStateData extends BlockStateProvider {
         simpleBlockItem(block, models().cubeBottomTop(name(block), side, bottom, top));
     }
 
-    protected void sandstoneBlockWithItem(Block block, Block sideBlock) {
-        ResourceLocation side = blockTexture(sideBlock);
+    protected void sandstoneBlockWithItem(Block block) {
+        ResourceLocation side = blockTexture(block);
         ResourceLocation top = extend(blockTexture(block), "_top");
         ResourceLocation bottom = extend(blockTexture(block), "_bottom");
         simpleBlock(block, models().cubeBottomTop(name(block), side, bottom, top));
         simpleBlockItem(block, models().cubeBottomTop(name(block), side, bottom, top));
     }
 
-    /** 砂岩变体：顶 / 底固定用 {@code hall_sandstone_top/bottom}，四周用方块自身纹理。 */
     protected void sandstoneColumnBlockWithItem(Block block) {
-        ResourceLocation side = blockTexture(block);
-        ResourceLocation top = extend(blockTexture(RegisterBlock.HALL_SANDSTONE.get()), "_top");
-        ResourceLocation bottom = extend(blockTexture(RegisterBlock.HALL_SANDSTONE.get()), "_bottom");
-        simpleBlock(block, models().cubeBottomTop(name(block), side, bottom, top));
-        simpleBlockItem(block, models().cubeBottomTop(name(block), side, bottom, top));
+        ResourceLocation cap = blockTexture(RegisterBlock.HALL_ASH_SMOOTH_SANDSTONE.get());
+        var model = models().cubeBottomTop(name(block), blockTexture(block), cap, cap);
+        simpleBlock(block, model);
+        simpleBlockItem(block, model);
     }
 
     /**

@@ -16,6 +16,7 @@
     "SilentDaylightCooldownMixin"
   ],
   "client": [
+    "CollapsarMusicMixin",
     "CosmicAfterLevelMixin",
     "GameRendererAccessor",
     "GameRendererMixin",

@@ -21,6 +21,10 @@ public class SoundData extends SoundDefinitionsProvider {
                 definition().with(
                         sound(ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "biome_music")).stream()
                 ));
+        add(SoundEventRegistry.COLLAPSAR_BATTLE.get(),
+                definition().with(
+                        sound(ResourceLocation.fromNamespaceAndPath(HallMod.MODID, "collapsar_battle")).stream()
+                ));
 
         // 爆体音效（移植自 corruption 的 rip_body）：
         // 声音文件 assets/hall/sounds/rip_body.ogg，字幕键 subtitles.rotten_ruins.rip_body。

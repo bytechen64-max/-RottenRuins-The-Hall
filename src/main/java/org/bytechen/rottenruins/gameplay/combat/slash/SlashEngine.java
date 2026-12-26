@@ -4,7 +4,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectUtil;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,7 +35,23 @@ public final class SlashEngine {
 
     private static final class State {
         long ready; int sequence; InteractionHand lastHand; Pending pending;
+        VanillaSwing vanilla;
         final Track main = new Track(), off = new Track();
+    }
+
+    /**
+     * 原版模式的一刀：在客户端点按攻击时建立（即使没打中也计数），随后由服务端
+     * {@code Player#attack} 的 AttackEntityEvent / LivingHurtEvent 找到它。
+     * 伤害本身完全交给原版，只有连段倍率、要素附着和刀光回调在这里衔接。
+     */
+    private static final class VanillaSwing {
+        final SlashContext context; final ISlashWeapon weapon; final ServerLevel level; final long start;
+        final float comboMultiplier;
+        Entity target; boolean targetSeen, counted, attachElement; int hits;
+        VanillaSwing(SlashContext c, ISlashWeapon w, long start, float combo) {
+            context = c; weapon = w; level = c.player().serverLevel(); this.start = start;
+            comboMultiplier = combo;
+        }
     }
 
     private static final class Pending {
@@ -48,6 +67,11 @@ public final class SlashEngine {
 
     private SlashEngine() {}
 
+    /** 当前玩法模式是否由原版 {@code Player#attack} 结算主伤害。 */
+    public static boolean vanillaAttackEnabled() {
+        return SlashRuntime.services().vanillaAttackEnabled();
+    }
+
     /** Shared across weapon swaps and hands, separate from ItemCooldowns used by right-click skills. */
     public static int remainingCooldownTicks(ServerPlayer player) {
         State state=STATES.get(player.getUUID());
@@ -56,6 +80,7 @@ public final class SlashEngine {
 
     public static void request(ServerPlayer player) {
         if (!player.isAlive() || player.isSpectator() || player.isUsingItem()) return;
+        if (SlashRuntime.services().vanillaAttackEnabled()) { requestVanilla(player); return; }
         InteractionHand hand = selectHand(player);
         if (hand == null) return;
         ItemStack stack = player.getItemInHand(hand);
@@ -92,9 +117,118 @@ public final class SlashEngine {
         SlashRuntime.services().broadcast(context, state.pending.sequence, false);
     }
 
+    /**
+     * 原版模式下的“点按攻击”通知：不产生独立冷却、不改动原版蓄力条，
+     * 只推进连段计数和 {@code onSlashStart}（例如凋零之刃的五刀计数），
+     * 并记下这一刀的方向供后续命中的连段倍率/要素附着使用。
+     */
+    private static void requestVanilla(ServerPlayer player) {
+        ItemStack stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof ISlashWeapon weapon)) return;
+        State state = STATES.computeIfAbsent(player.getUUID(), ignored -> new State());
+        long now = player.server.getTickCount();
+        // 极端情况下交互包先于本通知到达：这一刀已经由 beforeVanillaAttack 记账并命中，
+        // 迟到的通知视为同一刀，不再重复推进连段或触发 onSlashStart。
+        if (state.vanilla != null && state.vanilla.targetSeen && now - state.vanilla.start <= 2L) return;
+        VanillaSwing swing = makeVanillaSwing(player, state, stack, weapon, now);
+        if (swing == null) return;
+        if (state.vanilla != null) cancelVanilla(state);
+        state.vanilla = swing;
+        state.ready = now; // 原版模式不设独立冷却，remainingCooldownTicks 始终为 0
+        state.lastHand = InteractionHand.MAIN_HAND;
+        swing.weapon.onSlashPose(swing.context);
+        swing.weapon.onSlashStart(swing.context);
+    }
+
+    /** 计算下一刀的连段、姿势与快照，通过 canStartSlash 后推进该手的连段账本；不触发武器回调。 */
+    private static VanillaSwing makeVanillaSwing(ServerPlayer player, State state, ItemStack stack,
+                                                 ISlashWeapon weapon, long now) {
+        SlashSpec base = weapon.slashSpec(player, stack);
+        if (base == null) return null;
+        Track track = state.main;
+        boolean continuing = track.item == stack.getItem() && track.lastStart != Long.MIN_VALUE
+                && now - track.lastStart <= base.comboResetTicks();
+        int combo = continuing ? track.combo + 1 : 0;
+        SlashPose pose = weapon.selectSlashPose(player, stack, base, combo);
+        if (pose == null) pose = base.poses().get(Math.floorMod(combo, base.poses().size()));
+        SlashSpec spec = weapon.slashSpecForPose(player, stack, pose, base);
+        Vec3 forward = player.getLookAngle().normalize();
+        Vec3 right = forward.cross(new Vec3(0, 1, 0));
+        if (right.lengthSqr() < 1.0e-8) {
+            double yaw = Math.toRadians(player.getYRot());
+            right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
+        }
+        right = right.normalize();
+        Vec3 up = right.cross(forward).normalize();
+        Vec3 direction = right.scale(pose.right()).add(up.scale(pose.up())).normalize();
+        var context = new SlashContext(player, InteractionHand.MAIN_HAND, stack, pose, combo, spec, forward, direction);
+        if (!weapon.canStartSlash(context)) return null;
+        float comboMultiplier = clampMultiplier(weapon.comboDamageMultiplier(context, combo));
+        track.item = stack.getItem();
+        track.lastStart = now;
+        track.combo = combo;
+        state.sequence++;
+        return new VanillaSwing(context, weapon, now, comboMultiplier);
+    }
+
+    /**
+     * 原版 {@code Player#attack} 开始前的钩子（服务端）：把这一击接到最近的攻击通知上。
+     * 正常客户端流程里通知先到；没有通知时（其它模组直接调用 attack、持续攻击的后续击）补记一刀。
+     */
+    public static void beforeVanillaAttack(ServerPlayer player, Entity target) {
+        if (target == null || !SlashRuntime.services().vanillaAttackEnabled()) return;
+        if (!player.isAlive() || player.isSpectator() || player.isUsingItem()) return;
+        ItemStack stack = player.getMainHandItem();
+        if (!(stack.getItem() instanceof ISlashWeapon weapon)) return;
+        State state = STATES.computeIfAbsent(player.getUUID(), ignored -> new State());
+        long now = player.server.getTickCount();
+        VanillaSwing swing = state.vanilla;
+        boolean usable = swing != null && !swing.targetSeen && swing.context.player() == player
+                && swing.context.stack().getItem() == stack.getItem()
+                && now - swing.start <= vanillaSwingDurationTicks(player) + 2L;
+        if (!usable) {
+            if (swing != null) cancelVanilla(state);
+            swing = makeVanillaSwing(player, state, stack, weapon, now);
+            if (swing == null) return;
+            state.vanilla = swing;
+            state.ready = now;
+            state.lastHand = InteractionHand.MAIN_HAND;
+            swing.weapon.onSlashPose(swing.context);
+            swing.weapon.onSlashStart(swing.context);
+        }
+        swing.targetSeen = true;
+        swing.target = target;
+    }
+
+    /**
+     * 原版攻击真正进入伤害结算时调用：第一击的目标命中一次只计一次，返回连段倍率。
+     * 横扫的次要目标、逻辑层追加的其它伤害（如要素爆发）不匹配当前 target，按原数值结算。
+     */
+    public static float onVanillaHurt(ServerPlayer player, LivingEntity target, float amount) {
+        if (target == null || !(amount > 0) || !SlashRuntime.services().vanillaAttackEnabled()) return 1.0F;
+        State state = STATES.get(player.getUUID());
+        if (state == null || state.vanilla == null) return 1.0F;
+        VanillaSwing swing = state.vanilla;
+        if (swing.counted || !swing.targetSeen || swing.target != target || swing.context.player() != player) {
+            return 1.0F;
+        }
+        swing.counted = true;
+        swing.hits++;
+        SlashSpec spec = swing.context.spec();
+        if (spec.element() != SlashElement.NONE && spec.elementCharge() > 0) swing.attachElement = true;
+        return swing.comboMultiplier;
+    }
+
     public static void tick(ServerPlayer player) {
         State state = STATES.get(player.getUUID());
-        if (state == null || state.pending == null) return;
+        if (state == null) return;
+        if (SlashRuntime.services().vanillaAttackEnabled()) {
+            if (state.pending != null) cancel(state);
+            tickVanilla(player, state);
+            return;
+        }
+        if (state.vanilla != null) cancelVanilla(state);
+        if (state.pending == null) return;
         Pending pending = state.pending; var c = pending.context; var spec = c.spec();
         if (!player.isAlive() || player.isSpectator() || player.isUsingItem() || player.serverLevel() != pending.level
                 || player.getItemInHand(c.hand()) != c.stack() || c.stack().isEmpty()) { cancel(state); return; }
@@ -111,6 +245,55 @@ public final class SlashEngine {
         if (elapsed >= spec.animationTicks()) {
             state.pending = null;
             pending.weapon.onSlashEnd(c, pending.hits);
+        }
+    }
+
+    private static void tickVanilla(ServerPlayer player, State state) {
+        VanillaSwing swing = state.vanilla;
+        if (swing == null) return;
+        var c = swing.context;
+        if (!player.isAlive() || player.isSpectator() || player.isUsingItem() || player.serverLevel() != swing.level
+                || player.getMainHandItem() != c.stack() || c.stack().isEmpty()) {
+            cancelVanilla(state);
+            return;
+        }
+        // 要素附着放在命中后的下一 tick，与自定义挥砍“先结算本体再附伤”的顺序一致，避免在伤害事件里重入。
+        flushVanillaElement(swing);
+        int elapsed = (int) (player.server.getTickCount() - swing.start);
+        swing.weapon.onSlashTick(c, elapsed);
+        if (elapsed >= vanillaSwingDurationTicks(player)) {
+            state.vanilla = null;
+            if (swing.hits == 0) swing.weapon.onSlashMiss(c);
+            swing.weapon.onSlashEnd(c, swing.hits);
+        }
+    }
+
+    /** 与 LivingEntity 的原版挥手时长一致：急迫缩短、挖掘疲劳延长，其余 6 tick。 */
+    private static int vanillaSwingDurationTicks(ServerPlayer player) {
+        if (MobEffectUtil.hasDigSpeed(player)) {
+            return Math.max(2, 6 - (1 + MobEffectUtil.getDigSpeedAmplification(player)));
+        }
+        if (player.hasEffect(MobEffects.DIG_SLOWDOWN)) {
+            return 6 + (1 + player.getEffect(MobEffects.DIG_SLOWDOWN).getAmplifier()) * 2;
+        }
+        return 6;
+    }
+
+    private static void cancelVanilla(State state) {
+        VanillaSwing swing = state.vanilla;
+        if (swing == null) return;
+        state.vanilla = null;
+        flushVanillaElement(swing);
+        swing.weapon.onSlashCancelled(swing.context);
+    }
+
+    /** 原版模式下已经命中的要素附着不因连点、切物品或登出前取消而丢失。 */
+    private static void flushVanillaElement(VanillaSwing swing) {
+        if (swing == null || !swing.attachElement) return;
+        swing.attachElement = false;
+        if (swing.target instanceof LivingEntity target && target.isAlive()) {
+            SlashSpec spec = swing.context.spec();
+            SlashElementInfusion.attach(swing.context.player(), target, spec.element(), spec.elementCharge());
         }
     }
 
@@ -216,7 +399,8 @@ public final class SlashEngine {
     }
 
     public static void logout(ServerPlayer player) {
-        STATES.remove(player.getUUID());
+        State state = STATES.remove(player.getUUID());
+        if (state != null && state.vanilla != null) cancelVanilla(state);
         SlashParry.clear(player);
     }
 

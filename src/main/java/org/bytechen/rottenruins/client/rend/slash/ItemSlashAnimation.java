@@ -21,8 +21,13 @@ public final class ItemSlashAnimation {
     public record Frame(Matrix4f itemPose, Matrix4f display, Vector3f grip, Vector3f idleGrip) {}
 
     private ItemSlashAnimation() {}
+    /** 物品挥砍表现总开关（动画 + 刀光）；原版攻击模式下仍可单独保留刀光。 */
+    public static boolean trailsEnabled() {
+        return ConfigHelper.itemOnlySwordSlashes();
+    }
+    /** 自定义挥砍动画只在非原版模式下接管渲染；原版模式交给原版挥手动画。 */
     public static boolean enabled() {
-        return ConfigHelper.configHolder == null || ConfigHelper.configHolder.get().itemOnlySwordSlashes;
+        return trailsEnabled() && !org.bytechen.rottenruins.client.combat.slash.SlashClient.vanillaMode();
     }
     public static SlashMotion.Pose pose(LivingEntity entity, InteractionHand hand, ItemStack stack, float partialTick,
                                        boolean firstPerson) {

@@ -5,6 +5,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import org.bytechen.rottenruins.client.entity.layer.CollapsarBladeLayer;
 import org.bytechen.rottenruins.client.entity.layer.GlowLayer;
 import org.bytechen.rottenruins.client.entity.layer.CorruptionPlayerLayer;
 import org.bytechen.rottenruins.client.entity.model.GeoBaseModel;
@@ -61,6 +62,9 @@ public class ClientEventHelpers {
         ClientRenderRegistry.registerRenderLayer(
                 EntityTypeRegistry.HEAVY_BOMB_TNT.get(),
                 new GlowLayer("textures/entity/heavy_bomb_tnt_glow_layer.png"));
+        CollapsarBladeLayer blade = new CollapsarBladeLayer();
+        ClientRenderRegistry.registerModelBehavior(EntityTypeRegistry.COLLAPSAR.get(), blade);
+        ClientRenderRegistry.registerRenderLayer(EntityTypeRegistry.COLLAPSAR.get(), blade);
         ClientRenderRegistry.registerRenderLayer(
                 EntityTypeRegistry.COLLAPSAR.get(),
                 new GlowLayer("textures/entity/collapsar_glow_layer.png"));

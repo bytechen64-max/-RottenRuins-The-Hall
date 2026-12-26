@@ -30,6 +30,8 @@ public final class TrackedSlashTrails {
     private record Scope(AbstractClientPlayer player, ItemStack stack, ItemDisplayContext context, boolean first) {}
     private static final Deque<Scope> SCOPES = new ArrayDeque<>();
     private static final Map<AbstractClientPlayer, State[]> STATES = new WeakHashMap<>();
+    private record BoneState(BoneTrail trail, SlashTrail material, SlashEffect effect) {}
+    private static final Map<LivingEntity, BoneState> BONES = new WeakHashMap<>();
     private record SolvedFrame(ItemDisplayContext context,int sequence,double time,Matrix4f modelPose) {}
     private static final Map<AbstractClientPlayer,SolvedFrame[]> FRAMES=new WeakHashMap<>();
     private static final MultiBufferSource.BufferSource BUFFERS = MultiBufferSource.immediate(new BufferBuilder(32768));
@@ -47,7 +49,13 @@ public final class TrackedSlashTrails {
         Vec3 origin; AnchorProfile.View view; SlashTrail material; SlashEffect effect; double cutStart,cutEnd;
     }
     private TrackedSlashTrails() {}
-    public static void clear() { STATES.clear(); FRAMES.clear(); SCOPES.clear(); PENDING.clear(); SlashAirRefraction.clear(); }
+    public static void clear() { STATES.clear(); BONES.clear(); FRAMES.clear(); SCOPES.clear(); PENDING.clear(); SlashAirRefraction.clear(); }
+    public static BoneTrail boneTrail(LivingEntity owner, SlashTrail material, SlashEffect effect,
+                                      double minSpeed, double graceTicks) {
+        return BONES.computeIfAbsent(owner, key ->
+                new BoneState(new BoneTrail(minSpeed, graceTicks), material, effect)).trail;
+    }
+    public static void clearBoneTrail(LivingEntity owner) { BONES.remove(owner); }
     public static void clear(AbstractClientPlayer player) { STATES.remove(player); FRAMES.remove(player); }
     public static void publishFrame(LivingEntity entity,ItemStack stack,ItemDisplayContext context,Matrix4f modelPose){
         if(!(entity instanceof AbstractClientPlayer player)||HeldItemOutlineRenderer.isCaptureActive()||ShaderPackDetector.isShadowPass())return;
@@ -84,7 +92,7 @@ public final class TrackedSlashTrails {
         SCOPES.pop();
     }
     public static void capture(ItemStack stack, ItemDisplayContext context, PoseStack poses) {
-        if (SCOPES.isEmpty() || HeldItemOutlineRenderer.isCaptureActive() || ShaderPackDetector.isShadowPass() || !ItemSlashAnimation.enabled()) return;
+        if (SCOPES.isEmpty() || HeldItemOutlineRenderer.isCaptureActive() || ShaderPackDetector.isShadowPass() || !ItemSlashAnimation.trailsEnabled()) return;
         Scope scope = SCOPES.peek();
         if (scope.player==null || scope.context!=context || scope.stack!=stack) return;
         var active = SlashClient.active(scope.player); var profile = AnchorProfiles.get(stack);
@@ -94,6 +102,9 @@ public final class TrackedSlashTrails {
         Minecraft mc = Minecraft.getInstance();
         double now = scope.player.tickCount + mc.getFrameTime();
         double elapsed = now-active.startTick(), progress=elapsed/active.visual().animationTicks();
+        // 原版攻击模式下物品姿态由原版挥手动画驱动：直接用原版 attackAnim 作为采样窗口进度，
+        // 记录下来的就是原版弧度；挥手结束后 attackAnim 归零，自然停止追加而保留历史淡出。
+        if (active.vanilla()) progress = scope.player.getAttackAnim(mc.getFrameTime());
         State[] pair = STATES.computeIfAbsent(scope.player,p->new State[2]); int index=scope.first?0:1;
         State state=pair[index];
         if(state==null || state.sequence!=active.visual().sequence()) {
@@ -104,12 +115,15 @@ public final class TrackedSlashTrails {
         var renderer=effect.renderer().equals("inherit")?base.renderer():effect.renderer().equals("texture")?SlashTrail.TEXTURE:SlashTrail.SHADER;
         state.material=new SlashTrail(renderer,net.minecraft.resources.ResourceLocation.parse(effect.texture()),effect.tint(base.color()),base.width(),base.radius(),(int)Math.ceil(effect.lifetimeTicks()));
         state.history.prune(now,effect.lifetimeTicks());
-        state.cutStart=active.startTick()+active.visual().animationTicks()*view.start();
-        state.cutEnd=active.startTick()+active.visual().animationTicks()*view.end();
+        // 原版 attackAnim 比“挥手开始 tick”晚 1 tick 才从 0 开始插值；时间戳同步补偿，
+        // 让着色器前沿/贴图 u 与原版采样点对应。自定义动画仍沿用原公式。
+        double timeOffset = active.vanilla() ? 1.0 : 0.0;
+        state.cutStart=active.startTick()+timeOffset+active.visual().animationTicks()*view.start();
+        state.cutEnd=active.startTick()+timeOffset+active.visual().animationTicks()*view.end();
         if(progress<view.start() || progress>view.end()) { state.oldPose=null;return; }
         if(Double.isFinite(state.lastTime) && now<=state.lastTime+1e-6) return;
         Matrix4f matrix=new Matrix4f(poses.last().pose());
-        var frames=FRAMES.get(scope.player);
+        var frames=active.vanilla()?null:FRAMES.get(scope.player);
         var solved=frames==null?null:frames[index];
         if(solved!=null&&solved.context==context&&solved.sequence==state.sequence&&Math.abs(solved.time-now)<1e-6)
             matrix.set(solved.modelPose);
@@ -149,8 +163,10 @@ public final class TrackedSlashTrails {
             worldInverse=new Matrix4f(event.getPoseStack().last().pose()).invert();camera=event.getCamera().getPosition();
             worldProjection=new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix());
         }
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || !ItemSlashAnimation.enabled())return;
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
         PENDING.clear();
+        prepareBoneTrails(event, mc);
+        if(!ItemSlashAnimation.trailsEnabled())return;
         for(var entry:List.copyOf(STATES.entrySet())) {
             var player=entry.getKey();State[] pair=entry.getValue();
             if(player.level()!=mc.level || SlashClient.active(player)==null){STATES.remove(player);continue;}
@@ -161,6 +177,49 @@ public final class TrackedSlashTrails {
             prepare(state,player.tickCount+event.getPartialTick(),poses);poses.popPose();
         }
     }
+    private static void prepareBoneTrails(RenderLevelStageEvent event, Minecraft mc) {
+        if (BONES.isEmpty() || mc.level == null) return;
+        double now = mc.level.getGameTime() + (double) event.getPartialTick();
+        Vec3 eye = event.getCamera().getPosition();
+        var iterator = BONES.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            LivingEntity owner = entry.getKey();
+            if (owner == null || owner.level() != mc.level || !owner.isAlive() || owner.isInvisible()) {
+                iterator.remove();
+                continue;
+            }
+            BoneState state = entry.getValue();
+            var samples = state.trail.samples(now, state.effect.lifetimeTicks());
+            if (samples.size() < 2 || SlashTrailShaders.shader == null) continue;
+            var origin = state.trail.origin();
+            Matrix4f matrix = new Matrix4f(RenderSystem.getModelViewMatrix())
+                    .mul(event.getPoseStack().last().pose())
+                    .translate((float)(origin.x() - eye.x), (float)(origin.y() - eye.y), (float)(origin.z() - eye.z));
+            enqueue(samples, state.material, state.effect, owner.getId(), samples.get(0).time(),
+                    samples.get(samples.size() - 1).time(), now, matrix);
+        }
+    }
+
+    /**
+     * 原版攻击模式的粒子刀光用：返回当前视角最近的物品锚点历史（世界坐标）。
+     * 第一、第三人称各自独立采样，与原版物品渲染矩阵同源，不额外推算弧线。
+     */
+    public record WorldSample(double time, List<Vec3> points) {}
+    public static List<WorldSample> worldSamples(AbstractClientPlayer player, boolean first) {
+        State[] pair = STATES.get(player);
+        State state = pair == null ? null : pair[first ? 0 : 1];
+        if (state == null || state.origin == null) return List.of();
+        List<WorldSample> out = new ArrayList<>();
+        for (TrailHistory.Sample sample : state.history.samples()) {
+            List<Vec3> points = new ArrayList<>(sample.points().size());
+            for (TrailHistory.Point p : sample.points()) {
+                points.add(state.origin.add(p.x(), p.y(), p.z()));
+            }
+            out.add(new WorldSample(sample.time(), List.copyOf(points)));
+        }
+        return List.copyOf(out);
+    }
     private static void prepare(State state,double now,PoseStack poses) {
         if(state.view==null)return;
         state.history.prune(now,state.effect.lifetimeTicks());var samples=state.history.samples();if(samples.size()<2)return;
@@ -168,9 +227,14 @@ public final class TrackedSlashTrails {
         if(SlashTrailRenderers.hasRenderer(material.renderer()))return;
         if(!material.renderer().equals(SlashTrail.TEXTURE) && !material.renderer().equals(SlashTrail.SHADER))return;
         if(material.renderer().equals(SlashTrail.SHADER) && SlashTrailShaders.shader==null)return;
-        var sections=TrailRibbonGeometry.sections(samples,state.effect.width(),state.effect.curvature(),state.effect.stability());
         Matrix4f matrix=new Matrix4f(RenderSystem.getModelViewMatrix()).mul(poses.last().pose());
-        PENDING.add(new DrawEntry(samples,sections,material,state.effect,state.sequence,state.cutStart,state.cutEnd,now,matrix,new Matrix4f(worldProjection)));
+        enqueue(samples, material, state.effect, state.sequence, state.cutStart, state.cutEnd, now, matrix);
+    }
+    private static void enqueue(List<TrailHistory.Sample> samples, SlashTrail material, SlashEffect effect,
+                                int sequence, double start, double end, double now, Matrix4f matrix) {
+        var sections = TrailRibbonGeometry.sections(samples, effect.width(), effect.curvature(), effect.stability());
+        PENDING.add(new DrawEntry(samples, sections, material, effect, sequence, start, end, now,
+                matrix, new Matrix4f(worldProjection)));
     }
     /** Both passes consume the same immutable frame. Copy clean world color BEFORE drawing light. */
     public static void renderDeferred() {
@@ -220,7 +284,7 @@ public final class TrackedSlashTrails {
                 vertex(vertices,poses,pb.get(j),r,g,b,alpha1,u1,v0);
             }
         }
-        sparks(state,samples,now,poses,r,g,b,opacity);
+        if (state.effect.particles() > 0) sparks(state,samples,now,poses,r,g,b,opacity);
         BUFFERS.endBatch();
     }
     private static void sparks(DrawEntry state,List<TrailHistory.Sample> samples,double now,PoseStack poses,float r,float g,float b,float opacity) {

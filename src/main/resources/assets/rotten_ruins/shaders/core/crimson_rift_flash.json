@@ -1,0 +1,13 @@
+{
+  "blend": { "func": "add", "srcrgb": "srcalpha", "dstrgb": "1-srcalpha" },
+  "vertex": "rotten_ruins:outline_ring",
+  "fragment": "rotten_ruins:crimson_rift_flash",
+  "attributes": [ "Position", "UV0" ],
+  "samplers": [],
+  "uniforms": [
+    { "name": "SeamPixels", "type": "float", "count": 4, "values": [ 0, 0, 0, 0 ] },
+    { "name": "Resolution", "type": "float", "count": 2, "values": [ 1, 1 ] },
+    { "name": "Progress", "type": "float", "count": 1, "values": [ 0 ] },
+    { "name": "White", "type": "float", "count": 1, "values": [ 0 ] }
+  ]
+}

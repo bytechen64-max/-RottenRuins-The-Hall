@@ -1,13 +1,17 @@
 package org.bytechen.rottenruins.client.rend.gui;
 
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
@@ -17,6 +21,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.api.render.GuiEffectTypes;
+import org.bytechen.rottenruins.client.rend.CrimsonRiftEffect;
 import org.bytechen.rottenruins.client.rend.SplendidingShaders;
 import org.bytechen.rottenruins.client.rend.glint.ShaderPackDetector;
 import org.jetbrains.annotations.Nullable;
@@ -30,6 +35,37 @@ public final class GuiShaderRenderer {
     private GuiShaderRenderer() {}
 
     @SubscribeEvent
+    public static void registerPreview(RegisterClientCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("rrsrift")
+                .executes(ctx -> previewRift(0))
+                .then(Commands.argument("right", DoubleArgumentType.doubleArg(-10, 10))
+                        .executes(ctx -> previewRift(DoubleArgumentType.getDouble(ctx, "right"))))
+                .then(Commands.literal("stop").executes(ctx -> {
+                    CrimsonRiftEffect.stopPreview();
+                    return 1;
+                })));
+    }
+
+    private static int previewRift(double right) {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return 0;
+        if (SplendidingShaders.crimsonRiftShader == null || SplendidingShaders.crimsonRiftFlashShader == null) {
+            player.displayClientMessage(Component.literal("裂空着色器未加载，请检查日志中的 crimson_rift。"), false);
+            return 0;
+        }
+        CrimsonRiftEffect.play(player, right);
+        return 1;
+    }
+
+    @SubscribeEvent
+    public static void renderRift(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
+            CrimsonRiftEffect.capture(event.getCamera().getPosition(), event.getPoseStack().last().pose(),
+                    event.getProjectionMatrix(), event.getPartialTick());
+        }
+    }
+
+    @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
             GuiShaderManager.getInstance().tick();
@@ -40,6 +76,7 @@ public final class GuiShaderRenderer {
     public static void onWorldUnload(LevelEvent.Unload event) {
         if (event.getLevel().isClientSide()) {
             GuiShaderManager.getInstance().clearAll();
+            CrimsonRiftEffect.stop();
         }
     }
 

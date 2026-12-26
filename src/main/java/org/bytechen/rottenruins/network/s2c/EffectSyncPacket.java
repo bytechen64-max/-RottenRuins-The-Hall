@@ -12,6 +12,8 @@ import java.util.function.Supplier;
  * 客户端特效同步包，由服务端发送，触发客户端渲染器创建或更新特效。
  */
 public class EffectSyncPacket {
+    public static final String COLLAPSAR_RIFT = "collapsar_rift";
+
     private final String typeId;
     private final UUID instanceId;
     private final CompoundTag data;

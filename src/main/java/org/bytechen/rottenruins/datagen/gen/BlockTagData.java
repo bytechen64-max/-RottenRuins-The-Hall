@@ -4,8 +4,11 @@ import net.minecraft.tags.BlockTags;
 import org.bytechen.rottenruins.HallMod;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
+import net.minecraft.world.level.block.Block;
+import net.minecraftforge.common.Tags;
 import net.minecraftforge.common.data.BlockTagsProvider;
 import net.minecraftforge.common.data.ExistingFileHelper;
+import org.bytechen.rottenruins.overworld.registry.AnomalyMetals;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
 
 import javax.annotation.Nullable;
@@ -19,6 +22,18 @@ public class BlockTagData extends BlockTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
+        Block[] anomalyMetalBlocks = {
+                AnomalyMetals.LIGHT_ORE.get(), AnomalyMetals.DEEPSLATE_LIGHT_ORE.get(),
+                AnomalyMetals.LIGHT_STEEL_BLOCK.get(), AnomalyMetals.LIGHT_GRATE.get(),
+                AnomalyMetals.HEAVY_ORE.get(), AnomalyMetals.DEEPSLATE_HEAVY_ORE.get(),
+                AnomalyMetals.HEAVY_STEEL_BLOCK.get(), AnomalyMetals.HEAVY_FRAME.get()
+        };
+        tag(BlockTags.MINEABLE_WITH_PICKAXE).add(anomalyMetalBlocks);
+        tag(BlockTags.NEEDS_IRON_TOOL).add(anomalyMetalBlocks);
+        tag(Tags.Blocks.ORES).add(
+                AnomalyMetals.LIGHT_ORE.get(), AnomalyMetals.DEEPSLATE_LIGHT_ORE.get(),
+                AnomalyMetals.HEAVY_ORE.get(), AnomalyMetals.DEEPSLATE_HEAVY_ORE.get());
+        tag(Tags.Blocks.STORAGE_BLOCKS).add(AnomalyMetals.LIGHT_STEEL_BLOCK.get(), AnomalyMetals.HEAVY_STEEL_BLOCK.get());
 
         tag(BlockTags.MINEABLE_WITH_PICKAXE)
                 .add(RegisterBlock.DOMITE_MINERAL.get());

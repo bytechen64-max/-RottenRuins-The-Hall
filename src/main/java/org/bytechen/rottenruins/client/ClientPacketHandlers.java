@@ -1,6 +1,7 @@
 package org.bytechen.rottenruins.client;
 
 import net.minecraft.client.Minecraft;
+import org.bytechen.rottenruins.content.armor.CourtCrystalRingItem;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
@@ -94,6 +95,15 @@ public final class ClientPacketHandlers {
         PacketActionRegistry.register(HeartLosePacket.ACTION, (data, ctx) -> {
             if (!(data.getValue() instanceof CompoundTag tag)) return;
             spawnHeartLose(tag);
+        });
+
+        PacketActionRegistry.register(CourtCrystalRingItem.MOB_MARKER, (data, ctx) -> {
+            ClientLevel level = Minecraft.getInstance().level;
+            if (level == null || !(data.getValue() instanceof CompoundTag tag) || !tag.hasUUID("uuid")) return;
+            var mob = level.getEntity(tag.getInt("id"));
+            if (mob == null || !mob.getUUID().equals(tag.getUUID("uuid"))) return;
+            if (tag.getBoolean("equipped")) mob.getPersistentData().putBoolean(CourtCrystalRingItem.MOB_MARKER, true);
+            else mob.getPersistentData().remove(CourtCrystalRingItem.MOB_MARKER);
         });
 
         // 受击血花：服务端按"攻击源 → 受击者"算好方向/距离模长/数量，这里只负责表现。

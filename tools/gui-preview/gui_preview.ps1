@@ -85,6 +85,8 @@ if (-not (Test-Path $asciiFont)) {
 
 $baseSources = @(
     'src\main\java\org\bytechen\rottenruins\client\gui\WandHudGeometry.java',
+    'src\main\java\org\bytechen\rottenruins\client\gui\WandSlot.java',
+    'tools/gui-preview/WandWidgets.java',
     'src\main\java\org\bytechen\rottenruins\client\gui\WandHudPicker.java',
     'src\main\java\org\bytechen\rottenruins\client\gui\WandHudMotion.java',
     'src\main\java\org\bytechen\rottenruins\client\gui\WandHudVisuals.java',
@@ -127,7 +129,9 @@ foreach ($s in $scenes) {
     $classes = "build\gui-preview\classes\$s"
     New-Item -ItemType Directory -Force $classes | Out-Null
     Write-Host "== scene: $s ==" -ForegroundColor Cyan
-    javac -encoding UTF-8 -cp $cp -d $classes @baseSources $sceneFile
+    $sceneSources = @($sceneFile)
+    if ($s -eq 'wand_compare') { $sceneSources += 'tools/gui-preview/SceneWandHud.java' }
+    javac -encoding UTF-8 -cp $cp -d $classes @baseSources @sceneSources
     if ($LASTEXITCODE -ne 0) {
         throw "javac failed for scene '$s'"
     }

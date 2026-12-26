@@ -1,0 +1,9 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "rotten_ruins:ore_light_anomaly_metal",
+    "rotten_ruins:ore_heavy_anomaly_metal"
+  ],
+  "step": "underground_ores"
+}

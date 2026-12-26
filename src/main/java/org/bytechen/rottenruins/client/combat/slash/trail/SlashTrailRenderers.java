@@ -28,7 +28,7 @@ public final class SlashTrailRenderers {
     public static boolean hasRenderer(ResourceLocation key) { return DRAWERS.containsKey(key); }
 
     @SubscribeEvent public static void world(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || !ItemSlashAnimation.enabled()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || !ItemSlashAnimation.trailsEnabled()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         PoseStack poses = event.getPoseStack(); poses.pushPose();
@@ -44,9 +44,12 @@ public final class SlashTrailRenderers {
         Drawer drawer = DRAWERS.get(trail.renderer());
         if (drawer == null) return;
         float elapsed = player.tickCount - active.startTick() + partialTick;
-        float start = visual.animationTicks() * SlashMotion.PREPARE_END, end = visual.animationTicks() * SlashMotion.CUT_END;
+        boolean vanilla = active.vanilla();
+        float start = vanilla ? 0 : visual.animationTicks() * SlashMotion.PREPARE_END;
+        float end = vanilla ? visual.animationTicks() + 1 : visual.animationTicks() * SlashMotion.CUT_END;
         if (elapsed <= start || elapsed >= end + trail.lifetimeTicks()) return;
-        float front = Math.max(0, Math.min(1, (elapsed - start) / (end - start)));
+        float front = vanilla ? Math.max(0, Math.min(1, player.getAttackAnim(partialTick)))
+                : SlashMotion.sweepProgress(elapsed / visual.animationTicks());
         float alpha = elapsed < end ? 1 : 1 - (elapsed - end) / trail.lifetimeTicks();
         drawer.draw(new Frame(player, active, partialTick, front, Math.max(0, front - 0.65F), alpha), poses, BUFFERS);
         BUFFERS.endBatch();

@@ -35,7 +35,7 @@ public final class SlashMotion {
         };
         float dy = direction == Direction.UPPER_LEFT_TO_LOWER_RIGHT
                 || direction == Direction.UPPER_RIGHT_TO_LOWER_LEFT ? -DIAGONAL : 0;
-        float cut = smooth(clamp((progress - PREPARE_END) / (CUT_END - PREPARE_END)));
+        float cut = sweepProgress(progress);
         float angle=(float)Math.toRadians(SWEEP_DEGREES)*(cut-.5F);
         float sine=(float)Math.sin(angle),cosine=(float)Math.cos(angle);
         Vec blade = new Vec(dx*sine,dy*sine,-cosine);
@@ -45,6 +45,12 @@ public final class SlashMotion {
         return new Pose(edge, blade, edge.cross(blade), weight,
                 Math.signum(dx) * (2 * cut - 1) * 1.05F, dy == 0 ? 0.05F : (1 - 2 * cut) * 0.82F, progress);
     }
+    /** Concentrate angular speed near mid-cut while keeping both ends at rest. */
+    public static float sweepProgress(float progress) {
+        double t = clamp((progress - PREPARE_END) / (CUT_END - PREPARE_END));
+        return (float) (t * t * t * (t * (6 * t - 15) + 10));
+    }
+
     private static float clamp(float t) { return Math.max(0, Math.min(1, t)); }
     private static float smooth(float t) { return t * t * (3 - 2 * t); }
 }

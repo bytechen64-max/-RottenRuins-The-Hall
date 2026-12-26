@@ -62,6 +62,12 @@ public class SplendidingConfig implements ConfigData {
     @Comment("挥砍接口的物品动画与刀光（仅客户端表现开关）：只有实现 ISlashWeapon 的武器生效，范围伤害与冷却由服务端配置。")
     public boolean itemOnlySwordSlashes = true;
 
+    @Comment("原版武器攻击模式：false（默认）= 使用本模组的挥砍动画与范围攻击；"
+            + "true = 使用原版挥手动画与 Player#attack 结算（蓄力倍率、暴击、横扫与附魔等按原版）。"
+            + "仍保留连段计数、刀光与武器自身的命中效果。服务端为准并同步给客户端，修改后重进世界生效。")
+    @ConfigEntry.Gui.Tooltip
+    public boolean vanillaWeaponAttack = false;
+
     public static final int DEFAULT_HIGH_POTENTIAL_CHUNK_RARITY = 64;
 
     @Comment("高势区生成稀有度：平均每 N 个区块出现一个，数值越小越密集。"

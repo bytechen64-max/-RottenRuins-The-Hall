@@ -19,6 +19,14 @@
     ],
     "subtitle": "subtitles.rotten_ruins.collapse_burst"
   },
+  "collapsar_battle": {
+    "sounds": [
+      {
+        "name": "rotten_ruins:collapsar_battle",
+        "stream": true
+      }
+    ]
+  },
   "rip_body": {
     "sounds": [
       "rotten_ruins:rip_body"

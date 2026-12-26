@@ -22,6 +22,9 @@ public class DataGenEvent {
         event.getGenerator().addProvider(event.includeClient(), new PotentialBlockData(out, efh));
         // 腐化系特殊方块（残骸 / 血肉温床 / 腐染矮草 / 腐染经络）的 blockstate+model
         event.getGenerator().addProvider(event.includeClient(), new CorruptionBlockStateData(out, efh));
+        efh.trackGenerated(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(org.bytechen.rottenruins.HallMod.MODID, "item/court_crystal_ring"),
+                net.minecraft.server.packs.PackType.CLIENT_RESOURCES, ".png", "textures");
+        event.getGenerator().addProvider(event.includeClient(), new CrystalRingTexture(out));
         event.getGenerator().addProvider(event.includeClient(), new ItemGenData(out, efh));
         event.getGenerator().addProvider(event.includeClient(), new LangDataCN(out, "zh_cn"));
         event.getGenerator().addProvider(event.includeClient(), new LangDataEN(out, "en_us"));

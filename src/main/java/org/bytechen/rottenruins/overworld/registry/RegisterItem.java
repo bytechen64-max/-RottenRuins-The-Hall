@@ -14,6 +14,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import org.bytechen.rottenruins.overworld.registry.items.*;
+import org.bytechen.rottenruins.content.item.AnomalyMetalBoomerangItem;
 import org.bytechen.rottenruins.content.item.IndexQueryArrayItem;
 import org.bytechen.rottenruins.content.item.CompiledRedstoneDustItem;
 import org.bytechen.rottenruins.content.item.CosmicBoomerangItem;
@@ -42,6 +43,10 @@ public class RegisterItem {
 
     public static final RegistryObject<Item> HALL_BOOMERANG = ITEMS.register("hall_boomerang", HallBoomerangItem::new);
     public static final RegistryObject<Item> COSMIC_BOOMERANG = ITEMS.register("cosmic_boomerang", CosmicBoomerangItem::new);
+    public static final RegistryObject<Item> LIGHT_ANOMALY_BOOMERANG = ITEMS.register("light_anomaly_boomerang",
+            () -> new AnomalyMetalBoomerangItem(6.0F, 8));
+    public static final RegistryObject<Item> HEAVY_ANOMALY_BOOMERANG = ITEMS.register("heavy_anomaly_boomerang",
+            () -> new AnomalyMetalBoomerangItem(9.0F, 20));
 
     public static RegistryObject<Item> registerSimpleItem(String name) {
         return ITEMS.register(name, () -> new Item(new Item.Properties().stacksTo(64)));
@@ -404,6 +409,9 @@ public class RegisterItem {
             org.bytechen.rottenruins.content.item.KnowledgeTome.Branch.INFERNAL);
     public static final RegistryObject<Item> KNOWLEDGE_END = knowledge("knowledge_end",
             org.bytechen.rottenruins.content.item.KnowledgeTome.Branch.END);
+
+    public static final RegistryObject<Item> COURT_CRYSTAL_RING =
+            ITEMS.register("court_crystal_ring", org.bytechen.rottenruins.content.armor.CourtCrystalRingItem::new);
 
     public static final RegistryObject<Item> CRUDE_LIVING_HELMET =
             crudeLiving(net.minecraft.world.item.ArmorItem.Type.HELMET);

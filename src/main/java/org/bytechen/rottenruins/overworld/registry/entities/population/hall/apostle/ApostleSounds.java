@@ -5,10 +5,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.bytechen.rottenruins.overworld.registry.SoundEventRegistry;
 
 /**
- * 使徒技能音效：模组没有技能音效素材，全部复用原版音源，按"起手 → 蓄力 → 爆发 → 持续 → 收尾"分层，
- * 用 volume / pitch 拉距离感。所有方法必须在服务端调用（原版只在服务端把声音广播给附近玩家）；换音色只改下面的常量。
+ * 使徒技能音效按起手、蓄力、爆发和收尾分层。服务端将声音广播给附近玩家。
  */
 public final class ApostleSounds {
 
@@ -81,6 +81,10 @@ public final class ApostleSounds {
     public static void slashFinish(Level level, Vec3 pos) {
         play(level, SLASH_FINISH, pos, 1.1f, 1.05f);
         play(level, SLASH_FINISH_HIT, pos, 1.0f, 0.95f);
+    }
+
+    public static void blackFlash(Level level, Vec3 pos) {
+        play(level, SoundEventRegistry.BLACK_FLASH.get(), pos, 2.0F, 1.0F);
     }
 
     public static void finisherStart(Level level, Vec3 pos) {

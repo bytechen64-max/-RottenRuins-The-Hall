@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": {
+      "item": "rotten_ruins:light_anomaly_steel"
+    }
+  },
+  "pattern": [
+    "II",
+    " I"
+  ],
+  "result": {
+    "item": "rotten_ruins:light_anomaly_boomerang"
+  },
+  "show_notification": true
+}

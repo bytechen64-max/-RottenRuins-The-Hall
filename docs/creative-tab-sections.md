@@ -2,11 +2,11 @@
 
 一个标签里塞一百多个物品时，原版只有一条扁平的物品流 —— 找东西全靠眼睛。
 这套东西把标签内容声明成若干**分区**，每个分区在网格里以一行
-**金属铭牌 + 居中银色标题**开头：
+**金属铭牌 + 居中深灰标题**开头：
 
 ```
 ┌─ 创造模式物品栏 ─────────────────────────────────┐
-│ [畸骸与王庭生物]                                   │  ← 隔断行：9 个空槽 + 金属铭牌 + 银色标题
+│ [畸骸与王庭生物]                                   │  ← 隔断行：9 个空槽 + 金属铭牌 + 深灰标题
 │  🥚 🥚 🥚 🥚 🥚 🥚 🥚 🥚 🥚                        │
 │  🥚                                                │
 │  □ □ □ □ □ □ □ □ □   ← 段尾补空到整行（不然标题行会从半行处折下去）
@@ -86,7 +86,7 @@ CreativeModeInventoryScreenMixin#splendiding$rebuildLayout()
 ItemPickerMenu.items  →  scrollTo(scrollOffs)  →  网格
         │
         ▼
-ContainerScreenEvent.Render.Foreground → 金属铭牌 + 固定银色标题
+ContainerScreenEvent.Render.Foreground → 金属铭牌 + 固定深灰标题
 ```
 
 重排是**幂等**的：它只读 `selectedTab.getDisplayItems()`，不读已经改过的 `menu.items`，
@@ -119,7 +119,7 @@ ContainerScreenEvent.Render.Foreground → 金属铭牌 + 固定银色标题
 
 ## 六、材质与标题
 
-当前方案为冷蓝灰银边与金属铭牌，贴图位于
+当前方案为A1 缎银与青色宝石铭牌，贴图位于
 `assets/rotten_ruins/textures/gui/creative_inventory/`。
 生成命令、UV 表和预览见 [创造栏贴图说明](proposals/creative-inventory/README.md)。
 

@@ -14,7 +14,7 @@ public final class AxeSlash {
     /** 多米勒特斧：合金级，第三次劈砍加重。 */
     public static final SlashSpec SPEC = SlashSpec.builder()
             .range(3.5, 0, 108, 1.2)
-            .timing(20, 14, 0.46F)
+            .timing(20, 12, 0.46F)
             .damage(0.85F, 0.6F, 4, 2)
             .launch(0.18F)
             .element(SlashElement.HEAT, 3)
@@ -26,7 +26,7 @@ public final class AxeSlash {
     /** 粗制斧：早期工具，范围与目标数再收一档。 */
     public static final SlashSpec CRUDE_SPEC = SlashSpec.builder()
             .range(3.2, 0, 100, 1.1)
-            .timing(24, 16, 0.48F)
+            .timing(24, 14, 0.48F)
             .damage(0.8F, 0.5F, 3, 1)
             .launch(0.14F)
             .element(SlashElement.HEAT, 2)

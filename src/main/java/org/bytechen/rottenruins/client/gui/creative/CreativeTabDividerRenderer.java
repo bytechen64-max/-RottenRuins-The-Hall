@@ -15,7 +15,7 @@ import org.bytechen.rottenruins.HallMod;
 import java.util.Map;
 
 /**
- * 分区行使用冷蓝灰金属铭牌与固定银色标题（D + 1）。
+ * 分区行使用缎银铭牌与无阴影深灰标题（A1）。
  * Foreground 在槽位高亮之后绘制，不透明的 162×18 铭牌同时遮住空槽边框与高亮。
  * GuiGraphics 已有面板平移，贴图和文字均使用面板相对坐标。
  */
@@ -26,8 +26,8 @@ public final class CreativeTabDividerRenderer {
             "textures/gui/creative_inventory/dividers.png");
     private static final int GRID_W = 162;
     private static final int ROW_H = 18;
-    private static final int TITLE_COLOR = 0xFFBDCCDF;
-    // Keep text away from the border and the rivets at each end.
+    private static final int TITLE_COLOR = 0xFF303E4C;
+    // Keep text away from the border and the gems at each end.
     private static final int TITLE_WIDTH = GRID_W - 20;
 
     private CreativeTabDividerRenderer() {}
@@ -59,7 +59,7 @@ public final class CreativeTabDividerRenderer {
                 text = font.plainSubstrByWidth(text, TITLE_WIDTH - font.width(ellipsis)) + ellipsis;
             }
             gui.drawString(font, text, 8 + (GRID_W - font.width(text)) / 2,
-                    y + (ROW_H - font.lineHeight) / 2, TITLE_COLOR, true);
+                    y + (ROW_H - font.lineHeight) / 2, TITLE_COLOR, false);
         }
     }
 }

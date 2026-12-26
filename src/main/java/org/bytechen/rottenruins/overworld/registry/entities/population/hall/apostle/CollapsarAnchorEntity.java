@@ -2,6 +2,7 @@ package org.bytechen.rottenruins.overworld.registry.entities.population.hall.apo
 
 import java.util.UUID;
 import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -42,7 +43,7 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
     private static final double SPEED = 1.35D;
     private static final double BLAST_RADIUS = 3.0D;
     private static final float BLAST_DAMAGE = 24.0F;
-    private static final int LIFETIME = 200;
+    private static final int FLIGHT_LIFETIME = 200;
     /** 落地后最多留这么久（tick）：本体一直没空过来就自己消失，免得锚点永远躺在地上。 */
     private static final int LANDED_LIFETIME = 200;
     private static final double GIANT_SCALE = 10.0D;
@@ -57,6 +58,7 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
             SynchedEntityData.defineId(CollapsarAnchorEntity.class, EntityDataSerializers.LONG);
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+    private final long flightEndsAt;
 
     @Nullable
     private UUID ownerId;
@@ -65,9 +67,11 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
 
     public CollapsarAnchorEntity(EntityType<? extends CollapsarAnchorEntity> type, Level level) {
         super(type, level);
+        this.flightEndsAt = level.getGameTime() + FLIGHT_LIFETIME;
         this.noCulling = true;
     }
 
+    @Nullable
     public static CollapsarAnchorEntity launch(ServerLevel level, LivingEntity owner, Vec3 from, Vec3 toward) {
         CollapsarAnchorEntity anchor = new CollapsarAnchorEntity(
                 org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry.COLLAPSAR_ANCHOR.get(), level);
@@ -78,7 +82,7 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
             dir = dir.normalize();
         }
         anchor.setDeltaMovement(dir.x * SPEED, dir.y * SPEED, dir.z * SPEED);
-        level.addFreshEntity(anchor);
+        if (!level.addFreshEntity(anchor)) return null;
         anchor.triggerAnim("anchor_controller", "a3");
         return anchor;
     }
@@ -105,10 +109,14 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
         return this.landed;
     }
 
+    boolean isFlightExpired() {
+        return !this.landed && this.level().getGameTime() >= this.flightEndsAt;
+    }
+
     @Override
     public void tick() {
         super.tick();
-        if (this.level().isClientSide()) {
+        if (!(this.level() instanceof ServerLevel server)) {
             if (this.isGiant()) {
                 this.setPos(this.getX(), this.giantY(0.0D), this.getZ());
             }
@@ -124,13 +132,18 @@ public class CollapsarAnchorEntity extends Entity implements IAutoRenderableEnti
             }
             return;
         }
-        if (this.tickCount > LIFETIME) {
+        if (isFlightExpired()) {
             this.discard();
             return;
         }
         Vec3 motion = this.getDeltaMovement();
         Vec3 next = this.position().add(motion);
-        if (this.level().getBlockState(net.minecraft.core.BlockPos.containing(next)).isSolid()) {
+        BlockPos nextBlock = BlockPos.containing(next);
+        if (!server.isPositionEntityTicking(nextBlock)) {
+            this.discard();
+            return;
+        }
+        if (server.getBlockState(nextBlock).isSolid()) {
             this.land();
             return;
         }

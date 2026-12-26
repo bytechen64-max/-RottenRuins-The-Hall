@@ -19,7 +19,6 @@
     { "name": "uAlpha",      "type": "float",     "count": 1,  "values": [ 1.0 ] },
     { "name": "uSize",       "type": "float",     "count": 1,  "values": [ 1.0 ] },
     { "name": "uBorder",     "type": "float",     "count": 1,  "values": [ 0.085 ] },
-    { "name": "uContent",    "type": "float",     "count": 1,  "values": [ 0.9 ] },
-    { "name": "uAgitation",  "type": "float",     "count": 1,  "values": [ 0.0 ] }
+    { "name": "uContent",    "type": "float",     "count": 1,  "values": [ 0.9 ] }
   ]
 }

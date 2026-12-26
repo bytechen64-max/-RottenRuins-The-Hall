@@ -11,6 +11,7 @@ import org.bytechen.rottenruins.client.entity.render.impl.ShockwaveLateRenderQue
 import org.bytechen.rottenruins.client.entity.render.impl.VerdictBeamLateRenderQueue;
 import org.bytechen.rottenruins.client.entity.render.impl.VerdictFieldLateRenderQueue;
 import org.bytechen.rottenruins.client.story.StoryTextClient;
+import org.bytechen.rottenruins.client.rend.CrimsonRiftEffect;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -51,6 +52,8 @@ public abstract class CosmicAfterLevelMixin {
             // mask 效果层与星空层共用这个相位：世界空间的层在手臂之前回放。
             MaskLayerLateRenderQueue.renderNonFirstPerson();
         }
+        // Scene depth is still intact here. Vanilla clears it before rendering the hand.
+        CrimsonRiftEffect.drawBeforeHand();
     }
 
     /**
@@ -81,5 +84,6 @@ public abstract class CosmicAfterLevelMixin {
         // 绯红誓约「起誓」：蓄力法阵 / 巨型法阵 / 扭曲柱 / 终末光柱。
         CrimsonVowLateRenderQueue.renderAll();
         StoryTextClient.renderDeferred();
+        CrimsonRiftEffect.drawFlash();
     }
 }

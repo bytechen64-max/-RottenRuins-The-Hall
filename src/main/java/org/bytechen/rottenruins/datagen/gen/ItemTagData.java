@@ -7,8 +7,10 @@ import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.level.block.Block;
+import net.minecraftforge.common.Tags;
 import net.minecraftforge.common.data.ExistingFileHelper;
 import org.bytechen.rottenruins.HallMod;
+import org.bytechen.rottenruins.overworld.registry.AnomalyMetals;
 
 import javax.annotation.Nullable;
 import java.util.concurrent.CompletableFuture;
@@ -47,6 +49,10 @@ public class ItemTagData extends ItemTagsProvider {
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
+        copy(Tags.Blocks.ORES, Tags.Items.ORES);
+        copy(Tags.Blocks.STORAGE_BLOCKS, Tags.Items.STORAGE_BLOCKS);
+        tag(Tags.Items.RAW_MATERIALS).add(AnomalyMetals.RAW_LIGHT_METAL.get(), AnomalyMetals.RAW_HEAVY_METAL.get());
+        tag(Tags.Items.INGOTS).add(AnomalyMetals.LIGHT_STEEL.get(), AnomalyMetals.HEAVY_STEEL.get());
 
         // 木板 —— 解锁木棍 / 工作台 / 箱子 / 床 / 书架 / 木桶 / 全套木制工具等 39 条原版配方
         copy(BlockTags.PLANKS, ItemTags.PLANKS);

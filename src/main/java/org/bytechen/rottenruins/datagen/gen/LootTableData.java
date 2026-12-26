@@ -6,6 +6,7 @@ import net.minecraft.data.loot.EntityLootSubProvider;
 import net.minecraft.data.loot.LootTableProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.ItemLike;
@@ -20,6 +21,7 @@ import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.bytechen.rottenruins.HallMod;
+import org.bytechen.rottenruins.overworld.registry.AnomalyMetals;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
 import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionBlocks;
@@ -28,6 +30,7 @@ import org.bytechen.rottenruins.overworld.registry.corruption.CorruptionItems;
 import org.bytechen.rottenruins.overworld.registry.RegisterItem;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -277,11 +280,19 @@ public class LootTableData extends LootTableProvider {
 
         @Override
         protected void generate() {
+            Map<Block, Item> anomalyOreDrops = Map.of(
+                    AnomalyMetals.LIGHT_ORE.get(), AnomalyMetals.RAW_LIGHT_METAL.get(),
+                    AnomalyMetals.DEEPSLATE_LIGHT_ORE.get(), AnomalyMetals.RAW_LIGHT_METAL.get(),
+                    AnomalyMetals.HEAVY_ORE.get(), AnomalyMetals.RAW_HEAVY_METAL.get(),
+                    AnomalyMetals.DEEPSLATE_HEAVY_ORE.get(), AnomalyMetals.RAW_HEAVY_METAL.get());
             ForgeRegistries.BLOCKS.getEntries().stream()
                     .filter(e -> e.getKey().location().getNamespace().equals(HallMod.MODID))
                     .forEach(e -> {
                         Block block = e.getValue();
-                        if (block == RegisterBlock.DOMITE_MINERAL.get()) {
+                        Item rawMetal = anomalyOreDrops.get(block);
+                        if (rawMetal != null) {
+                            add(block, createOreDrop(block, rawMetal));
+                        } else if (block == RegisterBlock.DOMITE_MINERAL.get()) {
                             dropOther(RegisterBlock.DOMITE_MINERAL.get(), RegisterItem.DOMITE_ORE.get());
                         } else if (block == RegisterBlock.DOMERITE_MINERAL.get()) {
                             dropOther(RegisterBlock.DOMERITE_MINERAL.get(), RegisterItem.DOMERITE_ORE.get());

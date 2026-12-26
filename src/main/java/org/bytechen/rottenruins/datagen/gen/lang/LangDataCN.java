@@ -2,6 +2,7 @@ package org.bytechen.rottenruins.datagen.gen.lang;
 
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.datagen.gen.AdvancementProviderData;
+import org.bytechen.rottenruins.overworld.registry.AnomalyMetals;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
 import org.bytechen.rottenruins.overworld.registry.RegisterEffect;
@@ -26,6 +27,8 @@ public class LangDataCN extends LanguageProvider {
         add("tooltip.rotten_ruins.boomerang.damage", "投掷伤害：%s");
         add("tooltip.rotten_ruins.boomerang.cooldown", "投掷冷却：%s 秒");
         add(RegisterItem.HALL_BOOMERANG.get(), "王庭回旋镖");
+        add(RegisterItem.LIGHT_ANOMALY_BOOMERANG.get(), "轻金属异常回旋镖");
+        add(RegisterItem.HEAVY_ANOMALY_BOOMERANG.get(), "重金属异常回旋镖");
         add(RegisterItem.COLLAPSAR_BADGE.get(), "坍缩彩章");
         add("item.rotten_ruins.collapsar_badge.desc", "§[rrs:astral]大坍缩后，群星把颜色留给了你。§[/]");
         add("item.rotten_ruins.collapsar_badge.passive", "受到伤害固定减少 2 点（所有伤害哦）。");
@@ -147,9 +150,9 @@ public class LangDataCN extends LanguageProvider {
         add("death.attack.anomaly_true", "%1$s因异常损伤而死");
         add("death.attack.anomaly_true.player", "%1$s在与%2$s战斗时因异常损伤而死");
 
-        // 创造栏标签页 / 界面左上角的面板标题：带流动渐变（§6 垫底，特效关闭时退回原版金色）。
+        // 创造栏主标题由 RegisterTab 设置颜色。
         add("itemGroup." + HallMod.MODID + ".main",
-                "§[rrs:grad:#000000:#FFD700:speed=0.6]腐朽之疫§[/]");
+                "腐朽之疫");
         // 创造物品栏的分区隔断行标题（见 SectionedCreativeModeTab / RegisterTab）
         add("itemGroup." + HallMod.MODID + ".main.section.creatures", "刷怪蛋");
         add("itemGroup." + HallMod.MODID + ".main.section.materials", "材料");
@@ -218,14 +221,26 @@ public class LangDataCN extends LanguageProvider {
         add(RegisterBlock.HALL_STONE_PRESSURE_PLATE.get(), "王庭石质压力板");
         add(RegisterBlock.DOMITE_MINERAL.get(), "穹顶胚晶矿石");
         add(RegisterBlock.DOMERITE_MINERAL.get(), "穹顶云铁矿石");
+        add(AnomalyMetals.LIGHT_ORE.get(), "轻金属异常浅层矿石");
+        add(AnomalyMetals.DEEPSLATE_LIGHT_ORE.get(), "轻金属异常深层矿石");
+        add(AnomalyMetals.RAW_LIGHT_METAL.get(), "轻金属异常粗矿");
+        add(AnomalyMetals.LIGHT_STEEL.get(), "轻金属异常钢");
+        add(AnomalyMetals.LIGHT_STEEL_BLOCK.get(), "轻金属异常钢块");
+        add(AnomalyMetals.LIGHT_GRATE.get(), "轻金属异常格栅");
+        add(AnomalyMetals.HEAVY_ORE.get(), "重金属异常浅层矿石");
+        add(AnomalyMetals.DEEPSLATE_HEAVY_ORE.get(), "重金属异常深层矿石");
+        add(AnomalyMetals.RAW_HEAVY_METAL.get(), "重金属异常粗矿");
+        add(AnomalyMetals.HEAVY_STEEL.get(), "重金属异常钢");
+        add(AnomalyMetals.HEAVY_STEEL_BLOCK.get(), "重金属异常钢块");
+        add(AnomalyMetals.HEAVY_FRAME.get(), "重金属异常钢架");
         add(RegisterBlock.HALL_VINE.get(), "王庭藤蔓");
         add(RegisterBlock.HALL_FLOWER.get(), "王庭花");
         add(RegisterBlock.HALL_GRASS.get(), "王庭草");
-        add(RegisterBlock.HALL_SANDSTONE.get(), "王庭砂岩");
+        add(RegisterBlock.HALL_SANDSTONE.get(), "王庭坍缩砂岩");
         add(RegisterBlock.HALL_ASH_SAND.get(), "王庭烬痕沙子");
-        add(RegisterBlock.HALL_ASH_CUT_SANDSTONE.get(), "王庭烬痕切制砂岩");
-        add(RegisterBlock.HALL_ASH_SMOOTH_SANDSTONE.get(), "王庭烬痕平滑砂岩");
-        add(RegisterBlock.HALL_ASH_COLLAPSED_CHISELED_SANDSTONE.get(), "王庭烬痕坍缩雕纹砂岩");
+        add(RegisterBlock.HALL_ASH_CUT_SANDSTONE.get(), "王庭坍缩切制砂岩");
+        add(RegisterBlock.HALL_ASH_SMOOTH_SANDSTONE.get(), "王庭坍缩平滑砂岩");
+        add(RegisterBlock.HALL_ASH_COLLAPSED_CHISELED_SANDSTONE.get(), "王庭坍缩雕纹砂岩");
         add(RegisterBlock.HALL_ASH_CACTUS.get(), "王庭烬痕仙人掌");
         add(RegisterBlock.HALL_ASH_DEAD_BUSH.get(), "王庭烬痕枯灌木");
         add(EntityTypeRegistry.INF_PLAYER.get(), "畸骸玩家");
@@ -554,6 +569,7 @@ public class LangDataCN extends LanguageProvider {
         add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]凡界之学识§[/]");
         add(RegisterItem.KNOWLEDGE_INFERNAL.get(), "§[rrs:grad:#FF5A3C:#861414:speed=0.4]狱火之学识§[/]");
         add(RegisterItem.KNOWLEDGE_END.get(), "§[rrs:grad:#B26BFF:#341040:speed=0.4]终末之学识§[/]");
+        add(RegisterItem.COURT_CRYSTAL_RING.get(), "王庭晶环");
         add(RegisterItem.CRUDE_LIVING_HELMET.get(), "粗制活体头盔");
         add(RegisterItem.CRUDE_LIVING_CHESTPLATE.get(), "粗制活体胸甲");
         add(RegisterItem.CRUDE_LIVING_LEGGINGS.get(), "粗制活体护腿");
@@ -747,7 +763,7 @@ public class LangDataCN extends LanguageProvider {
         add("rotten_ruins.gui.markdown.invalid", "无效的文档 ID %s");
 
         // ---- 音效字幕（见 SoundData）----
-        add("subtitles." + HallMod.MODID + ".black_flash", "寰宇回旋镖：黑闪爆发");
+        add("subtitles." + HallMod.MODID + ".black_flash", "黑闪爆发");
         // 白星核爆发（坍缩技能），由 CollapseEntity 在 SPAWN → MAINTAIN 那一 tick 播放。
         add("subtitles." + HallMod.MODID + ".collapse_burst", "坍缩爆发");
         // 爆体音效：与 corruption 的 rip_body 同一条字幕文案，只是命名空间换成 hall。

@@ -10,6 +10,8 @@ public final class SlashRuntime {
         boolean allowAttack(SlashContext context, LivingEntity target);
         Hit critical(SlashContext context, ISlashWeapon weapon, LivingEntity target, boolean eligible);
         void broadcast(SlashContext context, int sequence, boolean cancelled);
+        /** 当前是否处于“原版挥手动画 + 原版 Player#attack 结算”模式。 */
+        boolean vanillaAttackEnabled();
     }
     private static volatile Services services;
     private SlashRuntime() {}

@@ -26,7 +26,6 @@ uniform float uAlpha;      // 边框不透明度
 uniform float uSize;       // 六芒星尖角半径（uv 空间，1.0 = 顶到 quad 边缘）
 uniform float uBorder;     // 边框厚度（uv 空间）
 uniform float uContent;    // 内部内容强度
-uniform float uAgitation;  // 0 = 满血，1 = 濒死：自转加快、亮度升高
 
 in vec2 texCoord;
 out vec4 fragColor;
@@ -111,8 +110,7 @@ void main() {
     }
 
     // 自转：慢速基础自转 + 濒死加速
-    float spin = 0.22 + 0.55 * uAgitation;
-    float ang = uRot + uTime * spin;
+    float ang = uRot + uTime * 0.22;
     float ca = cos(ang);
     float sa = sin(ang);
     vec2 p = mat2(ca, -sa, sa, ca) * uv;

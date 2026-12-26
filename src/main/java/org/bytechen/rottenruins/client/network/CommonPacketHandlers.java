@@ -5,11 +5,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.bytechen.rottenruins.client.gui.DifficultySelectScreen;
+import org.bytechen.rottenruins.client.rend.CrimsonRiftEffect;
 import org.bytechen.rottenruins.client.rend.HitboxCubeRenderer;
 import org.bytechen.rottenruins.client.rend.LightningEffectRenderer;
 import org.bytechen.rottenruins.client.rend.MeteoriteGroundEffectRenderer;
 import org.bytechen.rottenruins.client.rend.gui.GuiShaderEffect;
 import org.bytechen.rottenruins.client.rend.gui.GuiShaderManager;
+import org.bytechen.rottenruins.network.s2c.EffectSyncPacket;
 import org.bytechen.rottenruins.overworld.registry.capability.CapabilityAttacher;
 import org.bytechen.rottenruins.overworld.registry.CapabilityRegistry;
 import org.bytechen.rottenruins.overworld.registry.capability.anomaly.AnomalyCapability;
@@ -76,8 +78,8 @@ public final class CommonPacketHandlers {
             if (effect != null) {
                 GuiShaderManager.getInstance().addEffect(instanceId, effect);
             }
-        } else if ("collapsar_bw".equals(typeId)) {
-            org.bytechen.rottenruins.client.rend.CollapsarScreenEffect.trigger();
+        } else if (EffectSyncPacket.COLLAPSAR_RIFT.equals(typeId)) {
+            CrimsonRiftEffect.playSkill(instanceId, data);
         }
     }
 }

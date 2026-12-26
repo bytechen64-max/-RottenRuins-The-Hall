@@ -4,6 +4,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.command.AnomalyCommand;
 import org.bytechen.rottenruins.command.BlackHoleCommand;
+import org.bytechen.rottenruins.command.CollapsarCommand;
 import org.bytechen.rottenruins.command.CollapseCommand;
 import org.bytechen.rottenruins.command.CrimsonVowCommand;
 import org.bytechen.rottenruins.command.CustomEffectCommand;
@@ -107,6 +108,7 @@ public class ForgeEventHandler {
         SpreadCommand.register(event);
         CollapseCommand.register(event);
         BlackHoleCommand.register(event);
+        CollapsarCommand.register(event);
         ThreatCommand.register(event);
         CustomEffectCommand.register(event);
         HighPotentialCommand.register(event);

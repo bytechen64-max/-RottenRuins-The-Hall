@@ -30,6 +30,8 @@ public class SplendidingShaders {
     public static ShaderInstance itemGlintShader;
     public static ShaderInstance shockwaveShader;
     @Nullable public static ShaderInstance blackFlashShader;
+    @Nullable public static ShaderInstance crimsonRiftShader;
+    @Nullable public static ShaderInstance crimsonRiftFlashShader;
 
     // ── 物品描边：屏幕空间剪影遮罩 + 环形膨胀（见 ItemOutlinePipeline）──
     // 旧的"放大壳"实现整体移除：纯色 / gradient / warp_fbm 三个独立 outline
@@ -154,7 +156,6 @@ public class SplendidingShaders {
     /** 陨石下落时的热浪折射（屏幕空间采样场景拷贝）。 */
     public static ShaderInstance meteorHeatShader;
     /** 坍缩使徒 skill_4 的环境黑白屏效。 */
-    public static ShaderInstance collapsarBwShader;
 
     /**
      * <b>null 的屏幕黑块</b>（{@code rendertype_null_cover}）。
@@ -216,6 +217,19 @@ public class SplendidingShaders {
 
     @SubscribeEvent
     public static void onRegisterShaders(RegisterShadersEvent event) {
+        crimsonRiftShader = null;
+        crimsonRiftFlashShader = null;
+        try {
+            event.registerShader(new ShaderInstance(event.getResourceProvider(),
+                    ModUtils.modLoc("crimson_rift"), DefaultVertexFormat.POSITION_COLOR_TEX),
+                    shader -> crimsonRiftShader = shader);
+            event.registerShader(new ShaderInstance(event.getResourceProvider(),
+                    ModUtils.modLoc("crimson_rift_flash"), DefaultVertexFormat.POSITION_TEX),
+                    shader -> crimsonRiftFlashShader = shader);
+        } catch (Exception ex) {
+            HallMod.LOGGER.error("Failed to load crimson rift shaders", ex);
+        }
+
         blackFlashShader = null;
         try {
             event.registerShader(new ShaderInstance(event.getResourceProvider(),
@@ -698,16 +712,6 @@ public class SplendidingShaders {
                     shader -> meteorHeatShader = shader);
         } catch (Throwable t) {
             HallMod.LOGGER.error("[Shaders] 加载 rendertype_meteor_heat 失败，陨石热浪折射将不可见", t);
-        }
-
-        try {
-            event.registerShader(
-                    new ShaderInstance(event.getResourceProvider(),
-                            ModUtils.modLoc("rendertype_collapsar_bw"),
-                            DefaultVertexFormat.POSITION_COLOR),
-                    shader -> collapsarBwShader = shader);
-        } catch (Throwable t) {
-            HallMod.LOGGER.error("[Shaders] 加载 rendertype_collapsar_bw 失败", t);
         }
 
         // ── null 的屏幕黑块 ──

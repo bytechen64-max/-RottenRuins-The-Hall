@@ -1,8 +1,6 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "minecraft:block/cube_all",
   "textures": {
-    "bottom": "rotten_ruins:block/hall_sandstone_bottom",
-    "side": "rotten_ruins:block/hall_ash_smooth_sandstone",
-    "top": "rotten_ruins:block/hall_sandstone_top"
+    "all": "rotten_ruins:block/hall_ash_smooth_sandstone"
   }
 }

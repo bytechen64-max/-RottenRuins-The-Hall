@@ -2,6 +2,7 @@ package org.bytechen.rottenruins.datagen.gen.lang;
 
 import org.bytechen.rottenruins.HallMod;
 import org.bytechen.rottenruins.datagen.gen.AdvancementProviderData;
+import org.bytechen.rottenruins.overworld.registry.AnomalyMetals;
 import org.bytechen.rottenruins.overworld.registry.EntityTypeRegistry;
 import org.bytechen.rottenruins.overworld.registry.RegisterBlock;
 import org.bytechen.rottenruins.overworld.registry.RegisterEffect;
@@ -28,6 +29,8 @@ public class LangDataEN extends LanguageProvider {
         add("tooltip.rotten_ruins.boomerang.damage", "Throw damage: %s");
         add("tooltip.rotten_ruins.boomerang.cooldown", "Throw cooldown: %s s");
         add(RegisterItem.HALL_BOOMERANG.get(), "Hall Boomerang");
+        add(RegisterItem.LIGHT_ANOMALY_BOOMERANG.get(), "Light Anomaly Metal Boomerang");
+        add(RegisterItem.HEAVY_ANOMALY_BOOMERANG.get(), "Heavy Anomaly Metal Boomerang");
         add(RegisterItem.COLLAPSAR_BADGE.get(), "Collapsar Prism Badge");
         add("item.rotten_ruins.collapsar_badge.desc", "§[rrs:astral]After the Great Collapse, the stars left their colors to you.§[/]");
         add("item.rotten_ruins.collapsar_badge.passive", "Damage taken is reduced by a flat 2 points (including direct health writes).");
@@ -149,9 +152,9 @@ public class LangDataEN extends LanguageProvider {
         add("death.attack.anomaly_true", "%1$s died of anomalous damage");
         add("death.attack.anomaly_true.player", "%1$s died of anomalous damage while fighting %2$s");
 
-        // Creative tab label / panel title: flowing gradient (§6 fallback keeps it gold when effects are off).
+        // RegisterTab sets the creative panel title color.
         add("itemGroup." + HallMod.MODID + ".main",
-                "§[rrs:grad:#000000:#FFD700:speed=0.6]Rotten Ruins§[/]");
+                "Rotten Ruins");
         // Section header rows inside the creative tab (see SectionedCreativeModeTab / RegisterTab)
         add("itemGroup." + HallMod.MODID + ".main.section.creatures", "Spawn Eggs");
         add("itemGroup." + HallMod.MODID + ".main.section.materials", "Materials");
@@ -230,14 +233,26 @@ public class LangDataEN extends LanguageProvider {
         add(RegisterBlock.HALL_STONE_PRESSURE_PLATE.get(), "Hall Stone Pressure Plate");
         add(RegisterBlock.DOMITE_MINERAL.get(), "Domite Ore Block");
         add(RegisterBlock.DOMERITE_MINERAL.get(), "Domerite Ore Block");
+        add(AnomalyMetals.LIGHT_ORE.get(), "Light Anomaly Metal Ore");
+        add(AnomalyMetals.DEEPSLATE_LIGHT_ORE.get(), "Deepslate Light Anomaly Metal Ore");
+        add(AnomalyMetals.RAW_LIGHT_METAL.get(), "Raw Light Anomaly Metal");
+        add(AnomalyMetals.LIGHT_STEEL.get(), "Light Anomaly Steel");
+        add(AnomalyMetals.LIGHT_STEEL_BLOCK.get(), "Block of Light Anomaly Steel");
+        add(AnomalyMetals.LIGHT_GRATE.get(), "Light Anomaly Steel Grate");
+        add(AnomalyMetals.HEAVY_ORE.get(), "Heavy Anomaly Metal Ore");
+        add(AnomalyMetals.DEEPSLATE_HEAVY_ORE.get(), "Deepslate Heavy Anomaly Metal Ore");
+        add(AnomalyMetals.RAW_HEAVY_METAL.get(), "Raw Heavy Anomaly Metal");
+        add(AnomalyMetals.HEAVY_STEEL.get(), "Heavy Anomaly Steel");
+        add(AnomalyMetals.HEAVY_STEEL_BLOCK.get(), "Block of Heavy Anomaly Steel");
+        add(AnomalyMetals.HEAVY_FRAME.get(), "Heavy Anomaly Steel Frame");
         add(RegisterBlock.HALL_VINE.get(), "Hall Vine");
         add(RegisterBlock.HALL_FLOWER.get(), "Hall Flower");
         add(RegisterBlock.HALL_GRASS.get(), "Hall Grass");
-        add(RegisterBlock.HALL_SANDSTONE.get(), "Hall Sandstone");
+        add(RegisterBlock.HALL_SANDSTONE.get(), "Collapsed Hall Sandstone");
         add(RegisterBlock.HALL_ASH_SAND.get(), "Hall Ash Sand");
-        add(RegisterBlock.HALL_ASH_CUT_SANDSTONE.get(), "Hall Ash Cut Sandstone");
-        add(RegisterBlock.HALL_ASH_SMOOTH_SANDSTONE.get(), "Hall Ash Smooth Sandstone");
-        add(RegisterBlock.HALL_ASH_COLLAPSED_CHISELED_SANDSTONE.get(), "Hall Ash Collapsed Chiseled Sandstone");
+        add(RegisterBlock.HALL_ASH_CUT_SANDSTONE.get(), "Cut Collapsed Hall Sandstone");
+        add(RegisterBlock.HALL_ASH_SMOOTH_SANDSTONE.get(), "Smooth Collapsed Hall Sandstone");
+        add(RegisterBlock.HALL_ASH_COLLAPSED_CHISELED_SANDSTONE.get(), "Chiseled Collapsed Hall Sandstone");
         add(RegisterBlock.HALL_ASH_CACTUS.get(), "Hall Ash Cactus");
         add(RegisterBlock.HALL_ASH_DEAD_BUSH.get(), "Hall Ash Dead Bush");
 
@@ -572,6 +587,7 @@ public class LangDataEN extends LanguageProvider {
         add(RegisterItem.KNOWLEDGE_MORTAL.get(), "§[rrs:grad:#F5E05A:#3FBF5F:speed=0.4]Mortal Knowledge§[/]");
         add(RegisterItem.KNOWLEDGE_INFERNAL.get(), "§[rrs:grad:#FF5A3C:#861414:speed=0.4]Infernal Knowledge§[/]");
         add(RegisterItem.KNOWLEDGE_END.get(), "§[rrs:grad:#B26BFF:#341040:speed=0.4]Final Knowledge§[/]");
+        add(RegisterItem.COURT_CRYSTAL_RING.get(), "Court Crystal Ring");
         add(RegisterItem.CRUDE_LIVING_HELMET.get(), "Crude Living Helmet");
         add(RegisterItem.CRUDE_LIVING_CHESTPLATE.get(), "Crude Living Chestplate");
         add(RegisterItem.CRUDE_LIVING_LEGGINGS.get(), "Crude Living Leggings");
@@ -765,7 +781,7 @@ public class LangDataEN extends LanguageProvider {
         add("rotten_ruins.gui.markdown.invalid", "Invalid document ID %s");
 
         // ---- Sound subtitles (see SoundData) ----
-        add("subtitles." + HallMod.MODID + ".black_flash", "Cosmic Boomerang unleashes Black Flash");
+        add("subtitles." + HallMod.MODID + ".black_flash", "Black Flash erupts");
         // White Nova detonation (collapse skill), played by CollapseEntity on SPAWN -> MAINTAIN.
         add("subtitles." + HallMod.MODID + ".collapse_burst", "Collapse detonates");
         // Body-explosion sound: same subtitle text as corruption's rip_body, hall namespace.

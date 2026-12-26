@@ -42,7 +42,7 @@ public final class WitheredBladeSlash {
             /* 体积与云顶之剑同一档，只是刀身更宽一点。 */
             .range(3.8, 0, 128, 1.05)
             /* 12 tick 冷却贴近钻石剑 1.6 攻速的手感，命中窗口仍在挥砍中段。 */
-            .timing(12, 11, 0.47F)
+            .timing(12, 9, 0.47F)
             .damage(1, 0.4F, 16, 1)
             .sounds(SoundEvents.PLAYER_ATTACK_SWEEP, SoundEvents.PLAYER_ATTACK_STRONG, 0.9F, 0.9F)
             .trail(new SlashTrail(PARTICLE_TRAIL, SlashTrail.DEFAULT_TEXTURE, 0xFF6FA8DC, 1.7F, 3.8F, 4))

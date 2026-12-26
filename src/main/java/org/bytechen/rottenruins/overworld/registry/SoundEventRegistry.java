@@ -20,6 +20,7 @@ public class SoundEventRegistry {
 
     /** 群系背景音乐 */
     public static final RegistryObject<SoundEvent> BIOME_MUSIC = registerSound("biome_music");
+    public static final RegistryObject<SoundEvent> COLLAPSAR_BATTLE = registerSound("collapsar_battle");
 
     /** Kenney Sci-Fi Sounds, explosionCrunch_003. */
     public static final RegistryObject<SoundEvent> BLACK_FLASH = registerSound("black_flash");

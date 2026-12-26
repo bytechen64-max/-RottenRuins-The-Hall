@@ -48,6 +48,7 @@ public class HallMod {
 
         // 确保 BlockSetType / WoodType 在方块注册前初始化
         HallBlockSetTypes.init();
+        AnomalyMetals.init();
 
         // 方块 / 物品 / 效果 / 音效 / 实体 / 粒子 / 方块实体 注册
         RegisterTab.CREATIVE_MODE_TABS.register(modEventBus);

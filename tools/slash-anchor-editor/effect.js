@@ -81,9 +81,10 @@ async function spriteGeometry(url){
 function vertex(data,p,color,u=0,v=0){data.push(...p,...color,u,v);}
 function quad(data,points,color,uv=[[0,0],[0,1],[1,1],[1,0]]){for(const k of [0,1,2,0,2,3])vertex(data,points[k],Array.isArray(color[0])?color[k]:color,...uv[k]);}
 function draw(data,mode,texture=white,primitive=gl.TRIANGLES){if(!data.length)return;gl.uniform1i(loc.PreviewMode,mode);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(loc.PreviewTexture,0);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.drawArrays(primitive,0,data.length/9);}
-function cutTicks(){return ($('weapon').value.endsWith('longsword')?8:$('weapon').value.endsWith('domerite_sword')?12:10)*.30;}
+const animationTicks={true_copper:8,domerite_sword:10,domerite_longsword:8,withered_blade:9,domerite_axe:12,crude_axe:14,death_dagger:6};
+function cutTicks(){return (animationTicks[$('weapon').value.split(':').pop()] ?? 10)*.30;}
 function direction(){const d=+$('pose').value;return d===0?[-1,0,0]:d===1?[1,0,0]:d===2?[-Math.SQRT1_2,-Math.SQRT1_2,0]:[Math.SQRT1_2,-Math.SQRT1_2,0];}
-function anchorsAt(t){const d=direction(),angle=(t-.5)*140*Math.PI/180,axis=[d[0]*Math.sin(angle),d[1]*Math.sin(angle),-Math.cos(angle)],root=[d[0]*(t-.5)*1.3,1.5+d[1]*(t-.5)*1.3,-.7];return [root,vadd(root,mul(axis,1.3))];}
+function anchorsAt(t){const cut=t*t*t*(t*(6*t-15)+10),d=direction(),angle=(cut-.5)*140*Math.PI/180,axis=[d[0]*Math.sin(angle),d[1]*Math.sin(angle),-Math.cos(angle)],root=[d[0]*(cut-.5)*1.3,1.5+d[1]*(cut-.5)*1.3,-.7];return [root,vadd(root,mul(axis,1.3))];}
 function section(t){const [root,tip]=anchorsAt(t),normal=norm(cross([0,0,-1],direction())),local=norm([t-.003,t,t+.003].map(x=>sub(...anchorsAt(x).slice().reverse())).reduce((a,b)=>vadd(a,norm(b)),[0,0,0])),axis=mul(local,-Math.hypot(...sub(tip,root))),points=[];for(let j=0;j<=8;j++){const v=j/8,delta=mul(vadd(mul(sub(root,tip),1-effect.stability),mul(axis,effect.stability)),(1-v)*effect.width);points.push(vadd(vadd(tip,delta),mul(normal,Math.sin(v*Math.PI)*effect.curvature)));}return points;}
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 function scene(now){requestAnimationFrame(scene);if(!effect||!gl)return;

@@ -16,19 +16,20 @@ import net.minecraft.util.Mth;
 /** Client-only HUD placement, stored independently of worlds and server settings. */
 @OnlyIn(Dist.CLIENT)
 public final class WandHudLayout {
-    public static final int WIDTH = 96;
-    public static final int HEIGHT = 96;
+    public static final int WIDTH = 58;
+    public static final int HEIGHT = 22;
     public static final float MIN_SCALE = 0.70F;
     public static final float MAX_SCALE = 2.00F;
     private static final int EDGE = 8;
-    private static final int BOTTOM = 16;
+    private static final int BOTTOM = 1;
     private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("rotten_ruins/wand_hud.properties");
     private static final WandHudLayout INSTANCE = new WandHudLayout();
 
+    private boolean docked = true;
     private float xFraction = 1.0F;
     private float yFraction = 1.0F;
-    private float widthScale = 0.85F;
-    private float heightScale = 0.85F;
+    private float widthScale = 1.0F;
+    private float heightScale = 1.0F;
     private boolean hidden;
 
     private WandHudLayout() {
@@ -50,20 +51,25 @@ public final class WandHudLayout {
     }
 
     public int height(int screenWidth, int screenHeight) {
-        return width(screenWidth, screenHeight);
+        return Math.round(HEIGHT * Math.min(widthScale(screenWidth), heightScale(screenHeight)));
     }
 
     public int x(int screenWidth, int screenHeight) {
         int travel = Math.max(0, screenWidth - EDGE * 2 - width(screenWidth, screenHeight));
+        int beside = screenWidth / 2 + 98;
+        if (docked && beside <= EDGE + travel) return beside;
         return EDGE + Math.round(travel * xFraction);
     }
 
     public int y(int screenWidth, int screenHeight) {
         int travel = Math.max(0, screenHeight - EDGE - BOTTOM - height(screenWidth, screenHeight));
+        if (docked && screenWidth / 2 + 98 + width(screenWidth, screenHeight) > screenWidth - EDGE)
+            return Math.max(EDGE, screenHeight - 54 - height(screenWidth, screenHeight));
         return EDGE + Math.round(travel * yFraction);
     }
 
     public void moveTo(int px, int py, int screenWidth, int screenHeight) {
+        docked = false;
         int travelX = Math.max(0, screenWidth - EDGE * 2 - width(screenWidth, screenHeight));
         int travelY = Math.max(0, screenHeight - EDGE - BOTTOM - height(screenWidth, screenHeight));
         xFraction = travelX == 0 ? 0 : clamp((px - EDGE) / (float) travelX, 0, 1);
@@ -82,14 +88,16 @@ public final class WandHudLayout {
     public void setHidden(boolean hidden) { this.hidden = hidden; }
 
     public void reset() {
+        docked = true;
         xFraction = 1.0F;
         yFraction = 1.0F;
-        widthScale = 0.85F;
-        heightScale = 0.85F;
+        widthScale = 1.0F;
+        heightScale = 1.0F;
     }
 
     public void save() {
         Properties properties = new Properties();
+        properties.setProperty("docked", Boolean.toString(docked));
         properties.setProperty("x", Float.toString(xFraction));
         properties.setProperty("y", Float.toString(yFraction));
         properties.setProperty("widthScale", Float.toString(widthScale));
@@ -112,11 +120,12 @@ public final class WandHudLayout {
             properties.load(input);
             xFraction = parse(properties, "x", 1.0F, 0, 1);
             yFraction = parse(properties, "y", 1.0F, 0, 1);
-            // Migrate layouts saved before width and height could be adjusted separately.
-            float oldScale = parse(properties, "scale", 0.85F, MIN_SCALE, MAX_SCALE);
+            docked = Boolean.parseBoolean(properties.getProperty("docked", Boolean.toString(xFraction == 1 && yFraction == 1)));
+            float oldScale = parse(properties, "scale", 1.0F, MIN_SCALE, MAX_SCALE);
             widthScale = parse(properties, "widthScale", oldScale, MIN_SCALE, MAX_SCALE);
             heightScale = parse(properties, "heightScale", oldScale, MIN_SCALE, MAX_SCALE);
             resize(widthScale, heightScale);
+            if (docked && !properties.containsKey("docked") && widthScale == 0.85F) reset();
             hidden = Boolean.parseBoolean(properties.getProperty("hidden", "false"));
         } catch (IOException exception) {
             HallMod.LOGGER.warn("Could not load wand HUD layout", exception);

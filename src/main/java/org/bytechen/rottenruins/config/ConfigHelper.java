@@ -162,4 +162,20 @@ public class ConfigHelper {
         if (meteorConfigHolder != null) meteorConfigHolder.save();
     }
 
+    /** 客户端表现总开关（物品挥砍动画与刀光）；配置未就绪时沿用原有默认值 true。 */
+    public static boolean itemOnlySwordSlashes() {
+        ConfigHolder<SplendidingConfig> holder = configHolder;
+        if (holder == null) return true;
+        SplendidingConfig cfg = holder.get();
+        return cfg == null || cfg.itemOnlySwordSlashes;
+    }
+
+    /** 是否改用原版挥手动画与原版攻击结算；服务端与单机共用这份配置。 */
+    public static boolean vanillaWeaponAttack() {
+        ConfigHolder<SplendidingConfig> holder = configHolder;
+        if (holder == null) return false;
+        SplendidingConfig cfg = holder.get();
+        return cfg != null && cfg.vanillaWeaponAttack;
+    }
+
 }

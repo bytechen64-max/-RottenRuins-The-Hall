@@ -75,7 +75,7 @@ final class SceneWandHud {
         c.save("wand_hud");
     }
 
-    private static void draw(PreviewCanvas c, WandHudMotion m, float cx, float cy, float scale,
+    static void draw(PreviewCanvas c, WandHudMotion m, float cx, float cy, float scale,
                               float time, float pointer, float cooldown) {
         WandHudVisuals.draw(new WandHudVisuals.Canvas() {
             public void arc(float inner, float outer, float start, float span, int color) {

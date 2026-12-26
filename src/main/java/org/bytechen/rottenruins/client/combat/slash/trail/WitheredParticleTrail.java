@@ -16,6 +16,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import org.bytechen.rottenruins.api.combat.slash.SlashTrail;
 import org.bytechen.rottenruins.client.rend.glint.ShaderPackDetector;
 import org.bytechen.rottenruins.content.combat.slash.withered.WitheredBladeSlash;
+import java.util.List;
 
 /**
  * 凋零之刃的<b>粒子刀光</b>：不画网格刀光，改用凋零／灵魂粒子沿切割弧线逐帧铺出轨迹。
@@ -66,6 +67,10 @@ public final class WitheredParticleTrail {
         if (minecraft.player != null && player.distanceToSqr(minecraft.player) > CULL_DISTANCE_SQR) return;
         // 收招阶段（alpha 开始衰减）不再补粒子：留下的是上一帧已经发出的烟。
         if (frame.alpha() < 1F) return;
+        if (frame.active().vanilla()) {
+            drawSampled(minecraft, level, player);
+            return;
+        }
         float scale = minecraft.player == player && minecraft.options.getCameraType().isFirstPerson()
                 ? 0.6F : 1F;
 
@@ -106,6 +111,58 @@ public final class WitheredParticleTrail {
             spawn(level, bodyParticle(random), point(origin, forward, side, normal, angle, radius, random),
                     normal.scale((random.nextDouble() - 0.5D) * 0.02D), 0.003D);
         }
+    }
+
+    /**
+     * 原版攻击模式：粒子沿原版挥手动画下真实物品锚点的采样历史铺设，
+     * 几何形状只来自原版渲染矩阵，不再按 {@code SlashSpec} 的扇形参数推算弧线。
+     */
+    private static void drawSampled(Minecraft minecraft, Level level, AbstractClientPlayer player) {
+        boolean first = minecraft.player == player && minecraft.options.getCameraType().isFirstPerson();
+        List<org.bytechen.rottenruins.client.combat.slash.trail.anchors.TrackedSlashTrails.WorldSample> samples =
+                org.bytechen.rottenruins.client.combat.slash.trail.anchors.TrackedSlashTrails.worldSamples(player, first);
+        if (samples.isEmpty()) return;
+        var newest = samples.get(samples.size() - 1);
+        List<Vec3> points = newest.points();
+        if (points.size() < 2) return;
+        List<Vec3> previous = samples.size() > 1 ? samples.get(samples.size() - 2).points() : null;
+        Vec3 sweep = Vec3.ZERO;
+        if (previous != null && previous.size() == points.size()) {
+            sweep = points.get(points.size() - 1).subtract(previous.get(previous.size() - 1));
+        }
+        Vec3 direction = sweep.lengthSqr() > 1.0e-10D ? sweep.normalize() : Vec3.ZERO;
+        float scale = first ? 0.6F : 1F;
+        RandomSource random = level.random;
+        double delta = Math.min(0.1D, Math.max(0.001D, minecraft.getDeltaFrameTime()));
+
+        int edge = budget(130F * scale, delta, random);
+        for (int i = 0; i < edge; i++) {
+            Vec3 point = along(points, random).add(
+                    (random.nextDouble() - 0.5D) * 0.04D,
+                    (random.nextDouble() - 0.5D) * 0.04D,
+                    (random.nextDouble() - 0.5D) * 0.04D);
+            spawn(level, edgeParticle(random), point, direction.scale(0.028D + random.nextDouble() * 0.022D), 0.006D);
+        }
+        if (random.nextFloat() < 0.4F) {
+            spawn(level, ParticleTypes.SOUL_FIRE_FLAME, points.get(points.size() - 1), direction.scale(0.05D), 0.008D);
+        }
+        int body = budget(45F * scale, delta, random);
+        int oldest = Math.max(0, samples.size() - 4);
+        for (int i = 0; i < body; i++) {
+            var sample = samples.get(oldest + random.nextInt(samples.size() - oldest));
+            if (sample.points().size() < 2) continue;
+            Vec3 point = along(sample.points(), random).add(
+                    (random.nextDouble() - 0.5D) * 0.05D,
+                    (random.nextDouble() - 0.5D) * 0.05D,
+                    (random.nextDouble() - 0.5D) * 0.05D);
+            spawn(level, bodyParticle(random), point,
+                    direction.scale((random.nextDouble() - 0.5D) * 0.01D), 0.003D);
+        }
+    }
+
+    private static Vec3 along(List<Vec3> points, RandomSource random) {
+        int segment = random.nextInt(points.size() - 1);
+        return points.get(segment).lerp(points.get(segment + 1), random.nextDouble());
     }
 
     /** 弧面上的一点：{@code forward·cosθ + side·sinθ}，与命中体积用的是同一套参数化。 */

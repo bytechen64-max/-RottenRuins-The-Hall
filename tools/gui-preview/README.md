@@ -65,7 +65,7 @@ cmd /c "tools\gui-preview\gui_preview.cmd -All"                              # �
 | `tooltip` | `SceneTooltip.java` | 绯红誓约物品 tooltip：热力底板 + 1px 渐变边框 + 流动名字 + lore + 格挡减伤条 | `tooltip_ingame.png`(+`_t3`)、`tooltip_flat.png`(+`_t3`)、`tooltip_plain.png`、`tooltip.png` |
 | `collapsar_bar` | `SceneCollapsarBar.java` | 坍缩使徒 boss 血条：mask 内容 + outline 框架 + 星尘 + 低血抖动（`-Time 4.985` 时抖动最明显） | `collapsar_bar.png`、`collapsar_stars.png` |
 | `gui_effects` | `SceneGuiEffects.java` | 恐怖 Voronoi 全屏叠加（3 档强度）、难度图标径向光晕（`gui_glow`） | `gui_effects.png`、`gui_voronoi.png`、`gui_glow.png` |
-| `creative_inventory` | `SceneCreativeInventory.java` | 创造物品栏：冷蓝灰银边、金属铭牌与固定银色标题，读取正式贴图 | `creative_inventory.png` |
+| `creative_inventory` | `SceneCreativeInventory.java` | 创造物品栏：A1 缎银、青色宝石铭牌与无阴影深灰标题，读取正式贴图 | `creative_inventory.png` |
 | `difficulty` | `SceneDifficulty.java` | 难度选择界面：卡片 + 柔光 + 程序化法阵（`difficulty_sigil`，UV 编码逐字移植）+ 图标 + 文字 | `difficulty_screen.png`、`difficulty_sigils.png`、`difficulty.png` |
 | `spell_wheel` | `SceneSpellWheel.java` | **魔法轮盘施法 HUD（设计稿）**：8 方位花瓣轮盘、只显示已绑定主动法术、中心核心/冷却环/蓄力环、法力条、夜空山景模拟 | `spell_wheel.png`、`spell_wheel_idle.png`、`spell_wheel_charge.png`、`spell_wheel_cooldown.png`、`spell_wheel_empty.png` |
 | `spell_loadout` | `SceneSpellLoadout.java` | **魔法装载界面（设计稿）**：左侧法术图鉴（ACTIVE/PASSIVE 页签）、中间轮盘配置预览、右侧详情、拖拽绑定态、被动只读态 | `spell_loadout.png`、`spell_loadout_drag.png`、`spell_loadout_passive.png` |
@@ -100,7 +100,7 @@ spell_wheel / spell_loadout`（`wheel_shader_lab`、`sdf_test` 与 `debug` 是�
   0/255 alpha 且四周有透明边距 —— **实机里这层光晕本来就几乎不可见**。预览如实画出来，
   另给一张"绕过 gate"的参考光晕（`gui_glow.png` 的 B 行）验证径向衰减/颜色/居中的几何是对的。
   如果美术预期实机应有明显光晕，需要回头查 gate 或 `IconUVMin/Max`。
-- **creative_inventory**：使用正式底板、标签页和铭牌 PNG，与 `CreativeTabDividerRenderer` 相同的固定银色标题；
+- **creative_inventory**：使用正式底板、标签页和铭牌 PNG，与 `CreativeTabDividerRenderer` 相同的无阴影深灰标题；
   按原版 195×136 面板与 9×5 槽位几何绘制，物品排列为展示样例。
 - **difficulty**：布局、四档 rings、`bakeRing` 的 Position+UV0 编码、`gui_glow`/`difficulty_sigil`
   的 uniform 全部按源码移植（并用数值采样验证过 pattern 分支）；hint 在标题上方是
